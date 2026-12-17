@@ -1,6 +1,6 @@
 # Vault 개발자 시크릿과 에이전트
 
-> CLI `vault`, 프로젝트 시크릿(`.env` 대체), AI 에이전트 연동, 플러그인을 정하는 문서다. 제품 전체는 [product.md](product.md), 코어·서버·Apple 플랫폼은 [architecture.md](architecture.md).
+> CLI `vault`, 프로젝트 시크릿(`.env` 대체), AI 에이전트 연동, 플러그인을 정하는 문서다. 제품 전체는 [product.md](product.md), 코어·동기화·키 설계·Apple 플랫폼은 [architecture.md](architecture.md).
 
 ## 1. 목표와 원칙
 
@@ -27,27 +27,27 @@ flowchart TB
     CLI["vault CLI · vault mcp · vault proxy run<br/>값을 갖지 않고 소켓으로 데몬에 요청만"]
     CLI -- Unix 소켓 --> D["vaultd 데몬 (Vault.app 안)<br/>잠금 해제된 키를 메모리에만<br/>정책 확인, 승인 시트, 주입 프록시, 감사 로그"]
   end
-  D <--> VW[Vaultwarden<br/>항목 원본, 모든 기기 동기화]
+  D <--> VW[iCloud CloudKit<br/>암호문 원본, 모든 기기 동기화]
   D -- 승인 요청 --> P[iPhone · Watch<br/>맥이 잠겼을 때 승인, request_secret 입력]
-  VW -. APNs 푸시 .-> P
+  VW -. CloudKit 무음 푸시 .-> P
 ```
 
-값을 아는 건 `vaultd` 하나뿐이다. CLI와 MCP 서버는 소켓으로 요청만 보내고, 데몬이 정책을 확인한 뒤 필요하면 승인을 받는다. 맥 앱이 꺼져 있으면 CLI가 마스터 비밀번호로 데몬을 직접 띄운다. 앱이 없는 서버·CI에서는 금고 범위가 정해진 서비스 토큰(또는 Vaultwarden 개인 API 키)으로 데몬 없이 푸는 모드를 검토한다(미결).
+값을 아는 건 `vaultd` 하나뿐이다. CLI와 MCP 서버는 소켓으로 요청만 보내고, 데몬이 정책을 확인한 뒤 필요하면 승인을 받는다. 맥 앱이 꺼져 있으면 CLI가 데몬을 띄우고 Touch ID로 연다(마스터 비밀번호는 없다). 맥이 아닌 곳(Linux 서버, CI)은 CloudKit에 닿지 않으므로 `vault.toml`의 `sealed` 값을 age 개인키로 푼다(3절).
 
 ## 3. 프로젝트 시크릿: vault.toml
 
 프로젝트 루트의 `vault.toml`을 git에 커밋한다. `.env` 파일은 디스크에서 없앤다. 값 하나는 세 가지 형태 중 하나다.
 
-| 형태     | 파일에 남는 것  | 누가 풀 수 있나                               | 쓰는 곳                                        |
-| -------- | --------------- | --------------------------------------------- | ---------------------------------------------- |
-| `ref`    | `vault://` 참조 | Vault 계정(또는 같은 조직 컬렉션)을 가진 사람 | 기본값                                         |
-| `sealed` | age 암호문      | `[recipients]`에 공개키가 있는 사람           | Vault가 없는 팀원                              |
-| `value`  | 평문            | 누구나                                        | `NEXT_PUBLIC_*`, `LOG_LEVEL` 같은 비밀 아닌 값 |
+| 형태     | 파일에 남는 것  | 누가 풀 수 있나                            | 쓰는 곳                                        |
+| -------- | --------------- | ------------------------------------------ | ---------------------------------------------- |
+| `ref`    | `vault://` 참조 | 그 금고를 가진 사람(공유 금고 구성원 포함) | 기본값                                         |
+| `sealed` | age 암호문      | `[recipients]`에 공개키가 있는 사람        | Vault가 없는 팀원                              |
+| `value`  | 평문            | 누구나                                     | `NEXT_PUBLIC_*`, `LOG_LEVEL` 같은 비밀 아닌 값 |
 
 ```toml
 [project]
 name = "folio"
-folder = "dev/folio" # 새 시크릿이 만들어질 Vault 폴더(팀이면 조직 컬렉션)
+folder = "dev/folio" # 새 시크릿이 만들어질 Vault 폴더(팀이면 공유 금고)
 
 [recipients] # sealed 값을 풀 수 있는 사람
 rhseung = "age1..." # 내 age 개인키는 Vault 항목에 보관
@@ -71,7 +71,7 @@ DATABASE_URL = { ref = "vault://dev/folio/supabase-prod#connection_string" }
 
 **팀 공유**
 
-- Vault를 쓰는 팀원: Vaultwarden 조직·컬렉션 공유(팀원 RSA 공개키로 조직 키를 감쌈)를 그대로 쓴다. 프로젝트마다 컬렉션을 만들고 초대하면 팀원의 `vault run`도 같은 `vault.toml`로 동작한다.
+- Vault를 쓰는 팀원: 공유 금고(CloudKit 공유, 금고 키를 팀원의 X25519 공개키로 봉인, [architecture.md 6.4](architecture.md#64-가족팀-공유))를 쓴다. 프로젝트마다 공유 금고를 만들고 초대하면 팀원의 `vault run`도 같은 `vault.toml`로 동작한다.
 - Vault가 없는 팀원: `sealed` 값. age 형식(X25519)으로 암호화하고 SSH 공개키도 수신자로 받으므로 팀원은 `age`만으로 푼다. `vault env recipients add <GitHub 아이디>`는 그 사람의 GitHub SSH 공개키를 가져와 넣고 전부 다시 암호화한다. 팀원을 빼면 재암호화하고, 그 팀원이 본 값은 교체 대상으로 표시한다.
 - `sealed` 값도 원본은 Vault 항목이다. `vault env seal`이 항목 값을 recipients에게 암호화해 파일에 쓰고, 항목이 바뀌면 `vault env reseal`이 다시 쓴다.
 - 내 age 개인키는 `Vault/keys/age` 항목에 두고 데몬이 메모리에서만 쓴다. 디스크 파일로 나오지 않고, 새 맥에서도 로그인만 하면 풀린다.
@@ -105,7 +105,7 @@ DATABASE_URL = { ref = "vault://dev/folio/supabase-prod#connection_string" }
 | `vault generate --rules "..."`                                            | 비밀번호 생성(앱과 같은 생성기)                                                             | 1        |
 | `vault ssh-agent`                                                         | SSH 키 아이템을 에이전트 소켓으로, 서명마다(또는 세션당) Touch ID. Git 커밋 서명            | 2        |
 | `vault plugin add / ls / link`                                            | provider·lease·셸 플러그인 관리                                                             | 3        |
-| `vault doctor`                                                            | 데몬, 서버, 플러그인, 권한 점검                                                             | 1        |
+| `vault doctor`                                                            | 데몬, iCloud, 플러그인, 권한 점검                                                           | 1        |
 | `vault cli search`, `vault schema`, `vault commands --json`, `vault docs` | 에이전트용 자기 설명(4.1)                                                                   | 1        |
 
 세션: 맥에서는 데스크톱 앱과 연결해 Touch ID로 승인하고, 사람의 터미널 세션은 10분 무활동이나 앱 잠금 때 끝난다. 에이전트는 세션 대신 grant로 동작한다.
@@ -275,10 +275,10 @@ env = "GH_TOKEN"
 
 1. **데몬과 기본 읽기**: `vaultd` 소켓 프로토콜, Touch ID 잠금 해제, `vault read`, `run`, `inject`, `vault://` 참조 파서, 출력 가리기.
 2. **프로젝트 파일**: `vault.toml` 스키마, 프로필, `vault set`, `vault env init`, `.env` import, `env diff`, `vault hook zsh`.
-3. **팀 공유**: age provider, recipients(GitHub SSH 키), `seal`·`reseal`, age 개인키를 Vault 항목에 보관, 조직 컬렉션.
+3. **팀 공유**: age provider, recipients(GitHub SSH 키), `seal`·`reseal`, age 개인키를 Vault 항목에 보관, 공유 금고.
 4. **에이전트 MCP**: `vault mcp` 다섯 도구, grant와 호출자 확인, grant 키 캐시, 범위 밖 요청용 맥 승인 패널, 변형까지 지우는 마스킹, 감사 로그, `vault agent setup`, 훅·스킬.
 5. **프록시와 샌드박스**: MITM 프록시, 규칙 엔진, 응답 역치환, `sandbox-exec` 프로필, 에이전트 셸 감지.
-6. **모바일 승인**: 아이폰·워치 푸시 승인(APNs 사이드카), 앱의 감사 타임라인.
+6. **모바일 승인**: 아이폰·워치 푸시 승인(CloudKit 승인 레코드와 무음 푸시), 앱의 감사 타임라인.
 7. **플러그인과 lease**: provider·lease trait, Lua 런타임, `github-app` lease, shell 플러그인, `vault env mount`.
 
 ## 8. fnox에서 참고할 코드
@@ -295,7 +295,6 @@ env = "GH_TOKEN"
 ## 9. 정할 것
 
 - grant 기본 기간: 30일 제안, `until-revoked`도 선택 가능.
-- 맥이 아닌 환경(Linux 서버, CI): 서비스 토큰으로 데몬 없이 푸는 모드가 필요한지.
 - 에이전트가 쓰는 프로젝트의 기본 정책을 `exec`로 둘지 `proxy`로 둘지.
 
 ## 출처

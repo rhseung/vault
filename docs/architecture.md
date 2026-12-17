@@ -5,11 +5,14 @@
 
 ## 1. 핵심 결정
 
-- **서버**: Vaultwarden 공식 Docker 이미지를 수정 없이 쓴다. 부족한 기능은 옆에 작은 사이드카로 채운다. 지켜야 할 계약은 Vaultwarden 코드가 아니라 Bitwarden 프로토콜이다.
-- **코어**: 모든 클라이언트가 Rust 코어 `vault-core` 하나를 공유한다. 암호화, 프로토콜, 동기화, 데이터 모델을 한 곳에서만 구현해야 보안 버그도 한 번만 생긴다.
-- **암호 기본 연산은 직접 구현하지 않는다**: AES, HMAC, HKDF, PBKDF2, Argon2, RSA, P-256은 검증된 RustCrypto 계열 라이브러리만 쓴다. 그 연산을 조합하는 프로토콜 층(키 계층, EncString, 동기화)만 직접 쓰고, Bitwarden `sdk-internal`과 공식 웹 금고를 정답지로 삼아 호환 테스트로 검증한다. `sdk-internal`은 링크하지 않는다(GPLv3 선택 시 우리도 GPLv3가 되므로).
-- **새 아이템 타입은 서버에 추가하지 않는다**: 기존 Bitwarden 타입 + 암호화된 커스텀 필드 `vault.kind`로 구분한다.
-- **라이선스**: MIT. GPL 코드를 링크하지 않고, Vaultwarden(AGPL-3.0)은 별도 서버로만 띄우므로 충돌이 없다. Bitwarden 클라이언트의 가져오기·자동완성 코드는 GPL 계열이라 읽고 참고만 하고 복사하지 않는다.
+- **동기화**: CloudKit 개인 데이터베이스를 쓴다. 자체 서버는 없다. Apple은 암호문만 보관하고, 암호화와 복호화는 기기에서만 한다. CloudKit의 `encryptedValues`에 기대지 않고 우리가 암호화한 바이트를 일반 필드에 넣는다(3.5).
+- **잠금 해제**: 마스터 비밀번호가 없다. 평소에는 기기의 Face ID, Touch ID, 기기 암호로 연다. 새 기기에는 iCloud 키체인이 루트 키를 옮겨 주고, 최후 수단으로 인쇄용 복구 키트를 둔다(4절).
+- **코어**: 모든 클라이언트가 Rust 코어 `vault-core` 하나를 공유한다. 암호화, 레코드 형식, 병합, 아이템 모델을 한 곳에서만 구현해야 보안 버그도 한 번만 생긴다.
+- **암호 기본 연산은 직접 구현하지 않는다**: XChaCha20-Poly1305, HKDF, HPKE(X25519), Ed25519, Argon2 같은 연산은 검증된 RustCrypto 계열 라이브러리만 쓴다. 그 연산을 조합하는 키 계층과 레코드 형식은 직접 쓰되, 새로 발명하지 않고 1Password 보안 백서와 Bitwarden 설계를 근거로 삼는다(3절).
+- **데이터 모델**: 우리 스키마를 쓰고, 항목 유형은 FIDO CXF에 맞춘다. 다른 관리자와의 가져오기·내보내기가 변환 없이 가깝게 맞는다.
+- **브라우저 확장은 맥 앱을 거친다**: 확장 혼자서는 금고를 열지 않는다. 키와 복호화는 맥 앱에만 있고, 확장은 네이티브 메시징으로 요청한다. 앱이 없으면 확장이 설치를 안내한다.
+- **CI와 팀 공유**: CloudKit에 닿지 않는 곳(CI, 다른 사람의 Linux)은 `vault.toml`의 age `sealed` 값으로 처리한다([developer-secrets.md](developer-secrets.md)).
+- **라이선스**: MIT. Bitwarden `sdk-internal`·클라이언트를 비롯한 GPL 코드는 링크하지도 복사하지도 않고 읽기만 한다.
 - **최소 OS**: iOS·iPadOS·macOS·watchOS 26. 본인 기기뿐이라 하위 호환이 필요 없고, 자격 증명 교환(CXP)과 Liquid Glass UI를 기본으로 쓴다.
 - **설치**: Xcode 개발 서명으로 내 기기에 직접 설치한다. macOS 유니버설 자동완성 헬퍼와 데몬은 App Sandbox를 끈다. 공개 배포를 하게 되면 macOS는 App Store 밖(Developer ID + 공증, Sparkle 업데이트)이 자연스럽다.
 
@@ -18,100 +21,243 @@
 ```mermaid
 flowchart TB
   subgraph Devices["사용자 기기 (복호화는 여기서만)"]
-    W[watchOS<br/>TOTP·즐겨찾기 보기]
+    W[watchOS<br/>TOTP, 즐겨찾기, 승인]
     I[iOS·iPadOS<br/>자동완성 확장, 패스키·코드·텍스트]
-    M[macOS<br/>Touch ID, vaultd, 유니버설 자동완성]
+    M[macOS 앱 + vaultd<br/>Touch ID, 유니버설 자동완성]
     B[브라우저 확장<br/>폼 감지·채우기, 웹 패스키]
     C[CLI·에이전트<br/>vault run, vault mcp]
     I -- WatchConnectivity --> W
     B -- 네이티브 메시징 --> M
     C -- 로컬 소켓 --> M
-    Core["vault-core (Rust): 키 유도, 암호화, 동기화, 아이템 모델, TOTP, 패스키"]
-    W & I & M & B & C --> Core
+    Core["vault-core (Rust): 키 계층, 암호화, 병합, 아이템 모델, TOTP, 패스키"]
+    I & M --> Core
   end
-  subgraph Server["서버 (암호문만 저장)"]
-    VW["Vaultwarden (공식 Docker 이미지, 수정 없음)<br/>/identity · /api/sync · /notifications/hub"]
-    SC["사이드카 (필요할 때)<br/>웹소켓 구독 후 APNs 무음 푸시"]
-    VW --> SC
+  subgraph Apple["Apple (암호문만 저장)"]
+    CK["CloudKit 개인 DB<br/>금고마다 커스텀 존"]
+    KC["iCloud 키체인<br/>루트 키 (종단 암호화)"]
   end
-  Core -- "HTTPS: 로그인, /api/sync, 웹소켓 알림" --> VW
+  I & M -- "CKSyncEngine, 무음 푸시" --> CK
+  I & M -- "동기화 키체인 항목" --> KC
 ```
 
-다섯 클라이언트는 모두 `vault-core`를 거쳐서만 서버와 말한다. 브라우저 확장과 CLI는 macOS 앱에 붙어 잠금 해제를 빌리고, 워치는 아이폰에서 필요한 항목만 받는다. 서버는 내용을 풀 수 없다.
-
-## 3. Vaultwarden과 Bitwarden 프로토콜
-
-| 항목           | 내용                                                                                                                                 | 출처                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| 라이선스·언어  | AGPL-3.0, Rust(Rocket). 1.37.5(2026-11-01) 기준, 클라이언트 2026.8.0 이상 요구                                                       | [GitHub](https://github.com/dani-garcia/vaultwarden), [릴리스](https://github.com/dani-garcia/vaultwarden/releases) |
-| 지원 기능      | 개인·조직 금고, 폴더, 첨부파일, Send, 긴급 접근, TOTP 저장, FIDO2 WebAuthn 2단계 인증, OIDC SSO, 웹소켓 실시간 동기화, 아이콘 서비스 | [위키](https://github.com/dani-garcia/bitwarden_rs/wiki)                                                            |
-| 없는 기능      | 패스키로 금고 로그인(검토 중), 공개 API 일부, 새 기기 로그인 보호, Secrets Manager(추측)                                             | [위키](https://github.com/dani-garcia/bitwarden_rs/wiki)                                                            |
-| 비밀번호 → 키  | PBKDF2-SHA256 600,000회, 또는 Argon2id 기본값 6회·32 MiB·4스레드. 소금은 이메일                                                      | [KDF 문서](https://bitwarden.com/help/kdf-algorithms/)                                                              |
-| 키 계층        | 마스터 키 → HKDF로 늘림 → 512비트 사용자 키(AES-256 + HMAC-SHA256)를 품. 아이템마다 64바이트 아이템 키가 따로 있음                   | [백서](https://bitwarden.com/help/bitwarden-security-white-paper/)                                                  |
-| 공유           | 계정마다 RSA-2048 키쌍. 조직 키를 구성원의 공개키로 감싸 나눔                                                                        | [암호 구조](https://www.mintlify.com/bitwarden/clients/guide/cryptography)                                          |
-| 암호문 형식    | `EncString` = 타입 번호, IV, 데이터, MAC을 이어 붙인 문자열(2번 = AES-CBC + HMAC). 새 형식 7번은 XChaCha20-Poly1305                  | [암호 구조](https://www.mintlify.com/bitwarden/clients/guide/cryptography)                                          |
-| 서버가 보는 것 | 이메일, 기기 정보, 아이템 종류와 수정 시각. 이름·값·URL은 모두 암호문                                                                | [백서](https://bitwarden.com/help/bitwarden-security-white-paper/)                                                  |
-
-로그인 흐름: 클라이언트가 마스터 키에서 한 번 더 해시한 값만 `/identity/connect/token`에 보내 토큰을 받는다. `/api/sync`로 금고 전체 암호문을 내려받아 로컬에서 푼다. 이후 변경은 웹소켓 알림(`/notifications/hub`)을 받고 바뀐 아이템만 다시 가져온다.
-
-아이템 종류(`CipherType`)는 로그인, 보안 메모, 카드, 신원, SSH 키 다섯 가지다. 로그인 아이템은 TOTP 시드(`totp`)와 패스키 목록(`fido2Credentials`)을 함께 담는다. Bitwarden은 운전면허·여권·은행 계좌 타입을 개발 중이고(2026.5 웹 클라이언트에 코드가 보임, [커뮤니티](https://community.bitwarden.com/t/new-vault-item-types-passport-dl-bank-account-spotted-in-2026-5-0-has-anyone-seen-these-yet/97383)), Vaultwarden 1.37.4가 `pm-32009-new-item-types` 플래그를 추가했다.
-
-## 4. 데이터 모델
-
-모든 항목을 기존 Bitwarden 아이템 종류 안에 담고, 어떤 종류인지는 암호화된 커스텀 필드 `vault.kind`로 클라이언트끼리만 구분한다. Vaultwarden을 그대로 업데이트할 수 있고, 공식 Bitwarden 앱으로 열어도 데이터가 깨지지 않는다. 필드 종류, 섹션 구조, "채울 종류", 숨김 여부는 필드 메타데이터로 함께 저장한다. 사용자 경험상의 타입 목록은 [product.md 2.4](product.md#24-기본-타입-목록).
-
-| 우리 항목                           | Bitwarden 타입                                      | 저장 방식                                                                                                                                                                    | 자동완성 대상              |
-| ----------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| 웹·앱 로그인                        | 로그인                                              | 아이디, 비밀번호, URI 목록(앱은 `app://<bundle id>`, (추측) Bitwarden 앱 URI 관례와 맞출지 확인)                                                                             | 웹, 앱, 맥 유니버설        |
-| 2FA 코드                            | 로그인의 `totp`                                     | `otpauth://` URI. 코드는 기기에서 계산                                                                                                                                       | 인증 코드 칸, 확장, 워치   |
-| 복구 코드                           | 로그인의 커스텀 필드 + 첨부파일                     | 코드 목록과 사용 여부, 원본 PDF·사진                                                                                                                                         | 복사                       |
-| 패스키                              | 로그인의 `fido2Credentials`                         | credential_id, 알고리즘·곡선, PKCS#8 개인키, rp_id, user_handle, counter, discoverable ([bitwarden_fido](https://sdk-api-docs.bitwarden.com/src/bitwarden_fido/lib.rs.html)) | 시스템 패스키 제공자, 확장 |
-| 신용·체크카드                       | 카드                                                | 번호, 유효기간, CVC                                                                                                                                                          | 결제 폼                    |
-| 주민등록증                          | 신원 + `vault.kind=kr-id`                           | 주민번호는 신원의 SSN 칸, 발급일은 커스텀 필드                                                                                                                               | 본인 확인 폼, 텍스트 삽입  |
-| 운전면허                            | 신원 + `vault.kind=driver-license`                  | 면허번호는 신원의 면허 칸, 종별·갱신일·암호일련번호는 커스텀 필드                                                                                                            | 같음                       |
-| 여권                                | 신원 + `vault.kind=passport`                        | 여권번호는 신원의 여권 칸, 만료일은 커스텀 필드                                                                                                                              | 항공권·비자 폼             |
-| 은행 계좌                           | 보안 메모 + `vault.kind=bank-account`               | 은행, 계좌번호, 예금주를 커스텀 필드로                                                                                                                                       | 송금·환불 폼, 텍스트 삽입  |
-| API 토큰                            | 로그인 또는 보안 메모 + `vault.kind=api-credential` | 필드 이름이 곧 환경변수 후보                                                                                                                                                 | CLI, 셸 플러그인           |
-| 환경 변수 묶음, DB, Wi-Fi, 라이선스 | 보안 메모 + `vault.kind=env                         | database                                                                                                                                                                     | wifi                       | license` | 커스텀 필드 | CLI, 접속 버튼 |
-| SSH 키                              | SSH 키                                              | 개인키, 공개키, 지문                                                                                                                                                         | SSH 에이전트               |
-
-Bitwarden의 운전면허·여권·계좌 타입이 정식 출시되고 Vaultwarden이 지원하면, `vault.kind` 항목을 공식 타입으로 옮기는 마이그레이션을 한 번 돌린다.
-
-민감 필드는 커스텀 필드의 숨김 타입으로 저장하고, 보이거나 입력하기 전에 생체 인증을 다시 요구한다(Bitwarden reprompt 플래그).
-
-사이트별 필드 매핑 규칙, 앱별 채우기 방법, 사이트 비밀번호 정책 같은 동기화가 필요한 설정도 암호화된 보안 메모 아이템(`vault.kind=settings`)에 담아 서버를 건드리지 않는다. (추측) 양이 커지면 별도 설계가 필요하다.
-
-## 5. 클라이언트 구성
-
-| 구성 요소                 | 하는 일                                                                                                                                  | 바인딩                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `vault-core`              | KDF, 키 계층, EncString, `/api/sync`, 로컬 암호화 캐시(SQLite), 아이템 스키마, CXF 변환, TOTP, 패스키 서명                               | 원본 Rust                        |
-| `VaultKit` (Swift 패키지) | 코어를 Swift async API로 노출. Keychain, Secure Enclave, 생체 인증 연결                                                                  | UniFFI                           |
-| macOS 앱                  | 금고 UI, 떠 있는 패널, 입력 팔레트, `vaultd` 데몬(확장·CLI가 붙는 로컬 IPC), SSH 에이전트, 유니버설 자동완성 헬퍼, 자격 증명 제공자 확장 | VaultKit                         |
-| iOS·iPadOS 앱             | 금고 UI, 자격 증명 제공자 확장, 카메라 인식, 위젯                                                                                        | VaultKit                         |
-| watchOS 앱                | TOTP와 즐겨찾기 읽기 전용                                                                                                                | 아이폰에서 받은 일부만 저장      |
-| 브라우저 확장             | 폼 감지와 채우기, 웹 패스키 가로채기, 팝업                                                                                               | 코어를 WASM으로                  |
-| CLI `vault`               | 시크릿 참조, `run`, MCP, 프록시, 플러그인                                                                                                | 코어 직접 링크, 값은 데몬에 요청 |
+| 구성 요소                 | 하는 일                                                                                                                                  | 바인딩                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `vault-core`              | 키 계층, 레코드 암호화·복호화, 필드 단위 병합, 로컬 암호화 캐시(SQLite), 아이템 스키마, CXF 변환, TOTP, 패스키 서명, 폼 분류 규칙        | 원본 Rust                    |
+| `VaultKit` (Swift 패키지) | 코어를 Swift async API로 노출. CKSyncEngine, 키체인, Secure Enclave, 생체 인증 연결                                                      | UniFFI                       |
+| macOS 앱                  | 금고 UI, 떠 있는 패널, 입력 팔레트, `vaultd` 데몬(확장·CLI가 붙는 로컬 IPC), SSH 에이전트, 유니버설 자동완성 헬퍼, 자격 증명 제공자 확장 | VaultKit                     |
+| iOS·iPadOS 앱             | 금고 UI, 자격 증명 제공자 확장, 카메라 인식, 위젯, 승인                                                                                  | VaultKit                     |
+| watchOS 앱                | TOTP, 즐겨찾기 보기, Wi-Fi 접속, 승인                                                                                                    | 아이폰에서 받은 일부만 저장  |
+| 브라우저 확장             | 폼 감지와 채우기, 웹 패스키 가로채기, 떠 있는 패널. 값과 서명은 맥 앱에 요청                                                             | 폼 분류 규칙만 WASM으로 공유 |
+| CLI `vault`               | 시크릿 참조, `run`, MCP, 프록시, 플러그인. 값은 `vaultd`에 요청                                                                          | 코어 직접 링크               |
 
 UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레이아웃과 진입점(떠 있는 패널, 자동완성 시트)뿐이다. 공용 SwiftUI 디자인 시스템(별도 저장소, 이름 미정)을 의존성으로 쓴다.
 
-**잠금 해제 키 보관**: 마스터 비밀번호로 푼 사용자 키를 Secure Enclave 키로 감싸 Keychain에 넣고, 접근 제어 `.biometryCurrentSet`을 건다. 이후 Face ID·Touch ID만으로 연다. 본 앱과 자동완성 확장은 App Group과 공유 키체인 그룹으로 같은 캐시와 키에 접근한다. 에이전트 grant용 키는 별도다([developer-secrets.md](developer-secrets.md#54-잠금-상태에서도-쓰는-방법)).
+**브라우저 확장 연결**: Safari는 Safari Web Extension을 앱 번들에 넣고, Chrome·Arc·Firefox도 같은 WebExtension 코드를 쓴다. 확장은 네이티브 메시징으로 맥 앱과 대화하고, 앱이 Touch ID로 확인한 뒤 필요한 값 하나만 돌려준다. Safari에서 패스키는 시스템 제공자가 처리하고, Chromium·Firefox에서는 확장이 페이지 스크립트로 `navigator.credentials.create/get`을 가로채 맥 앱에 서명을 맡긴다. 앱이 없거나 응답하지 않으면 확장은 설치 안내만 보인다.
 
-**브라우저 확장 연결**: 네이티브 메시징으로 macOS 앱과 대화해 확장에 마스터 비밀번호를 넣지 않고 Touch ID로 연다. Safari는 Safari Web Extension을 앱 번들에 넣고, Chrome과 Firefox도 같은 WebExtension 코드를 쓴다. Safari에서 패스키는 시스템 제공자가 처리하고, Chromium·Firefox에서는 확장이 페이지 스크립트로 `navigator.credentials.create/get`을 가로채고 서명은 `vault-core`가 한다(Bitwarden 확장과 같은 방식).
+**아이콘**: 사이트 파비콘은 기기가 사이트에서 직접 가져와(`/favicon.ico`, 웹 앱 매니페스트, `apple-touch-icon`) 암호화 캐시에 둔다. 외부 아이콘 서비스를 쓰면 금고의 도메인 목록이 그 서비스에 새기 때문이다.
 
-**동기화**: 데스크톱과 브라우저는 Vaultwarden 웹소켓으로 실시간 알림을 받는다. (추측) Vaultwarden 모바일 푸시는 Bitwarden 공식 푸시 릴레이를 거치므로 우리 앱(다른 번들 ID)에는 닿지 않는다. 그래서 iOS는 앱이 열릴 때와 백그라운드 새로 고침 때 동기화하고, 에이전트 승인을 위해 우리 APNs 키로 무음 푸시를 보내는 사이드카를 붙인다.
+## 3. 암호화 키 설계
 
-## 6. 서버 전략
+### 3.1 참고한 설계
 
-| 선택지                            | 장점                                                               | 단점                                                                   |
-| --------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| **그대로 쓰기 + 사이드카 (채택)** | 보안 패치를 이미지 교체로 바로 받음. 공식 Bitwarden 앱도 계속 붙음 | 서버가 모르는 기능은 클라이언트나 사이드카에서 해결                    |
-| 포크                              | 새 타입, 푸시를 서버에 직접 추가                                   | AGPL 포크 유지보수, 보안 패치 병합 부담(1.37.0~1.37.5가 2026년 7~11월) |
-| 서버 새로 작성                    | 자유도 최대                                                        | 검증된 서버를 버리는 것이라 전제와 맞지 않음                           |
+| 항목             | 1Password                                                   | Bitwarden                                                          | Vault                                                          |
+| ---------------- | ----------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------- |
+| 사용자가 아는 것 | 계정 비밀번호                                               | 마스터 비밀번호                                                    | 없음(기기 생체 인증·암호)                                      |
+| 기기가 가진 것   | Secret Key(약 128비트, 기기에 저장, Emergency Kit에 인쇄)   | 없음                                                               | 루트 키(256비트, iCloud 키체인), 복구 키트에 복구 키           |
+| 키 유도          | 2SKD: PBKDF2-SHA256 650,000회 결과와 HKDF(Secret Key)를 XOR | PBKDF2 600,000회 또는 Argon2id(64 MiB, 3회, 4스레드) → HKDF로 늘림 | 사람이 고른 비밀이 없어 느린 KDF가 필요 없음. HKDF로 용도 분리 |
+| 데이터 키        | 금고마다 무작위 256비트 금고 키                             | 무작위 512비트 사용자 키, 조직마다 조직 키                         | 금고마다 무작위 256비트 금고 키                                |
+| 항목 키          | 없음(금고 키로 바로 암호화)                                 | 항목마다 64바이트 항목 키                                          | 항목마다 무작위 256비트 항목 키                                |
+| 대칭 암호        | AES-256-GCM                                                 | AES-256-CBC + HMAC(2번), 새 형식은 XChaCha20-Poly1305(7번)         | XChaCha20-Poly1305                                             |
+| 공유             | 금고 키를 구성원의 RSA-OAEP 2048 공개키로 감쌈              | 조직 키를 구성원의 RSA-2048 공개키로 감쌈                          | 금고 키를 구성원의 X25519 공개키로 HPKE 봉인                   |
+| 새 기기          | 기존 기기의 QR·링크로 Secret Key 전달, 또는 Emergency Kit   | 마스터 비밀번호(+ 기기 승인)                                       | iCloud 키체인, 최후 수단 복구 키트                             |
 
-사이드카가 맡을 일: Vaultwarden 웹소켓을 구독해 우리 APNs 키로 "동기화하라"는 무음 푸시(내용 없음), 에이전트 승인 요청 푸시. 아이콘 프록시는 Vaultwarden에 이미 있어 만들지 않는다.
+두 설계에서 가져온 원칙:
 
-HTTPS와 정기 백업(SQLite 파일 + 첨부파일 폴더)은 필수다. 호스팅 위치(집 서버, VPS, Fly.io 등)는 미정이다.
+- **1Password**: 서버에 있는 데이터만으로는 아무것도 풀 수 없어야 한다. 1Password는 Secret Key를 서버에 보내지 않아 서버가 털려도 비밀번호를 무차별 대입할 수 없다. Vault는 사람이 고른 비밀 자체를 없애 같은 성질을 얻는다. CloudKit에는 루트 키로 감싼 키만 있고, 루트 키는 iCloud 키체인과 복구 키트에만 있다.
+- **Bitwarden**: 항목마다 키를 두어 항목 이동, 공유, 키 교체 때 항목 키만 다시 감싸면 되게 한다. 새 암호문 형식에 XChaCha20-Poly1305를 쓴 것도 따른다.
+
+### 3.2 키 계층
+
+```text
+루트 키 RK (256비트 무작위, 계정당 1개)
+ ├─ iCloud 키체인 동기화 항목에 저장 (4.1)
+ ├─ 복구 키 KR로 감싼 사본이 CloudKit KeyBundle 레코드에 (4.2)
+ └─ HKDF-SHA256(RK, info="vault/v1/keybundle") → 키 묶음 키 KBK
+     └─ KeyBundle 레코드 = AEAD(KBK, { 금고 키 목록, 계정 X25519 개인키, 계정 Ed25519 서명키 })
+         └─ 금고 키 VK (금고마다 256비트 무작위, 금고 = CloudKit 존 하나)
+             └─ 항목 키 IK (항목마다 256비트 무작위, AEAD(VK, IK)로 항목 레코드에 저장)
+                 └─ 항목 내용 = AEAD(IK, 직렬화한 항목)
+                 └─ 첨부파일 = AEAD(IK에서 HKDF로 나눈 파일 키, 파일)
+```
+
+- **루트 키**는 계정을 처음 만들 때 첫 기기에서 OS 난수(`getrandom`)로 만든다. 이것 하나만 있으면 금고 전체를 연다.
+- **금고 키**를 루트 키와 분리한 이유: 가족·팀 금고를 공유할 때 금고 키만 남에게 주고 루트 키는 주지 않는다. 금고를 나갈 때 그 금고 키만 바꾼다.
+- **항목 키**를 둔 이유: 항목을 다른 금고로 옮길 때 내용은 그대로 두고 항목 키만 새 금고 키로 다시 감싼다. 첨부파일이 큰 항목도 이동이 싸다.
+- **계정 키 쌍**: X25519(공유받을 때 금고 키를 받는 용도)와 Ed25519(승인 요청, 공유 초대에 서명). 공개키는 평문 레코드로 둔다.
+
+### 3.3 암호와 형식
+
+- **AEAD**: XChaCha20-Poly1305(`chacha20poly1305` 크레이트). 논스가 192비트라 매번 무작위로 뽑아도 충돌 걱정이 없다. AES-256-GCM은 96비트 논스라 같은 키로 무작위 논스를 많이 쓰면 위험하고, 기기마다 카운터를 맞추는 일은 오프라인 동기화에서 틀리기 쉽다.
+- **연관 데이터(AAD)**: 형식 버전, 금고 ID, 레코드 ID, 레코드 종류를 넣는다. CloudKit 쪽에서 레코드를 바꿔치기하거나 다른 금고로 옮겨 붙이면 복호화가 실패한다.
+- **암호문 형식**: `버전(1바이트) | 논스(24바이트) | 암호문 + 태그(16바이트)`. 버전이 바뀌어도 옛 암호문을 읽을 수 있게 버전마다 해석기를 둔다.
+- **공유 봉인**: HPKE(RFC 9180, `hpke` 크레이트), 모드 Base, X25519 + HKDF-SHA256 + ChaCha20-Poly1305. 1Password와 Bitwarden은 RSA를 쓰지만 새로 만드는 시스템에서는 키가 작고 구현 실수 여지가 적은 X25519가 낫다.
+- **직렬화**: 항목은 CBOR(`ciborium`)로 직렬화한 뒤 암호화한다. 필드마다 병합용 메타데이터(6.2)를 함께 담는다.
+- **메모리**: 키와 평문은 `zeroize`로 지우고, 시크릿 타입은 `Debug`·`Display`에서 가린다.
+
+Argon2id는 사람이 고른 비밀이 생길 때만 쓴다. 지금 설계에서는 루트 키와 복구 키 모두 무작위라 쓰지 않는다. 나중에 비밀번호로 여는 경로가 추가되면 Bitwarden 기본값(64 MiB, 3회, 4스레드) 이상으로 시작하고 매개변수를 KeyBundle에 저장해 올릴 수 있게 한다.
+
+### 3.4 기기에서 여는 방법
+
+1. 기기는 iCloud 키체인에서 루트 키를 읽는다.
+2. 루트 키로 KeyBundle을 풀어 금고 키를 얻는다.
+3. 금고 키 묶음을 기기의 Secure Enclave P-256 키로 감싸 로컬 키체인(`ThisDeviceOnly`)에 두고 접근 제어 `.biometryCurrentSet`(또는 `.userPresence`로 기기 암호 허용)을 건다.
+4. 이후 잠금 해제는 Face ID, Touch ID, 기기 암호 중 하나다. 앱과 자동완성 확장은 App Group과 공유 키체인 그룹으로 같은 캐시와 키에 접근한다.
+
+(추측) iCloud 동기화 키체인 항목에는 생체 인증 접근 제어를 걸 수 없다(`kSecAttrSynchronizable`은 `ThisDeviceOnly`와 `SecAccessControl`을 함께 못 씀). 그래서 동기화되는 루트 키는 `AfterFirstUnlock`으로 두고, 앱은 루트 키를 처음 한 번만 읽어 3번의 생체 인증 사본을 만든다. 평소 열 때는 동기화 항목을 건드리지 않는다.
+
+에이전트 grant용 키는 별도다([developer-secrets.md](developer-secrets.md#54-잠금-상태에서도-쓰는-방법)).
+
+### 3.5 CloudKit이 보는 것
+
+존 이름(무작위 ID), 레코드 ID와 종류, 크기, 생성·수정 시각, 계정 공개키. 항목 이름, URL, 값, 필드 라벨, 폴더 이름은 모두 암호문이다.
+
+`encryptedValues`를 쓰지 않는 이유: 이 기능의 키는 사용자의 iCloud 키체인에 있어서, 키체인이 초기화되면 CloudKit이 `zoneNotFound`와 `userDidResetEncryptedDataKey`를 돌려주고 데이터가 영구히 사라진다. 우리 암호문을 일반 필드에 두면 키체인이 초기화돼도 레코드는 남고, 복구 키트로 다시 열 수 있다.
+
+## 4. 새 기기에서 금고 열기
+
+새 아이폰을 사거나 맥을 초기화하면, CloudKit에서 암호문은 내려오지만 그 기기에는 암호문을 풀 열쇠(루트 키)가 없다. 열쇠를 새 기기로 가져오는 방법을 정한다. 사용자가 고른 조합(2026-12-18)은 아래다.
+
+| 경로                 | 언제                                      | 동작                                                                      |
+| -------------------- | ----------------------------------------- | ------------------------------------------------------------------------- |
+| iCloud 키체인 (평소) | 같은 Apple 계정으로 로그인한 새 기기      | 루트 키가 키체인과 함께 내려와 Vault가 바로 열린다. 이후 Face ID·Touch ID |
+| 복구 키트 (최후)     | iCloud 키체인이 초기화됐거나 꺼져 있을 때 | 복구 키를 입력하거나 QR을 스캔해 KeyBundle의 복구용 사본을 푼다           |
+| 기존 기기 승인       | 만들지 않음. 자리만 남김                  | KeyBundle의 열쇠 슬롯 목록에 슬롯 종류를 추가하는 방식으로 나중에 붙인다  |
+
+### 4.1 iCloud 키체인
+
+- 루트 키를 `kSecAttrSynchronizable = true`, 공유 `kSecAttrAccessGroup`인 일반 암호 항목으로 저장한다. iOS 14, macOS 11, watchOS 7 이상에서 동기화된다.
+- iCloud 키체인은 종단 암호화라 Apple도 내용을 볼 수 없다. Apple 암호 앱이 같은 방식으로 비밀번호를 옮긴다.
+- 대가: iCloud 키체인을 열 수 있는 사람(Apple 계정 + 신뢰된 기기의 암호)은 Vault도 열 수 있다. 1Password의 Secret Key처럼 두 번째 비밀이 없다. Apple 암호 앱과 같은 수준을 받아들이고, 대신 Apple 계정에 강한 암호와 보안 키를 쓴다.
+
+### 4.2 복구 키트
+
+- 계정을 만들 때 256비트 무작위 복구 키 KR을 따로 만든다. 사람이 읽을 수 있게 Crockford Base32로 4자씩 끊어 보이고 같은 값을 QR로 넣는다.
+- KeyBundle 옆 `RecoverySlot` 레코드에 `AEAD(HKDF(KR, "vault/v1/recovery"), RK)`를 둔다. KR은 무작위라 느린 KDF가 필요 없다.
+- 키트는 PDF 한 장이다. 복구 키, QR, 만든 날짜, 계정 ID가 들어간다. 인쇄하거나 Vault 밖 안전한 곳에 둔다. 앱은 처음 설정 끝에 키트를 만들고, 설정에서 다시 만들 수 있다. 다시 만들면 새 KR로 슬롯을 바꾸고 옛 키트는 쓸모없어진다.
+- 앱 화면에는 복구 키를 다시 보여 주지 않는다. 잃어버렸으면 새로 만든다.
+
+### 4.3 경우별 결과
+
+| 상황                                              | 결과                                                                                     |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 기기를 새로 삼, iCloud 키체인 켜짐                | 로그인만 하면 열림                                                                       |
+| iCloud 키체인 초기화 또는 꺼짐                    | 복구 키트로 엶. 연 뒤 루트 키를 다시 키체인에 넣음                                       |
+| 기기 하나를 잃어버림                              | 나의 찾기로 지움. 그 기기의 로컬 사본은 생체 인증 없이 못 씀. 원하면 금고 키를 교체(4.4) |
+| Apple 계정 자체를 잃음                            | CloudKit 데이터도 함께 잃음. 암호화 백업 파일(아래)과 복구 키트로 복원                   |
+| 복구 키트를 잃음, 기기는 있음                     | 설정에서 새 키트를 만듦                                                                  |
+| 복구 키트와 iCloud 키체인을 모두 잃고 기기도 없음 | 복구할 수 없음. 뒷문은 없다                                                              |
+
+**암호화 백업**: Apple 계정을 잃는 경우를 위해 macOS 앱이 정기적으로 금고 전체를 루트 키로 암호화한 백업 파일을 사용자가 고른 폴더(외장 디스크 등)에 쓴다. 복구 키트로 열 수 있다.
+
+### 4.4 금고 키 교체
+
+기기를 잃었거나 공유 구성원이 나갔을 때 쓴다. 새 금고 키를 만들고, 모든 항목 키를 새로 만들어 내용을 다시 암호화한다. 항목 키만 다시 감싸면 잃은 기기에 남은 옛 항목 키로 여전히 풀 수 있어서다. 개인 금고 크기(수천 항목)면 몇 초 안에 끝난다(추측).
+
+## 5. 데이터 모델
+
+금고 하나는 CloudKit 커스텀 존 하나다. 개인 금고는 개인 DB의 존이고, 가족·팀 금고는 `CKShare`로 존 전체를 공유한다(6.4).
+
+| 레코드 종류    | 내용                                                        |
+| -------------- | ----------------------------------------------------------- |
+| `KeyBundle`    | 루트 키로 암호화한 금고 키 목록과 계정 개인키. 계정에 하나  |
+| `RecoverySlot` | 복구 키로 감싼 루트 키                                      |
+| `Account`      | 계정 X25519·Ed25519 공개키(평문)                            |
+| `Item`         | 감싼 항목 키, 암호화한 항목(CBOR), 스키마 버전              |
+| `Attachment`   | 첨부파일 암호문을 `CKAsset`으로. 항목 레코드가 참조         |
+| `Device`       | 기기 이름, 종류, 서명 공개키(암호화). 승인과 기기 목록용    |
+| `Approval`     | 에이전트·CLI 승인 요청과 응답(암호화, 서명). 짧게 살고 지움 |
+| `Tombstone`    | 영구 삭제한 항목 ID와 삭제 시각. 30일 뒤 지움               |
+
+CloudKit 레코드는 자산을 빼고 1 MB까지라, 큰 메모나 문서는 첨부파일로 돌린다.
+
+항목은 "유형 + 섹션 + 필드"다([product.md 2절](product.md#2-아이템)). 필드에는 종류(텍스트, 숨김, 날짜, URL, 이메일, 전화, OTP, 파일 등), 라벨, "채울 종류", 순서가 있다. 유형은 CXF 항목 유형에 맞춘다.
+
+| 우리 항목                 | CXF 유형                 | 주요 필드                                                             | 자동완성 대상              |
+| ------------------------- | ------------------------ | --------------------------------------------------------------------- | -------------------------- |
+| 웹·앱 로그인              | `basic-auth`             | 아이디, 비밀번호, URL 목록(앱은 `app://<bundle id>`)                  | 웹, 앱, 맥 유니버설        |
+| 2FA 코드                  | `totp`                   | `otpauth://` 시드. 코드는 기기에서 계산                               | 인증 코드 칸, 확장, 워치   |
+| 복구 코드                 | `custom-fields` + `file` | 코드 목록과 사용 여부, 원본 PDF·사진                                  | 복사                       |
+| 패스키                    | `passkey`                | credential ID, 알고리즘, PKCS#8 개인키, RP ID, user handle, 표시 이름 | 시스템 패스키 제공자, 확장 |
+| 신용·체크카드             | `credit-card`            | 번호, 유효기간, CVC, 소유자                                           | 결제 폼                    |
+| 주민등록증, 신분증        | `identity-document`      | 번호, 발급일, 발급 기관                                               | 본인 확인 폼, 텍스트 삽입  |
+| 운전면허                  | `drivers-license`        | 번호, 종별, 갱신일, 암호일련번호                                      | 같음                       |
+| 여권                      | `passport`               | 번호, 만료일, 국적                                                    | 항공권·비자 폼             |
+| 이름·주소                 | `person-name`, `address` | 한국 형식 우선, 영문 병기                                             | 회원가입·배송 폼           |
+| 은행 계좌                 | `custom-fields`          | 은행, 계좌번호, 예금주                                                | 송금·환불 폼, 텍스트 삽입  |
+| API 토큰                  | `api-key`                | 키, 엔드포인트. 필드 이름이 환경 변수 후보                            | CLI, 셸 플러그인           |
+| 환경 변수 묶음            | `custom-fields`          | 키, 값, 타입                                                          | `vault run`                |
+| 데이터베이스              | `custom-fields`          | 종류, 호스트, 포트, DB, 사용자, 비밀번호, SSL, SSH 터널               | 접속 버튼, CLI             |
+| Wi-Fi                     | `wifi`                   | SSID, 보안 방식, 암호, 숨김 여부                                      | 접속 버튼                  |
+| SSH 키                    | `ssh-key`                | 개인키, 공개키, 지문                                                  | SSH 에이전트               |
+| 소프트웨어 라이선스, 메모 | `custom-fields`, `note`  | 자유 필드                                                             | 복사                       |
+
+CXF에 대응 유형이 없는 항목(계좌, env 묶음, DB)은 `custom-fields`로 내보내고, 우리 유형 이름을 확장 필드로 함께 넣어 Vault끼리는 그대로 돌아온다.
+
+민감 필드는 숨김 종류로 저장하고, 보이거나 입력하기 전에 생체 인증을 다시 요구할 수 있다(필드별 설정).
+
+사이트별 필드 매핑 규칙, 앱별 채우기 방법, 사이트 비밀번호 정책 학습 결과 같은 설정도 같은 방식으로 암호화한 `Settings` 항목에 담아 동기화한다.
+
+## 6. 동기화, 충돌, 공유
+
+### 6.1 CKSyncEngine
+
+- iOS 17, macOS 14, watchOS 10의 `CKSyncEngine`을 쓴다. 전송 일정, `CKDatabaseSubscription` 무음 푸시, 일시적 오류 재시도, 계정 변경 감지를 맡는다.
+- 앱이 할 일: 엔진 상태 직렬화 값을 저장, 보낼 변경 목록 관리(한 번에 250레코드까지), 받은 레코드를 `vault-core`로 풀어 로컬 캐시에 반영, `serverRecordChanged` 충돌 병합(6.2).
+- 엔타이틀먼트: iCloud(CloudKit), 원격 알림(백그라운드 모드). 모든 타깃이 같은 컨테이너 `iCloud.me.rhseung.vault`(추측: 실제 번들 ID에 맞춤)를 쓴다.
+- 자동완성 확장은 CloudKit에 직접 쓰지 않는다. 확장에서 생긴 변경(새 로그인 저장, 패스키 등록)은 App Group의 대기열에 넣고 본 앱이 보낸다. (추측) 확장 안에서 CKSyncEngine을 돌리면 프로세스 수명이 짧아 상태가 꼬인다.
+- 워치는 CloudKit을 직접 쓰지 않고 아이폰에서 WatchConnectivity로 필요한 항목만 받는다.
+
+### 6.2 충돌 병합
+
+두 기기가 오프라인에서 같은 항목을 고치면, 나중에 보낸 쪽이 CloudKit에서 `serverRecordChanged`를 받는다. 이때 서버 레코드와 내 레코드를 둘 다 풀어 병합하고 다시 보낸다. 병합은 CRDT(충돌 없는 복제 자료형) 규칙을 따른다.
+
+**항목 = 필드별 LWW 레지스터의 맵**. 필드 하나하나가 "마지막에 쓴 값이 이기는" 레지스터이고, 항목은 필드 ID → 레지스터의 맵이다. 그래서 맥에서 비밀번호를, 아이폰에서 메모를 고치면 둘 다 살아남는다. 항목 전체를 한 덩어리로 덮어쓰면 한쪽 변경이 통째로 사라진다.
+
+**타임스탬프 = 하이브리드 논리 시계(HLC)**: `(물리 시각 ms, 카운터, 기기 ID)`. 받은 레코드의 HLC를 보면 내 시계를 그 뒤로 당긴다. 기기 시계가 틀려도 "본 것보다 나중에 쓴 것"이 항상 큰 값을 받아, 인과 순서가 뒤집히지 않는다. 같은 값이면 기기 ID로 정해 모든 기기가 같은 결과를 낸다.
+
+**진짜 동시 수정은 버리지 않는다**: LWW는 동시에 쓴 값 하나를 조용히 버린다(Zawirski 외, "Eventually Consistent Register Revisited"). 비밀번호 같은 필드에서는 치명적이다. 그래서 필드마다 "편집을 시작할 때 본 HLC"(기준 HLC)를 함께 저장한다. 두 쪽이 같은 기준에서 각자 바꿨으면 동시 수정이다. 이때 HLC가 큰 값을 현재 값으로 두고, 진 값은 그 항목의 필드 기록(비밀번호 기록과 같은 곳)에 넣는다. 다중 값 레지스터처럼 두 값을 모두 보존하되, 화면은 하나만 보인다.
+
+필드 종류별 규칙:
+
+| 대상                          | 규칙                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------- |
+| 일반 필드 값, 라벨, 숨김 여부 | 각각 LWW + HLC. 진 동시 수정 값은 필드 기록으로                                     |
+| 필드 추가·삭제                | 삭제는 HLC가 달린 묘비. 삭제와 수정이 동시면 HLC가 큰 쪽                            |
+| 필드·URL 순서                 | 원소마다 분수 인덱스(fractional index) 위치를 LWW로. 동시 삽입도 둘 다 남음         |
+| 복구 코드 사용 여부           | 한 번 true면 계속 true(OR)                                                          |
+| 패스키 서명 카운터            | 최댓값                                                                              |
+| 비밀번호·필드 기록            | 합집합, 최근 N개                                                                    |
+| 휴지통 이동                   | `trashed` 필드 LWW                                                                  |
+| 영구 삭제                     | `Tombstone` 레코드. 삭제 후 다른 기기의 오래된 수정이 와도 되살리지 않음(30일 보관) |
+| 항목 키, 금고 이동            | 이동은 원래 레코드 삭제 + 새 존에 생성. 항목 ID를 유지해 병합이 이어짐              |
+
+Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 짧은 원자 값이라 글자 단위 병합이 필요 없고, 변경 기록이 계속 쌓이며, 우리는 항목을 통째로 암호화해야 한다. 병합 함수는 `vault-core`에 있고 교환·결합·멱등 법칙을 속성 기반 테스트(`proptest`)로 검증한다.
+
+### 6.3 푸시와 승인
+
+- CloudKit 구독의 무음 푸시가 "바뀐 게 있다"만 알리고, 기기가 가져온다. 우리 APNs 서버는 없다.
+- 에이전트·CLI 승인: 맥의 `vaultd`가 `Approval` 레코드를 쓰면 아이폰과 워치가 푸시를 받고, 계정 서명키로 서명한 응답 레코드를 쓴다. `vaultd`는 서명을 확인한 뒤 진행한다. (추측) CloudKit 푸시는 수 초 지연될 수 있어, 맥 앞에 있으면 맥 Touch ID가 먼저 뜬다.
+
+### 6.4 가족·팀 공유
+
+- 공유 금고 = 존 하나를 `CKShare`로 공유. 참여자는 자기 공유 DB에서 같은 존을 본다.
+- 금고 키는 참여자의 X25519 공개키로 HPKE 봉인해 `ShareKey` 레코드로 존에 둔다. 처음 초대할 때 서로의 공개키 지문을 한 번 확인한다(얼굴 보고 QR, 또는 숫자 비교).
+- 구성원이 나가면 금고 키를 교체한다(4.4).
+- `vault.toml`의 팀 시크릿은 공유 금고 참조 또는 age `sealed`로 처리한다([developer-secrets.md](developer-secrets.md)).
+
+### 6.5 일회용 공유 링크
+
+(추측) 암호문을 CloudKit 공개 DB에 무작위 ID로 올리고, 복호화 키는 URL 조각(`#` 뒤, 서버로 가지 않음)에 넣는다. 받는 사람은 정적 페이지(GitHub Pages)에서 CloudKit JS로 암호문을 받아 브라우저에서 푼다. 만료는 보낸 기기가 레코드를 지우는 방식이라 정확한 시각을 서버가 강제하지 못하고, 조회 수 제한도 강제할 수 없다. 구현 전에 CloudKit JS 공개 DB 읽기 조건을 확인한다.
 
 ## 7. Apple 플랫폼
 
@@ -160,7 +306,7 @@ HTTPS와 정기 백업(SQLite 파일 + 첨부파일 폴더)은 필수다. 호스
 
 서드파티 제공자는 WebAuthn 인증기 역할을 직접 한다. OS는 clientData 해시까지만 만들고, 키 생성·서명·authenticatorData 구성은 우리 몫이다(세부 바이트 형식은 WebAuthn 명세로 확인).
 
-- **등록**: 시스템이 `prepareInterface(forPasskeyRegistration:)` 호출. `ASPasskeyCredentialRequest`에 RP ID, 사용자 이름, userHandle, clientDataHash, 지원 알고리즘, 확장 입력(`prf`, `largeBlob`). `vault-core`가 키 쌍(ES256)을 만들고 attestation 객체를 구성해 `ASPasskeyRegistrationCredential`로 돌려준다. 개인키는 `fido2Credentials`에 암호화해 동기화하고 `ASPasskeyCredentialIdentity`를 등록한다.
+- **등록**: 시스템이 `prepareInterface(forPasskeyRegistration:)` 호출. `ASPasskeyCredentialRequest`에 RP ID, 사용자 이름, userHandle, clientDataHash, 지원 알고리즘, 확장 입력(`prf`, `largeBlob`). `vault-core`가 키 쌍(ES256)을 만들고 attestation 객체를 구성해 `ASPasskeyRegistrationCredential`로 돌려준다. 개인키는 패스키 항목에 암호화해 동기화하고 `ASPasskeyCredentialIdentity`를 등록한다.
 - **사용**: 저장된 개인키로 authenticatorData + clientDataHash에 서명해 `ASPasskeyAssertionCredential`로 돌려준다. 동기화 패스키의 counter는 0이 일반적이다(추측, Bitwarden은 counter를 저장함).
 - **조건부 등록**(iOS 18 / macOS 15): 비밀번호 로그인 직후 `requestStyle: .conditional` 요청이 오면 `performWithoutUserInteractionIfPossible(passkeyRegistration:)`로 묻지 않고 만든다. 방금 우리가 비밀번호를 채운 경우에만 허용된다.
 - **PRF·largeBlob**: `ASPasskeyCredentialExtensionInput`/`Output`.
@@ -168,7 +314,7 @@ HTTPS와 정기 백업(SQLite 파일 + 첨부파일 폴더)은 필수다. 호스
 
 ### 7.4 OTP와 텍스트 삽입
 
-OTP([문서](https://developer.apple.com/documentation/authenticationservices/providing-one-time-passcodes-to-autofill)): `ProvidesOneTimeCodes`. `.oneTimeCode` 요청에 `completeOneTimeCodeRequest(using:)`로 같은 도메인 로그인의 `totp` 코드를 돌려준다. 목록은 `prepareOneTimeCodeCredentialList(for:)`. 일부 사이트에서 서비스 식별자가 비거나 분기가 호출되지 않는다는 보고가 있다([포럼 1](https://developer.apple.com/forums/thread/771948), [포럼 2](https://developer.apple.com/forums/thread/782865)).
+OTP([문서](https://developer.apple.com/documentation/authenticationservices/providing-one-time-passcodes-to-autofill)): `ProvidesOneTimeCodes`. `.oneTimeCode` 요청에 `completeOneTimeCodeRequest(using:)`로 같은 도메인 로그인의 TOTP 코드를 돌려준다. 목록은 `prepareOneTimeCodeCredentialList(for:)`. 일부 사이트에서 서비스 식별자가 비거나 분기가 호출되지 않는다는 보고가 있다([포럼 1](https://developer.apple.com/forums/thread/771948), [포럼 2](https://developer.apple.com/forums/thread/782865)).
 
 텍스트 삽입: `ProvidesTextToInsert`, `prepareInterfaceForUserChoosingTextToInsert()`, `completeRequest(withTextToInsert:)`. 필드를 자동 인식하는 기능이 아니라 사용자가 항목과 필드를 고르는 방식이다. macOS에서는 동작하지 않는다는 질문에 Apple이 피드백만 요청했다([포럼](https://developer.apple.com/forums/thread/769017)), 간헐적 실패 보고도 있다([포럼](https://developer.apple.com/forums/thread/776124)). 그래서 macOS의 신분증·계좌·토큰은 유니버설 자동완성 헬퍼와 브라우저 확장이 맡는다. 시스템 API에는 카드·주소·신원을 형식 있게 넘기는 경로가 없어(추측) 웹폼은 브라우저 확장이 칸별로 채운다.
 
@@ -185,17 +331,17 @@ Apple 플랫폼 동작([Export](https://developer.apple.com/documentation/authen
 3. 시스템이 받는 앱을 `ASCredentialExchangeActivity`로 실행한다. 받는 앱은 `userInfo`의 토큰으로 `importCredentials(token:)`.
 4. 파일은 디스크에 쓰이지 않고 두 앱의 신원은 OS가 확인한다.
 
-구현: 확장 Info.plist에 `SupportsCredentialExchange`, `SupportedCredentialExchangeVersions = ["1.0"]`, 앱 Info.plist `NSUserActivityTypes`에 `ASCredentialExchangeActivityType`. 받은 데이터를 미리보기, 중복 처리 후 클라이언트에서 암호화해 Vaultwarden에 올린다. iOS 26 초기에는 Apple 암호의 내보내기 목록에 서드파티 앱이 안 뜨는 버그가 있었고 26.4에서 고쳐졌다고 한다([포럼](https://developer.apple.com/forums/thread/819382)). Bitwarden이 iOS 26에서 구현해 참고할 수 있다([보도자료](https://www.businesswire.com/news/home/20250915119188/en)). Apple이 밝힌 CXP 범위는 비밀번호, 패스키, 인증 코드이고 Wi-Fi는 언급이 없다([9to5Mac](https://9to5mac.com/2025/06/13/ios-26-passkeys-password-transfer/)). macOS 26 암호 앱의 CXP 내보내기 여부는 확인하지 못했다.
+구현: 확장 Info.plist에 `SupportsCredentialExchange`, `SupportedCredentialExchangeVersions = ["1.0"]`, 앱 Info.plist `NSUserActivityTypes`에 `ASCredentialExchangeActivityType`. 받은 데이터를 미리보기, 중복 처리 후 기기에서 암호화해 CloudKit으로 보낸다. iOS 26 초기에는 Apple 암호의 내보내기 목록에 서드파티 앱이 안 뜨는 버그가 있었고 26.4에서 고쳐졌다고 한다([포럼](https://developer.apple.com/forums/thread/819382)). Bitwarden이 iOS 26에서 구현해 참고할 수 있다([보도자료](https://www.businesswire.com/news/home/20250915119188/en)). Apple이 밝힌 CXP 범위는 비밀번호, 패스키, 인증 코드이고 Wi-Fi는 언급이 없다([9to5Mac](https://9to5mac.com/2025/06/13/ios-26-passkeys-password-transfer/)). macOS 26 암호 앱의 CXP 내보내기 여부는 확인하지 못했다.
 
 출처별 경로:
 
-| 출처                  | 권장 경로                                           | 패스키               | 그 밖                                                            |
-| --------------------- | --------------------------------------------------- | -------------------- | ---------------------------------------------------------------- |
-| Apple 암호            | iPhone 암호 앱 ⋯ → 다른 앱으로 데이터 내보내기(CXP) | 옮겨짐               | Mac 암호 앱 파일 → 모든 암호를 파일로 내보내기(CSV)              |
-| 1Password             | iOS 앱 설정 → 고급 → 내보내기 시작(CXP)             | 옮겨짐(모바일에서만) | 데스크톱 1PUX(압축 안의 JSON). 데스크톱 내보내기에는 패스키 없음 |
-| Bitwarden·Vaultwarden | 같은 서버면 그대로                                  | 그대로               | 다른 서버는 JSON 또는 CXP                                        |
-| Dashlane 등           | CXP(지원 시)                                        | 옮겨짐               | CSV                                                              |
-| 브라우저              | CSV                                                 | 안 옮겨짐            |                                                                  |
+| 출처        | 권장 경로                                           | 패스키               | 그 밖                                                            |
+| ----------- | --------------------------------------------------- | -------------------- | ---------------------------------------------------------------- |
+| Apple 암호  | iPhone 암호 앱 ⋯ → 다른 앱으로 데이터 내보내기(CXP) | 옮겨짐               | Mac 암호 앱 파일 → 모든 암호를 파일로 내보내기(CSV)              |
+| 1Password   | iOS 앱 설정 → 고급 → 내보내기 시작(CXP)             | 옮겨짐(모바일에서만) | 데스크톱 1PUX(압축 안의 JSON). 데스크톱 내보내기에는 패스키 없음 |
+| Bitwarden   | CXP(iOS 26 앱)                                      | 옮겨짐               | JSON 내보내기                                                    |
+| Dashlane 등 | CXP(지원 시)                                        | 옮겨짐               | CSV                                                              |
+| 브라우저    | CSV                                                 | 안 옮겨짐            |                                                                  |
 
 ### 7.6 Wi-Fi
 
@@ -237,15 +383,18 @@ Credential Provider가 없고, `ASAuthorizationPlatformPublicKeyCredentialProvid
 
 ## 8. 위험과 확인할 추측
 
-일정을 가장 크게 흔들 위험은 `vault-core`의 프로토콜 호환 테스트와 문서가 얇은 CXP다. 둘 다 일찍 손대서 막히는 지점을 먼저 확인한다.
+일정을 가장 크게 흔들 위험은 CKSyncEngine 위의 병합과 키 계층(한 번 정하면 바꾸기 어렵다)과, 문서가 얇은 CXP다. 셋 다 일찍 손대서 막히는 지점을 먼저 확인한다. 키 계층과 레코드 형식은 버전 바이트를 두어 나중에 옮길 길을 남긴다.
 
-확인할 추측: 워치 자동완성 API 부재, 시스템 자동완성에 의미 기반 필드가 없음, macOS 텍스트 삽입 미지원, Vaultwarden 푸시가 우리 앱에 닿지 않음, 앱 URI 관례, Vaultwarden의 Secrets Manager 미지원, Chrome에서 시스템 패스키 제공자 동작, Mac Wi-Fi 일괄 가져오기의 관리자 암호 횟수.
+확인할 추측: 동기화 키체인 항목에 생체 인증 접근 제어를 못 거는지, 자동완성 확장에서 CloudKit을 직접 쓰지 않아도 되는지, CloudKit 푸시 지연, CloudKit JS 공개 DB로 일회용 링크가 되는지, 금고 키 교체 시간, 워치 자동완성 API 부재, 시스템 자동완성에 의미 기반 필드가 없음, macOS 텍스트 삽입 미지원, Chrome에서 시스템 패스키 제공자 동작, Mac Wi-Fi 일괄 가져오기의 관리자 암호 횟수.
 
 ## 출처
 
 2026-12-17 열람.
 
-- Vaultwarden: [GitHub](https://github.com/dani-garcia/vaultwarden), [위키](https://github.com/dani-garcia/bitwarden_rs/wiki), [패스키 토론](https://github.com/dani-garcia/vaultwarden/discussions/3355)
-- Bitwarden: [보안 백서](https://bitwarden.com/help/bitwarden-security-white-paper/), [KDF](https://bitwarden.com/help/kdf-algorithms/), [클라이언트 암호 구조](https://www.mintlify.com/bitwarden/clients/guide/cryptography), [sdk-internal 라이선스](https://next.ink/brief_article/bitwarden-passe-son-sdk-sous-gplv3-pour-en-finir-avec-les-interrogations-sur-sa-licence), [CXP 블로그](https://bitwarden.com/blog/security-vendors-join-forces-to-make-passkeys-more-portable-for-everyone/), [1Password에서 가져오기](https://bitwarden.com/help/import-from-1password/)
+- 1Password: [보안 백서](https://1passwordstatic.com/files/security/1password-white-paper.pdf)(2SKD, Secret Key, 금고 키, Emergency Kit), [Universal Autofill](https://support.1password.com/mac-universal-autofill/), [2026년 5월 공지](https://www.1password.community/announcements-52/may-2026-at-1password-native-macos-autofill-a-new-developer-site-and-more-24666)
+- Bitwarden: [보안 백서](https://bitwarden.com/help/bitwarden-security-white-paper/), [KDF](https://bitwarden.com/help/kdf-algorithms/), [클라이언트 암호 구조](https://www.mintlify.com/bitwarden/clients/guide/cryptography), [CXP 블로그](https://bitwarden.com/blog/security-vendors-join-forces-to-make-passkeys-more-portable-for-everyone/)
+- CloudKit: [CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine), [encryptedValues](https://developer.apple.com/documentation/cloudkit/ckrecord/encryptedvalues), [Apple Platform Security: CloudKit 종단 암호화](https://support.apple.com/guide/security/sec3cac31735/web), [키체인 동기화 kSecAttrSynchronizable](https://developer.apple.com/documentation/security/ksecattrsynchronizable)
+- CRDT: Zawirski 외, [Eventually Consistent Register Revisited](https://arxiv.org/abs/1511.05010), Kulkarni 외, [Logical Physical Clocks (HLC)](https://cse.buffalo.edu/tech-reports/2014-04.pdf), Shapiro 외, [A comprehensive study of CRDTs](https://inria.hal.science/inria-00555588)
+- 암호: [RFC 9180 HPKE](https://www.rfc-editor.org/rfc/rfc9180), [XChaCha20-Poly1305 초안](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha), [RustCrypto AEADs](https://github.com/RustCrypto/AEADs)
 - Apple: [AuthenticationServices updates](https://developer.apple.com/documentation/updates/authenticationservices), [WWDC25 세션 279](https://developer.apple.com/videos/play/wwdc2025/279/), [NEHotspotConfigurationManager](https://developer.apple.com/documentation/networkextension/nehotspotconfigurationmanager)
-- 1Password: [Universal Autofill](https://support.1password.com/mac-universal-autofill/), [2026년 5월 공지](https://www.1password.community/announcements-52/may-2026-at-1password-native-macos-autofill-a-new-developer-site-and-more-24666)
+- FIDO: [CXF v1.0](https://fidoalliance.org/specs/cx/cxf-v1.0-ps-20250814.html)
