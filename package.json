@@ -1,0 +1,19 @@
+{
+  "name": "vault",
+  "private": true,
+  "scripts": {
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

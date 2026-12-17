@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  pick:
+    name: pick checks
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.pick.outputs.rust }}
+      web: ${{ steps.pick.outputs.web }}
+      apple: ${{ steps.pick.outputs.apple }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/check-paths.yml
+          sparse-checkout-cone-mode: false
+      - if: github.event_name == 'pull_request'
+        id: files
+        continue-on-error: true
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: .github/check-paths.yml
+          predicate-quantifier: some-with-excludes
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          OUTCOME: ${{ steps.files.outcome }}
+          COUNT: ${{ steps.files.outputs.all_count }}
+          RUST: ${{ steps.files.outputs.rust }}
+          WEB: ${{ steps.files.outputs.web }}
+          APPLE: ${{ steps.files.outputs.apple }}
+        run: |
+          if [ "$EVENT" != pull_request ] || [ "$OUTCOME" != success ] || [ "${COUNT:-0}" -ge 3000 ]; then
+            RUST=true WEB=true APPLE=true
+          fi
+          {
+            echo "rust=$RUST"
+            echo "web=$WEB"
+            echo "apple=$APPLE"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  rust:
+    needs: pick
+    if: ${{ !cancelled() && needs.pick.outputs.rust != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build -p vault-wasm --target wasm32-unknown-unknown --locked
+      - uses: EmbarkStudios/cargo-deny-action@v2.1.5
+        with:
+          command: check
+      - name: shellcheck
+        run: shellcheck scripts/*
+
+  web:
+    needs: pick
+    if: ${{ !cancelled() && needs.pick.outputs.web != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec oxfmt --check
+      - run: pnpm exec oxlint --deny-warnings
+      - run: pnpm -r typecheck
+
+  apple:
+    needs: pick
+    if: ${{ !cancelled() && needs.pick.outputs.apple != 'false' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install swiftlint
+      - run: scripts/swift-format lint
+      - run: swiftlint lint --quiet --strict
+      - run: swift test --package-path apple/VaultKit

@@ -1,0 +1,47 @@
+# 검사마다 '**'에서 빼는 방식이라, 빼는 목록에 없는 새 파일은 모든 검사를 돌린다.
+
+code:
+  - "**"
+  - &prose
+    - "!docs/**"
+    - "!*.md"
+    - "!.github/**/*.md"
+    - "!assets/**"
+
+# API는 파일 목록을 3000개에서 자른다. 그보다 많으면 모든 검사를 돌리려고 센다.
+all: "**"
+
+rust:
+  - "**"
+  - *prose
+  - &not-rust
+    - "!apple/**"
+    - "!extension/**"
+    - "!.swift-format"
+    - "!.swiftlint.yml"
+    - "!.oxfmtrc.json"
+    - "!.oxlintrc.json"
+    - "!package.json"
+    - "!pnpm-lock.yaml"
+    - "!pnpm-workspace.yaml"
+
+web:
+  - "**"
+  - *prose
+  - "!apple/**"
+  - "!.swift-format"
+  - "!.swiftlint.yml"
+  - "!deny.toml"
+  - "!rustfmt.toml"
+  # 확장은 코어를 WASM으로 쓰므로 crates/는 빼지 않는다.
+
+apple:
+  - "**"
+  - *prose
+  - "!extension/**"
+  - "!.oxfmtrc.json"
+  - "!.oxlintrc.json"
+  - "!package.json"
+  - "!pnpm-lock.yaml"
+  - "!pnpm-workspace.yaml"
+  - "!deny.toml"

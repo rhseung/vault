@@ -1,0 +1,16 @@
+[package]
+name = "vault-cli"
+description = "The vault command line: secret references, vault run, vault.toml, grants and the MCP server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vault"
+path = "src/main.rs"
+
+[lints]
+workspace = true

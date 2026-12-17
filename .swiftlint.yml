@@ -1,0 +1,40 @@
+# 레이아웃은 swift-format이 맡으므로 레이아웃 규칙은 여기서 끈다.
+included:
+  - apple
+excluded:
+  - "**/.build"
+  - "**/generated"
+
+disabled_rules:
+  - line_length
+  - trailing_comma
+  - opening_brace
+  - vertical_whitespace
+  - trailing_whitespace
+  - trailing_newline
+  - statement_position
+  - switch_case_alignment
+  - vertical_parameter_alignment
+  - closure_parameter_position
+
+opt_in_rules:
+  - private_swiftui_state
+  - accessibility_label_for_image
+  - accessibility_trait_for_button
+  - contains_over_filter_count
+  - first_where
+  - last_where
+  - sorted_first_last
+  - reduce_into
+  - empty_count
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - unhandled_throwing_task
+  - async_without_await
+
+identifier_name:
+  min_length: 1
+  max_length: 60
+type_name:
+  min_length: 1
+  max_length: 60

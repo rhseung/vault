@@ -1,0 +1,35 @@
+pre-commit:
+  # 린터가 포매터가 고친 파일을 읽어야 하므로 차례대로 실행한다.
+  piped: true
+  commands:
+    rustfmt:
+      priority: 1
+      glob: "*.rs"
+      run: cargo fmt --all
+      stage_fixed: true
+    oxfmt:
+      priority: 1
+      glob: "*.{ts,tsx,js,mjs,json,jsonc,md,yml,yaml,toml}"
+      run: pnpm exec oxfmt {staged_files}
+      stage_fixed: true
+    swift-format:
+      priority: 1
+      glob: "*.swift"
+      run: scripts/swift-format format {staged_files}
+      stage_fixed: true
+    clippy:
+      priority: 2
+      glob: "{*.rs,Cargo.toml,Cargo.lock}"
+      run: cargo clippy --workspace --all-targets -- -D warnings
+    oxlint:
+      priority: 2
+      glob: "*.{ts,tsx,js,mjs}"
+      run: pnpm exec oxlint --deny-warnings {staged_files}
+    swiftlint:
+      priority: 2
+      glob: "*.swift"
+      run: mise exec -- swiftlint lint --quiet --strict --force-exclude {staged_files}
+    shellcheck:
+      priority: 2
+      glob: "scripts/*"
+      run: mise exec -- shellcheck {staged_files}
