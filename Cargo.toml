@@ -10,9 +10,6 @@ license = "MIT"
 repository = "https://github.com/rhseung/vault"
 publish = false
 
-[workspace.dependencies]
-vault-core = { path = "crates/core" }
-
 [workspace.lints.rust]
 unsafe_code = "deny"
 missing_debug_implementations = "warn"
