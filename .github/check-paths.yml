@@ -1,7 +1,7 @@
-# ci.yml의 pick checks와 review.yml이 dorny/paths-filter(predicate-quantifier: some-with-excludes)로 읽는다. 검사마다 '**'에서
+# ci.yml의 pick checks가 dorny/paths-filter(predicate-quantifier: some-with-excludes)로 읽는다. 검사마다 '**'에서
 # 시작해 그 검사에 닿지 않는 경로를 뺀다. 빼는 목록에 없는 새 파일은 모든 검사에 닿는다고 본다. Folio와 같은 방식이다.
 
-# review.yml: 문서만 바뀐 PR은 리뷰 없이 승인한다.
+# 문서만 바뀐 PR을 가린다(리뷰 봇이 쓸 자리).
 code:
   - "**"
   - &prose
