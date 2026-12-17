@@ -39,10 +39,6 @@ run = "cargo deny check"
 description = "Run Rust and Swift tests"
 run = ["cargo test --workspace", "swift test --package-path apple/VaultKit"]
 
-[tasks.server]
-description = "Start the local Vaultwarden for development and compatibility tests"
-run = "docker compose -f server/compose.yaml up -d"
-
 [tasks.check]
 description = "Everything CI runs"
 depends = ["lint", "deny", "test"]
