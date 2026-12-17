@@ -80,7 +80,7 @@ assets/      로고 원본
 
 ### CI
 
-`.github/workflows/ci.yml`의 작업은 `rust`, `web`, `apple` 셋이고 main 룰셋의 필수 검사도 이 이름이다. PR이 닿지 않는 작업은 `.github/check-paths.yml`로 건너뛰며 건너뛴 작업은 성공으로 친다. main push는 전부 돌린다. 작업 이름을 바꾸면 룰셋의 필수 검사도 같이 바꾼다.
+`.github/workflows/ci.yml`의 작업은 `rust`, `web`, `apple` 셋이고, 이 셋과 `patch notes`가 main 룰셋의 필수 검사다. PR이 닿지 않는 작업은 `.github/check-paths.yml`로 건너뛰며 건너뛴 작업은 성공으로 친다. main push는 전부 돌린다. 작업 이름을 바꾸면 룰셋의 필수 검사도 같이 바꾼다.
 
 - `rust`: fmt, clippy, test, WASM 빌드, cargo-deny, shellcheck (Linux)
 - `web`: oxfmt, oxlint, tsc (Linux)
@@ -98,7 +98,7 @@ assets/      로고 원본
 
 ### main 룰셋
 
-PR 필수(승인 1, 새 푸시가 오면 승인 취소, 스쿼시만), 필수 검사 `rust`·`web`·`apple` 통과, 서명된 커밋만, 강제 푸시·삭제 금지. 승인은 리뷰 봇이 채운다. 저장소 관리자는 PR을 거쳐서만 우회할 수 있다.
+PR 필수(승인 1, 새 푸시가 오면 승인 취소, 스쿼시만), 필수 검사 `rust`, `web`, `apple`, `patch notes` 통과, 서명된 커밋만, 강제 푸시·삭제 금지. 승인은 리뷰 봇이 채운다. 저장소 관리자는 PR을 거쳐서만 우회할 수 있다. 룰셋 원본은 `.github/rulesets/main.json`이고, 고치면 GitHub 설정의 Rulesets에서 같은 JSON을 다시 가져온다.
 
 ### 이슈와 Projects
 
