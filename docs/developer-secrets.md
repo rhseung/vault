@@ -1,0 +1,305 @@
+# Vault 개발자 시크릿과 에이전트
+
+> CLI `vault`, 프로젝트 시크릿(`.env` 대체), AI 에이전트 연동, 플러그인을 정하는 문서다. 제품 전체는 [product.md](product.md), 코어·서버·Apple 플랫폼은 [architecture.md](architecture.md).
+
+## 1. 목표와 원칙
+
+**핵심 목표: 내가 한 번 권한을 주면, 그 뒤로 에이전트는 Touch ID나 Face ID 요청 없이 시크릿을 쓰되 값은 보지 못한다.** 권한(grant)은 프로젝트, 에이전트, 시크릿, 쓰는 방식, 기간으로 범위를 정하고 언제든 철회한다. 생체 인증은 grant를 만들거나 넓힐 때만 한다. 지금 가장 큰 병목은 에이전트가 시크릿을 쓸 때마다 사람이 생체 인증으로 불려 오는 것이다.
+
+Vault는 fnox가 하는 일(커밋 가능한 프로젝트 시크릿 파일, 실행 시 주입, 에이전트용 MCP·프록시·lease)을 외부 도구에 기대지 않고 직접 구현한다. **fnox와 호환하거나 fnox에서 가져오는 기능은 만들지 않는다.** fnox 코드는 설계 참고용으로만 읽는다(8절). 차이는 시크릿 원본이 Vault 항목이라 모든 기기에 동기화되고, 승인이 맥 Touch ID와 아이폰·워치로 온다는 점이다.
+
+원칙:
+
+- **원본은 하나**: 값은 Vault 항목에만 있고, 프로젝트 파일에는 참조나 팀 공유용 암호문만 남는다. 값이 파일, 셸 기록, AI 모델 문맥에 남지 않는다.
+- **에이전트는 기본적으로 값을 보지 않는다**: 실행(`run`)이나 프록시로만 쓰게 하고, 값을 직접 읽는 도구는 기본으로 꺼 둔다.
+- **승인은 사람 기기에서**: grant를 만들 때와 범위 밖 요청이 왔을 때만 맥이나 아이폰·워치에서 승인한다.
+- **저장소와 토큰 발급은 모듈**: provider와 lease를 같은 trait로 만들고 Lua 플러그인으로 넓힌다.
+
+시크릿 참조: `vault://<금고>/<아이템>/<필드>`(예: `vault://dev/openai/token`). 이름 대신 ID도 받는다. 참조는 비밀이 아니라서 `.env`, 설정 파일, 코드에 평문으로 커밋해도 된다. 1Password `op://`와 같은 발상이다.
+
+## 2. 구성요소
+
+```mermaid
+flowchart TB
+  subgraph Mac["개발 맥"]
+    A[에이전트<br/>Claude Code, Codex] -- MCP stdio --> CLI
+    T[내 터미널<br/>vault run, vault hook] --> CLI
+    CLI["vault CLI · vault mcp · vault proxy run<br/>값을 갖지 않고 소켓으로 데몬에 요청만"]
+    CLI -- Unix 소켓 --> D["vaultd 데몬 (Vault.app 안)<br/>잠금 해제된 키를 메모리에만<br/>정책 확인, 승인 시트, 주입 프록시, 감사 로그"]
+  end
+  D <--> VW[Vaultwarden<br/>항목 원본, 모든 기기 동기화]
+  D -- 승인 요청 --> P[iPhone · Watch<br/>맥이 잠겼을 때 승인, request_secret 입력]
+  VW -. APNs 푸시 .-> P
+```
+
+값을 아는 건 `vaultd` 하나뿐이다. CLI와 MCP 서버는 소켓으로 요청만 보내고, 데몬이 정책을 확인한 뒤 필요하면 승인을 받는다. 맥 앱이 꺼져 있으면 CLI가 마스터 비밀번호로 데몬을 직접 띄운다. 앱이 없는 서버·CI에서는 금고 범위가 정해진 서비스 토큰(또는 Vaultwarden 개인 API 키)으로 데몬 없이 푸는 모드를 검토한다(미결).
+
+## 3. 프로젝트 시크릿: vault.toml
+
+프로젝트 루트의 `vault.toml`을 git에 커밋한다. `.env` 파일은 디스크에서 없앤다. 값 하나는 세 가지 형태 중 하나다.
+
+| 형태 | 파일에 남는 것 | 누가 풀 수 있나 | 쓰는 곳 |
+|---|---|---|---|
+| `ref` | `vault://` 참조 | Vault 계정(또는 같은 조직 컬렉션)을 가진 사람 | 기본값 |
+| `sealed` | age 암호문 | `[recipients]`에 공개키가 있는 사람 | Vault가 없는 팀원 |
+| `value` | 평문 | 누구나 | `NEXT_PUBLIC_*`, `LOG_LEVEL` 같은 비밀 아닌 값 |
+
+```toml
+[project]
+name = "folio"
+folder = "dev/folio"            # 새 시크릿이 만들어질 Vault 폴더(팀이면 조직 컬렉션)
+
+[recipients]                     # sealed 값을 풀 수 있는 사람
+rhseung = "age1..."              # 내 age 개인키는 Vault 항목에 보관
+teammate = "ssh-ed25519 AAAA..." # SSH 공개키도 받음
+
+[env]
+DATABASE_URL = { ref = "vault://dev/folio/supabase#connection_string" }
+STRIPE_SECRET_KEY = { ref = "vault://dev/folio/stripe#secret_key", agent = "proxy" }
+SENTRY_DSN = { sealed = "-----BEGIN AGE ENCRYPTED FILE-----..." }
+NEXT_PUBLIC_SUPABASE_URL = { value = "https://xyz.supabase.co" }
+
+[profiles.production.env]
+DATABASE_URL = { ref = "vault://dev/folio/supabase-prod#connection_string" }
+```
+
+- 프로필(dev, staging, prod)과 프로필별 값. 항목별 타입(텍스트, 시크릿, 숫자, 불리언, URL, JSON, 파일)과 설명. 필수 값이 비어 있으면 실행 전에 알려 준다.
+- 시크릿마다 `agent` 정책을 붙인다: `exec`(기본), `proxy`, `read`, `deny`(5.1).
+- `vault set NAME`은 `folder`에 Vault 항목을 만들고 `vault.toml`에는 참조만 추가한다. 값은 맥 입력 창이나 숨김 프롬프트, stdin으로만 받는다(셸 기록에 안 남음). 앱과 폰에서도 같은 항목이 보인다.
+- `vault.toml`에는 "이 프로젝트가 원하는 grant" 제안만 적을 수 있다. 클론한 저장소가 스스로 권한을 가질 수는 없다.
+- 앱 화면: 프로젝트 목록, 프로젝트별 키와 연결된 아이템, 프로필 비교, 만료된 토큰을 쓰는 프로젝트. 토큰 하나를 바꾸면 그 토큰을 참조하는 모든 프로젝트가 바뀐다.
+
+**팀 공유**
+
+- Vault를 쓰는 팀원: Vaultwarden 조직·컬렉션 공유(팀원 RSA 공개키로 조직 키를 감쌈)를 그대로 쓴다. 프로젝트마다 컬렉션을 만들고 초대하면 팀원의 `vault run`도 같은 `vault.toml`로 동작한다.
+- Vault가 없는 팀원: `sealed` 값. age 형식(X25519)으로 암호화하고 SSH 공개키도 수신자로 받으므로 팀원은 `age`만으로 푼다. `vault env recipients add <GitHub 아이디>`는 그 사람의 GitHub SSH 공개키를 가져와 넣고 전부 다시 암호화한다. 팀원을 빼면 재암호화하고, 그 팀원이 본 값은 교체 대상으로 표시한다.
+- `sealed` 값도 원본은 Vault 항목이다. `vault env seal`이 항목 값을 recipients에게 암호화해 파일에 쓰고, 항목이 바뀌면 `vault env reseal`이 다시 쓴다.
+- 내 age 개인키는 `Vault/keys/age` 항목에 두고 데몬이 메모리에서만 쓴다. 디스크 파일로 나오지 않고, 새 맥에서도 로그인만 하면 풀린다.
+
+## 4. CLI
+
+`vault` CLI는 데몬에 붙는 얇은 클라이언트다. 1Password `op`와 fnox의 명령을 한 곳에 모은다.
+
+| 명령 | 하는 일 | 우선순위 |
+|---|---|---|
+| `vault unlock` / `lock` / `status` | 데몬 잠금 해제(Touch ID), 상태 확인 | 1 |
+| `vault read <참조>` | 값 하나 읽기(`--json`). 에이전트가 부르면 `read` grant 없이는 거절(4.1) | 1 |
+| `vault run [-p 프로필] -- <명령>` | `vault.toml`이나 환경변수의 참조를 값으로 바꿔 실행, 출력의 값은 가림 | 1 |
+| `vault inject -i <템플릿> -o <파일>` | 템플릿의 참조를 채워 파일 생성 | 1 |
+| `vault item list/get/create/edit` | 아이템 관리, JSON 출력. 숨김 필드는 `--reveal` 없이 안 나옴 | 1 |
+| `vault set NAME` | 프로젝트 폴더에 항목 생성, `vault.toml`에 참조 추가. `--if-absent` | 1 |
+| `vault env init` / `import .env` | `vault.toml` 생성, 기존 `.env`·`.envrc`를 흡수해 값은 Vault로, 원본 삭제, `.gitignore` 정리 | 1 |
+| `vault env diff dev prod` | 프로필 간 빠진 키와 다른 값을 값은 가린 채 비교 | 1 |
+| `vault env seal` / `reseal` / `recipients add·rm` | 팀 공유용 age 암호문 관리 | 1 |
+| `vault env export --dotenv` | 파일이 꼭 필요한 도구용, 디스크가 아닌 이름 있는 파이프로 | 2 |
+| `vault env mount` | `.env` 자리에 FIFO를 두고 읽힐 때만 값을 내줌. 데몬이 잠겨 있으면 아무것도 안 줌 | 3 |
+| `vault hook zsh` (fish) | `cd`하면 그 폴더 프로필을 올리고 나가면 내림. 에이전트 셸에는 가짜 값(5.6) | 1 |
+| `vault request NAME` | 없는 시크릿을 사람에게 요청(MCP `request_secret`과 같음) | 1 |
+| `vault mcp` | 에이전트용 MCP 서버(stdio) | 1 |
+| `vault grant add / ls / revoke` | 에이전트 사전 권한 | 1 |
+| `vault approval wait <id> --timeout N` | 승인 대기 | 1 |
+| `vault agent setup <claude-code·codex·cursor>` | 에이전트 연결을 한 번에(4.3) | 1 |
+| `vault proxy run [--sandbox] -- <명령>` | 가짜 값 + 주입 프록시로 실행(5.5) | 2 |
+| `vault lease ls` / `revoke` | 단기 토큰 장부 | 3 |
+| `vault audit` | 접근 기록(값은 기록 안 함) | 1 |
+| `vault generate --rules "..."` | 비밀번호 생성(앱과 같은 생성기) | 1 |
+| `vault ssh-agent` | SSH 키 아이템을 에이전트 소켓으로, 서명마다(또는 세션당) Touch ID. Git 커밋 서명 | 2 |
+| `vault plugin add / ls / link` | provider·lease·셸 플러그인 관리 | 3 |
+| `vault doctor` | 데몬, 서버, 플러그인, 권한 점검 | 1 |
+| `vault cli search`, `vault schema`, `vault commands --json`, `vault docs` | 에이전트용 자기 설명(4.1) | 1 |
+
+세션: 맥에서는 데스크톱 앱과 연결해 Touch ID로 승인하고, 사람의 터미널 세션은 10분 무활동이나 앱 잠금 때 끝난다. 에이전트는 세션 대신 grant로 동작한다.
+
+SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제공한다(2순위).
+
+`vault env mount`는 Next.js처럼 `.env` 파일을 직접 읽는 도구를 위한 것이다. FIFO는 누가 읽는지 구분하기 어려워서, 에이전트가 쓰는 프로젝트에서는 `vault run`이나 프록시를 쓴다.
+
+### 4.1 에이전트 친화 CLI
+
+사람에게는 리치 출력을, 에이전트에게는 스스로 찾아 쓰고 절대 멈추지 않는 인터페이스를 준다. Cloudflare `cf`처럼 핵심은 JSON 출력보다 찾기, 스키마, 멈추지 않기, 읽을 수 있는 오류다.
+
+| 원칙 | 구현 | 참고 |
+|---|---|---|
+| 출력 분리 | 터미널이면 리치 출력, 아니면 stdout에 결과 JSON만. 진행 표시·경고·오류는 항상 stderr. `--json`, `--fields`, 목록은 NDJSON | `cf`, `gh --json` |
+| 명령 찾기 | `vault cli search "<하려는 일>"`이 로컬 색인에서 맞는 명령 5개를 JSON으로. 첫 `--help`에서 이 명령을 알려줌 | `cf cli search` |
+| 스키마 조회 | `vault schema <명령>`이 입력·출력 JSON Schema를, `vault commands --json`은 전체 명령 트리를 | `cf schema` |
+| 내장 문서 | `vault docs <주제>`가 오프라인 문서(grant, 정책, vault.toml 형식) | `cf docs search` |
+| 멈추지 않기 | TTY가 없으면 프롬프트를 띄우지 않음. 승인이 필요하면 기다리지 않고 `approval_required`와 `approval_id`를 돌려주고, 에이전트가 `vault approval wait`로 기다릴지 정함 | |
+| 구조화된 오류 | stderr에 `{code, message, hint, retryable, docs}`. 없는 명령은 가장 가까운 명령 제안 | `cf` |
+| 고정 종료 코드 | 0 성공, 1 기타, 2 사용법, 3 잠김, 4 승인 필요, 5 grant 범위 밖, 6 없음 | |
+| 안전한 쓰기 | 쓰는 명령은 모두 `--dry-run`. 삭제·덮어쓰기는 `--force` 없으면 변경 없이 종료. 다시 실행해도 같은 결과 | `cf` |
+| 값 보호 | 에이전트가 부른 `vault read`는 `read` grant가 없으면 `use_run_instead` 오류와 대신 쓸 명령을 알려줌. 값은 인자가 아니라 stdin으로만 받음 | |
+
+### 4.2 하나의 명령 정의에서 CLI·MCP·문서를 만든다
+
+명령마다 Rust에서 입력·출력 타입을 한 번 정의하고(`schemars`), 거기서 CLI 플래그, `vault schema` 출력, MCP 도구 정의, 검색 색인, 내장 문서를 생성한다. CLI와 MCP 동작이 어긋나지 않는다. MCP 도구에는 `readOnlyHint`, `destructiveHint` 주석도 붙인다.
+
+### 4.3 에이전트 연결은 명령 하나로
+
+`vault agent setup claude-code`(또는 `codex`, `cursor`):
+
+- **MCP**: 프로젝트 `.mcp.json`에 `vault mcp` 등록.
+- **스킬**: `.claude/skills/vault/SKILL.md` 설치. ".env를 읽지 말고 `vault run`", "`approval_required`가 오면 사용자에게 알리고 `vault approval wait`", "없는 시크릿은 `request_secret`" 같은 절차. 본문은 `vault docs`에서 생성해 버전이 어긋나지 않게 한다.
+- **훅**: Claude Code `PreToolUse` 훅으로 `cat .env`, `printenv`, 키 파일 읽기와 값 출력을 막고 대신 쓸 `vault` 명령을 알려준다. 커밋 전 평문 시크릿 검사.
+- **문맥 파일**: `CLAUDE.md`나 `AGENTS.md`에 이 프로젝트의 시크릿 이름과 쓰는 법을 짧게 추가.
+- **grant 제안**: 마지막에 이 에이전트용 grant를 만들지 묻고, 여기서만 Touch ID를 쓴다.
+
+출처: [cf 출시 글](https://blog.cloudflare.com/cloudflare-cf-cli-launch/), [cf 에이전트 문서](https://developers.cloudflare.com/cf/agents/)
+
+## 5. 에이전트 계층
+
+에이전트가 겪는 병목과 해법:
+
+| 병목 | 지금 | Vault |
+|---|---|---|
+| 시크릿마다 생체 인증 요구 | `op`가 터미널 세션마다 다시 물어 사람이 불려 옴 | grant로 미리 판단, 범위 안은 승인 없이 |
+| 테스트·개발 서버 실행 | `.env`를 읽게 두거나 값을 채팅에 붙여넣음 | `vault run`·`run` 도구로 실행만 대신, 출력의 값은 가림 |
+| 새 API 키 필요 | 사람이 키를 채팅에 붙여넣어 로그와 문맥에 남음 | `request_secret`으로 사람 기기에 입력 창, 값은 바로 Vault로, `vault.toml`에는 참조만 |
+| `.env`·키 파일을 실수로 읽거나 커밋 | 막을 장치 없음 | 훅으로 차단, 커밋 전 평문 검사 |
+| 대시보드 로그인 | 사람이 대신 | 웹 로그인 대행(3순위): Vault가 채우고 에이전트는 값을 받지 않음 |
+| 무엇을 썼는지 모름 | 기록 없음 | 에이전트·시크릿·명령 단위 감사 기록 |
+
+### 5.1 정책
+
+| 정책 | 에이전트가 보는 것 | 동작 | 맞는 곳 |
+|---|---|---|---|
+| `deny` | 이름도 안 보임 | 목록에서 빠짐 | 결제 실키, 프로덕션 DB |
+| `proxy` | 가짜 값 | 프록시가 허용된 호스트·헤더에만 진짜 값을 끼움 | OpenAI, Stripe, GitHub 같은 HTTP API 키 |
+| `exec` (기본) | 명령 출력, 값은 가려짐 | 값을 주입해 실행하고 출력에서 지움 | 마이그레이션, 테스트, 시드 스크립트 |
+| `read` | 실제 값 | `get_secret`이 값을 돌려줌 | 값 자체가 필요한 드문 경우 |
+
+### 5.2 vault mcp 도구
+
+- `list_secrets`: 이름, 설명, 정책만. 값은 없다.
+- `run`: 시크릿을 주입해 실행한다. 출력에서 원래 값뿐 아니라 base64, URL 인코딩, hex로 바뀐 값도 지운다(fnox는 원래 값만).
+- `request_secret`: 없는 시크릿을 요청한다. 입력 창은 브라우저 페이지가 아니라 Vault(맥 떠 있는 패널 또는 아이폰 알림)에 뜨고, 값은 바로 Vault 항목이 된다. 에이전트는 저장됐다는 사실만 받는다. 1Password에 없는 차별점이다.
+- `request_access`: `deny`가 아닌 시크릿 중 아직 허락되지 않은 것을 요청한다.
+- `get_secret`: `read` 정책 시크릿에만 있고 기본으로 꺼져 있다.
+
+대부분의 코딩 에이전트는 셸 명령을 잘 쓰므로 CLI가 기본이고, MCP는 같은 정의에서 생성한 얇은 층이다(4.2).
+
+### 5.3 사전 권한 부여 (grant)
+
+| 항목 | 예시 | 뜻 |
+|---|---|---|
+| 프로젝트 | `~/dev/folio` + git remote `rhseung/folio` | 이 폴더에서 실행될 때만 유효 |
+| 에이전트 | `claude-code` | 호출자 확인을 통과한 그 에이전트만 |
+| 시크릿 | `STRIPE_*`, `DATABASE_URL` | 나머지는 목록에도 안 보임 |
+| 방식 | `proxy`, `exec` | `read`는 따로 넣어야만 허용 |
+| 명령(선택) | `pnpm *`, `prisma migrate *` | `exec`를 이 패턴으로 제한 |
+| 기간 | `30d`(기본 제안), `until-revoked` | 끝나면 자동 만료 |
+
+```sh
+vault grant add --project . --agent claude-code \
+  --secrets 'STRIPE_*,DATABASE_URL' --mode proxy,exec --for 30d   # 여기서만 Touch ID
+vault grant ls
+vault grant revoke <id>        # 즉시 효력, 진행 중인 프록시 세션도 끊김
+```
+
+- grant는 이 맥에만 저장한다.
+- 범위 안의 사용은 승인 없이 통과하고 감사 로그에만 남는다. 범위 밖 요청(다른 시크릿, `read`, 다른 폴더)만 맥이나 아이폰·워치로 승인을 묻는다. "이번만"과 "grant에 추가"를 고를 수 있다.
+- 맥 앱(개발자 탭, 메뉴 막대)에 활성 grant와 최근 사용이 보이고 바로 철회한다.
+
+### 5.4 잠금 상태에서도 쓰는 방법
+
+Vault 전체를 풀려면 Touch ID가 필요하다. 그래서 grant마다 별도 키를 두고, grant에 든 시크릿만 그 키로 다시 암호화해 로컬에 캐시한다.
+
+- grant 키는 Secure Enclave 키로 감싸 Keychain에 두고, 접근 조건은 "맥이 로그인·잠금 해제 상태"만 건다. 생체 조건은 걸지 않는다.
+- 맥을 재부팅하거나 Vault가 잠겨도 grant된 시크릿은 계속 쓸 수 있고, 나머지는 잠긴 채로 남는다.
+- 항목 값이 바뀌면 데몬이 다음 잠금 해제 때 캐시를 갱신한다. 철회하면 키와 캐시를 함께 지운다.
+
+### 5.5 호출자 확인
+
+생체 인증을 빼는 대신, 데몬이 "지금 부르는 게 grant를 받은 그 에이전트인가"를 기계적으로 확인한다.
+
+1. **소켓 상대**: Unix 소켓 peer 정보(macOS audit token)로 호출 프로세스를 얻는다. PID는 재사용될 수 있어 audit token을 쓴다.
+2. **CLI 서명**: 호출자가 내 인증서로 서명된 진짜 `vault` 바이너리인지 코드 서명(Team ID)으로 확인한다. 임의 스크립트가 소켓에 붙어도 거절된다.
+3. **에이전트**: 부모 프로세스 체인을 거슬러 에이전트를 찾는다. 서명된 앱이면 서명자로, 아니면 실행 파일 경로와 해시로 식별한다. 업데이트로 해시가 바뀌면 한 번만 다시 묻는다.
+4. **프로젝트**: 작업 폴더와 git remote가 grant와 맞는지 본다.
+5. **MCP 연결**: 기본은 stdio라 위 1~4가 인증 역할을 한다. 원격 에이전트용 HTTP 모드는 MCP 명세의 OAuth로 grant마다 토큰을 발급한다.
+
+### 5.6 grant로도 막지 못하는 것
+
+에이전트는 내 사용자 권한으로 돈다. `exec` 권한이 있으면 `sh -c 'echo $KEY | base64'`처럼 값을 빼낼 방법이 남는다. 그래서 HTTP API 키는 `proxy`로만 grant하고, `exec`는 명령 패턴을 묶고, 중요한 것은 `--sandbox`와 함께 쓴다. 마스킹은 실수를 막는 장치이지 악의적인 에이전트를 막는 장치가 아니다. 진짜 방어선은 좁은 grant다.
+
+### 5.7 프록시와 샌드박스
+
+`vault proxy run -- claude`는 에이전트 환경에 가짜 값과 `HTTPS_PROXY`, 임시 CA만 넣는다. 데몬 안의 프록시가 규칙에 맞는 요청에서만 헤더의 가짜 값을 진짜로 바꾸고, 응답에 진짜 값이 섞여 오면 다시 가짜로 바꾼다. 규칙이 없는 호스트는 기본으로 막는다.
+
+```toml
+[proxy.rules.stripe]
+secret = "STRIPE_SECRET_KEY"
+host = "api.stripe.com"
+header = "Authorization"
+format = "Bearer {}"
+methods = ["GET", "POST"]
+```
+
+`--sandbox`는 맥에서 `sandbox-exec` 프로필로 프록시 외의 네트워크와 `~/.ssh`, `~/.aws`, Vault 설정 폴더를 막는다. 구현 후보: `hudsucker` + `rcgen`.
+
+### 5.8 에이전트 셸 감지
+
+`vault hook zsh`는 부모가 에이전트(예: Claude Code가 설정하는 `CLAUDECODE` 환경 변수)인 셸에서는 가짜 값만 넣는다. 사람의 터미널은 진짜 값을 받는다.
+
+### 5.9 그 밖의 에이전트 기능
+
+- 웹 로그인 대행(3순위): 브라우저 에이전트가 로그인 화면에 오면 Vault가 직접 채우고 에이전트는 값을 받지 않는다([1Password for Agents](https://1password.com/press/2026/october/1password-for-agents-trust-layer-personal-ai-agents)).
+- 평문 시크릿 탐지(3순위): 홈 폴더의 `.env`, `~/.ssh`의 암호 없는 키를 찾아 Vault로 옮기라고 안내한다.
+
+## 6. 플러그인
+
+세 종류이고 각각 Rust trait 하나다. 내장 구현과 Lua 플러그인이 같은 trait를 따른다. 처음에는 실제로 쓰는 것(`gh`, `vercel`, `supabase`)만 만들고 필요해질 때 하나씩 추가한다.
+
+| 종류 | trait 메서드 | 내장 구현 | 예시 플러그인 |
+|---|---|---|---|
+| provider (값을 어디서 가져오나) | `get`, `get_batch`, `put`, `encrypt`, `test` | `vault`(항목), `age`(sealed), `plain` | AWS Secrets Manager, Doppler, 회사 내부 API |
+| lease (단기 토큰 발급) | `mint`, `renew`, `revoke` | `github-app`, `command` | Cloudflare, Supabase, AWS STS |
+| shell (CLI 도구 인증) | TOML 선언 | `gh`, `npm`, `vercel` | 필요할 때 추가 |
+
+- Lua 런타임은 `mlua`. 헬퍼 모듈(`http`, `json`, `cmd`, `log`, `base64`)과 훅 구성은 fnox의 Lua provider를 참고한다.
+- 플러그인은 git 저장소(`owner/repo#tag`)나 로컬 경로로 설치하고, `vault.toml`의 `[plugins]`에 고정 버전을 적는다.
+- shell 플러그인은 "어떤 실행 파일에, 아이템의 어떤 필드를, 어떤 환경변수나 파일로 넘길지"를 적은 TOML 하나다. `vault plugin add gh` 후 `gh`를 치면 별칭이 `vault run -- gh`로 바꾼다.
+
+```toml
+# ~/.config/vault/plugins/gh.toml
+executable = "gh"
+[[credential]]
+kind = "api-credential"
+field = "token"
+env = "GH_TOKEN"
+```
+
+## 7. 구현 순서
+
+전부 만든다. 순서는 의존 관계대로다. 체감 병목 기준으로는 실행 대행(`run`, `vault.toml`) → 시크릿 입력 창(`request_secret`) → 훅 순서로 먼저 쓸 수 있게 한다(추측: 가장 자주 막히는 순서, 실제 경험에 맞게 바꾼다).
+
+1. **데몬과 기본 읽기**: `vaultd` 소켓 프로토콜, Touch ID 잠금 해제, `vault read`, `run`, `inject`, `vault://` 참조 파서, 출력 가리기.
+2. **프로젝트 파일**: `vault.toml` 스키마, 프로필, `vault set`, `vault env init`, `.env` import, `env diff`, `vault hook zsh`.
+3. **팀 공유**: age provider, recipients(GitHub SSH 키), `seal`·`reseal`, age 개인키를 Vault 항목에 보관, 조직 컬렉션.
+4. **에이전트 MCP**: `vault mcp` 다섯 도구, grant와 호출자 확인, grant 키 캐시, 범위 밖 요청용 맥 승인 패널, 변형까지 지우는 마스킹, 감사 로그, `vault agent setup`, 훅·스킬.
+5. **프록시와 샌드박스**: MITM 프록시, 규칙 엔진, 응답 역치환, `sandbox-exec` 프로필, 에이전트 셸 감지.
+6. **모바일 승인**: 아이폰·워치 푸시 승인(APNs 사이드카), 앱의 감사 타임라인.
+7. **플러그인과 lease**: provider·lease trait, Lua 런타임, `github-app` lease, shell 플러그인, `vault env mount`.
+
+## 8. fnox에서 참고할 코드
+
+호환은 하지 않는다. 구현할 때 아래 부분의 코드를 읽고 설계만 참고한다.
+
+- provider 구조와 Lua provider 런타임
+- 프록시: 규칙 매칭, 응답 역치환, 임시 CA 처리
+- MCP: `exec` 출력 마스킹, `request_secret` 흐름
+- lease: 발급 장부와 종료 시 회수
+- 샌드박스: macOS `sandbox-exec` 프로필
+- 프로필과 셸 훅
+
+## 9. 정할 것
+
+- grant 기본 기간: 30일 제안, `until-revoked`도 선택 가능.
+- 맥이 아닌 환경(Linux 서버, CI): 서비스 토큰으로 데몬 없이 푸는 모드가 필요한지.
+- 에이전트가 쓰는 프로젝트의 기본 정책을 `exec`로 둘지 `proxy`로 둘지.
+
+## 출처
+
+- [fnox README](https://docs.rs/crate/fnox/latest/source/README.md), [Lua provider](https://fnox.jdx.dev/providers/lua.html), [MCP](https://fnox.jdx.dev/guide/mcp.html), [프록시](https://fnox.jdx.dev/guide/proxy), [Bitwarden provider](https://fnox.jdx.dev/providers/bitwarden.html)
+- [1Password for Agents 발표](https://1password.com/press/2026/october/1password-for-agents-trust-layer-personal-ai-agents), [1Password for AI agents 블로그](https://1password.com/blog/1password-for-ai-agents), [1Password 로컬 .env](https://developer.1password.com/docs/environments/local-env-file)
+- [1Password 시크릿 참조](https://developer.1password.com/docs/cli/secret-references), [셸 플러그인](https://1password.com/blog/shell-plugins)
