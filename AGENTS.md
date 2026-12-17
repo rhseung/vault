@@ -99,7 +99,7 @@ assets/      로고 원본
 
 ### main 룰셋
 
-PR 필수(스쿼시만, 리뷰 봇을 정하기 전까지 승인 0), 필수 검사 `rust`, `web`, `apple`, `patch notes` 통과, 서명된 커밋만, 강제 푸시·삭제 금지. 저장소 관리자는 PR을 거쳐서만 우회할 수 있다. 룰셋 원본은 `.github/rulesets/main.json`이고, 고치면 GitHub 설정의 Rulesets에서 같은 JSON을 다시 가져온다.
+PR 필수(스쿼시만, 리뷰 봇을 정하기 전까지 승인 0), 필수 검사 `rust`, `web`, `apple`, `patch notes` 통과, 강제 푸시·삭제 금지. 서명 커밋 규칙은 두지 않는다(클라우드 에이전트 커밋은 서명할 수 없고, 스쿼시 머지 커밋은 GitHub가 서명한다). 저장소 관리자는 PR을 거쳐서만 우회할 수 있다. 룰셋 원본은 `.github/rulesets/main.json`이고, 고치면 GitHub 설정의 Rulesets에서 같은 JSON을 다시 가져온다.
 
 ### 이슈와 Projects
 
