@@ -1,0 +1,18 @@
+[package]
+name = "vault-wasm"
+description = "vault-core compiled to WebAssembly for the browser extension"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+vault-core.workspace = true
+
+[lints]
+workspace = true

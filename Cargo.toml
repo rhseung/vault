@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/rhseung/vault"
+publish = false
+
+[workspace.dependencies]
+vault-core = { path = "crates/core" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unused_qualifications = "warn"
+
+# CI는 경고도 실패로 친다(`-D warnings`). 그래서 여기서 warn은 사실상 금지다.
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# 시크릿을 다루는 코드에서 패닉은 값이 메시지에 섞일 수 있는 통로다. 실패는 Result로 올린다.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+# 값이 실수로 터미널에 찍히지 않게 출력은 정해진 출력 층에서만 한다. 그 층은 모듈 단위로 허용한다.
+print_stdout = "warn"
+print_stderr = "warn"
+# pedantic 중 이 저장소에 맞지 않는 것.
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"

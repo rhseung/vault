@@ -1,0 +1,21 @@
+[package]
+name = "vault-ffi"
+description = "UniFFI bindings of vault-core for the Swift package VaultKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+vault-core.workspace = true
+
+# UniFFI가 만드는 코드는 unsafe를 쓰므로 이 크레이트만 workspace의 unsafe 금지를 따르지 않는다.
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"

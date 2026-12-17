@@ -41,16 +41,16 @@ flowchart TB
 
 ## 3. Vaultwarden과 Bitwarden 프로토콜
 
-| 항목 | 내용 | 출처 |
-|---|---|---|
-| 라이선스·언어 | AGPL-3.0, Rust(Rocket). 1.37.5(2026-11-01) 기준, 클라이언트 2026.8.0 이상 요구 | [GitHub](https://github.com/dani-garcia/vaultwarden), [릴리스](https://github.com/dani-garcia/vaultwarden/releases) |
-| 지원 기능 | 개인·조직 금고, 폴더, 첨부파일, Send, 긴급 접근, TOTP 저장, FIDO2 WebAuthn 2단계 인증, OIDC SSO, 웹소켓 실시간 동기화, 아이콘 서비스 | [위키](https://github.com/dani-garcia/bitwarden_rs/wiki) |
-| 없는 기능 | 패스키로 금고 로그인(검토 중), 공개 API 일부, 새 기기 로그인 보호, Secrets Manager(추측) | [위키](https://github.com/dani-garcia/bitwarden_rs/wiki) |
-| 비밀번호 → 키 | PBKDF2-SHA256 600,000회, 또는 Argon2id 기본값 6회·32 MiB·4스레드. 소금은 이메일 | [KDF 문서](https://bitwarden.com/help/kdf-algorithms/) |
-| 키 계층 | 마스터 키 → HKDF로 늘림 → 512비트 사용자 키(AES-256 + HMAC-SHA256)를 품. 아이템마다 64바이트 아이템 키가 따로 있음 | [백서](https://bitwarden.com/help/bitwarden-security-white-paper/) |
-| 공유 | 계정마다 RSA-2048 키쌍. 조직 키를 구성원의 공개키로 감싸 나눔 | [암호 구조](https://www.mintlify.com/bitwarden/clients/guide/cryptography) |
-| 암호문 형식 | `EncString` = 타입 번호, IV, 데이터, MAC을 이어 붙인 문자열(2번 = AES-CBC + HMAC). 새 형식 7번은 XChaCha20-Poly1305 | [암호 구조](https://www.mintlify.com/bitwarden/clients/guide/cryptography) |
-| 서버가 보는 것 | 이메일, 기기 정보, 아이템 종류와 수정 시각. 이름·값·URL은 모두 암호문 | [백서](https://bitwarden.com/help/bitwarden-security-white-paper/) |
+| 항목           | 내용                                                                                                                                 | 출처                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| 라이선스·언어  | AGPL-3.0, Rust(Rocket). 1.37.5(2026-11-01) 기준, 클라이언트 2026.8.0 이상 요구                                                       | [GitHub](https://github.com/dani-garcia/vaultwarden), [릴리스](https://github.com/dani-garcia/vaultwarden/releases) |
+| 지원 기능      | 개인·조직 금고, 폴더, 첨부파일, Send, 긴급 접근, TOTP 저장, FIDO2 WebAuthn 2단계 인증, OIDC SSO, 웹소켓 실시간 동기화, 아이콘 서비스 | [위키](https://github.com/dani-garcia/bitwarden_rs/wiki)                                                            |
+| 없는 기능      | 패스키로 금고 로그인(검토 중), 공개 API 일부, 새 기기 로그인 보호, Secrets Manager(추측)                                             | [위키](https://github.com/dani-garcia/bitwarden_rs/wiki)                                                            |
+| 비밀번호 → 키  | PBKDF2-SHA256 600,000회, 또는 Argon2id 기본값 6회·32 MiB·4스레드. 소금은 이메일                                                      | [KDF 문서](https://bitwarden.com/help/kdf-algorithms/)                                                              |
+| 키 계층        | 마스터 키 → HKDF로 늘림 → 512비트 사용자 키(AES-256 + HMAC-SHA256)를 품. 아이템마다 64바이트 아이템 키가 따로 있음                   | [백서](https://bitwarden.com/help/bitwarden-security-white-paper/)                                                  |
+| 공유           | 계정마다 RSA-2048 키쌍. 조직 키를 구성원의 공개키로 감싸 나눔                                                                        | [암호 구조](https://www.mintlify.com/bitwarden/clients/guide/cryptography)                                          |
+| 암호문 형식    | `EncString` = 타입 번호, IV, 데이터, MAC을 이어 붙인 문자열(2번 = AES-CBC + HMAC). 새 형식 7번은 XChaCha20-Poly1305                  | [암호 구조](https://www.mintlify.com/bitwarden/clients/guide/cryptography)                                          |
+| 서버가 보는 것 | 이메일, 기기 정보, 아이템 종류와 수정 시각. 이름·값·URL은 모두 암호문                                                                | [백서](https://bitwarden.com/help/bitwarden-security-white-paper/)                                                  |
 
 로그인 흐름: 클라이언트가 마스터 키에서 한 번 더 해시한 값만 `/identity/connect/token`에 보내 토큰을 받는다. `/api/sync`로 금고 전체 암호문을 내려받아 로컬에서 푼다. 이후 변경은 웹소켓 알림(`/notifications/hub`)을 받고 바뀐 아이템만 다시 가져온다.
 
@@ -60,20 +60,20 @@ flowchart TB
 
 모든 항목을 기존 Bitwarden 아이템 종류 안에 담고, 어떤 종류인지는 암호화된 커스텀 필드 `vault.kind`로 클라이언트끼리만 구분한다. Vaultwarden을 그대로 업데이트할 수 있고, 공식 Bitwarden 앱으로 열어도 데이터가 깨지지 않는다. 필드 종류, 섹션 구조, "채울 종류", 숨김 여부는 필드 메타데이터로 함께 저장한다. 사용자 경험상의 타입 목록은 [product.md 2.4](product.md#24-기본-타입-목록).
 
-| 우리 항목 | Bitwarden 타입 | 저장 방식 | 자동완성 대상 |
-|---|---|---|---|
-| 웹·앱 로그인 | 로그인 | 아이디, 비밀번호, URI 목록(앱은 `app://<bundle id>`, (추측) Bitwarden 앱 URI 관례와 맞출지 확인) | 웹, 앱, 맥 유니버설 |
-| 2FA 코드 | 로그인의 `totp` | `otpauth://` URI. 코드는 기기에서 계산 | 인증 코드 칸, 확장, 워치 |
-| 복구 코드 | 로그인의 커스텀 필드 + 첨부파일 | 코드 목록과 사용 여부, 원본 PDF·사진 | 복사 |
-| 패스키 | 로그인의 `fido2Credentials` | credential_id, 알고리즘·곡선, PKCS#8 개인키, rp_id, user_handle, counter, discoverable ([bitwarden_fido](https://sdk-api-docs.bitwarden.com/src/bitwarden_fido/lib.rs.html)) | 시스템 패스키 제공자, 확장 |
-| 신용·체크카드 | 카드 | 번호, 유효기간, CVC | 결제 폼 |
-| 주민등록증 | 신원 + `vault.kind=kr-id` | 주민번호는 신원의 SSN 칸, 발급일은 커스텀 필드 | 본인 확인 폼, 텍스트 삽입 |
-| 운전면허 | 신원 + `vault.kind=driver-license` | 면허번호는 신원의 면허 칸, 종별·갱신일·암호일련번호는 커스텀 필드 | 같음 |
-| 여권 | 신원 + `vault.kind=passport` | 여권번호는 신원의 여권 칸, 만료일은 커스텀 필드 | 항공권·비자 폼 |
-| 은행 계좌 | 보안 메모 + `vault.kind=bank-account` | 은행, 계좌번호, 예금주를 커스텀 필드로 | 송금·환불 폼, 텍스트 삽입 |
-| API 토큰 | 로그인 또는 보안 메모 + `vault.kind=api-credential` | 필드 이름이 곧 환경변수 후보 | CLI, 셸 플러그인 |
-| 환경 변수 묶음, DB, Wi-Fi, 라이선스 | 보안 메모 + `vault.kind=env|database|wifi|license` | 커스텀 필드 | CLI, 접속 버튼 |
-| SSH 키 | SSH 키 | 개인키, 공개키, 지문 | SSH 에이전트 |
+| 우리 항목                           | Bitwarden 타입                                      | 저장 방식                                                                                                                                                                    | 자동완성 대상              |
+| ----------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| 웹·앱 로그인                        | 로그인                                              | 아이디, 비밀번호, URI 목록(앱은 `app://<bundle id>`, (추측) Bitwarden 앱 URI 관례와 맞출지 확인)                                                                             | 웹, 앱, 맥 유니버설        |
+| 2FA 코드                            | 로그인의 `totp`                                     | `otpauth://` URI. 코드는 기기에서 계산                                                                                                                                       | 인증 코드 칸, 확장, 워치   |
+| 복구 코드                           | 로그인의 커스텀 필드 + 첨부파일                     | 코드 목록과 사용 여부, 원본 PDF·사진                                                                                                                                         | 복사                       |
+| 패스키                              | 로그인의 `fido2Credentials`                         | credential_id, 알고리즘·곡선, PKCS#8 개인키, rp_id, user_handle, counter, discoverable ([bitwarden_fido](https://sdk-api-docs.bitwarden.com/src/bitwarden_fido/lib.rs.html)) | 시스템 패스키 제공자, 확장 |
+| 신용·체크카드                       | 카드                                                | 번호, 유효기간, CVC                                                                                                                                                          | 결제 폼                    |
+| 주민등록증                          | 신원 + `vault.kind=kr-id`                           | 주민번호는 신원의 SSN 칸, 발급일은 커스텀 필드                                                                                                                               | 본인 확인 폼, 텍스트 삽입  |
+| 운전면허                            | 신원 + `vault.kind=driver-license`                  | 면허번호는 신원의 면허 칸, 종별·갱신일·암호일련번호는 커스텀 필드                                                                                                            | 같음                       |
+| 여권                                | 신원 + `vault.kind=passport`                        | 여권번호는 신원의 여권 칸, 만료일은 커스텀 필드                                                                                                                              | 항공권·비자 폼             |
+| 은행 계좌                           | 보안 메모 + `vault.kind=bank-account`               | 은행, 계좌번호, 예금주를 커스텀 필드로                                                                                                                                       | 송금·환불 폼, 텍스트 삽입  |
+| API 토큰                            | 로그인 또는 보안 메모 + `vault.kind=api-credential` | 필드 이름이 곧 환경변수 후보                                                                                                                                                 | CLI, 셸 플러그인           |
+| 환경 변수 묶음, DB, Wi-Fi, 라이선스 | 보안 메모 + `vault.kind=env                         | database                                                                                                                                                                     | wifi                       | license` | 커스텀 필드 | CLI, 접속 버튼 |
+| SSH 키                              | SSH 키                                              | 개인키, 공개키, 지문                                                                                                                                                         | SSH 에이전트               |
 
 Bitwarden의 운전면허·여권·계좌 타입이 정식 출시되고 Vaultwarden이 지원하면, `vault.kind` 항목을 공식 타입으로 옮기는 마이그레이션을 한 번 돌린다.
 
@@ -83,15 +83,15 @@ Bitwarden의 운전면허·여권·계좌 타입이 정식 출시되고 Vaultwar
 
 ## 5. 클라이언트 구성
 
-| 구성 요소 | 하는 일 | 바인딩 |
-|---|---|---|
-| `vault-core` | KDF, 키 계층, EncString, `/api/sync`, 로컬 암호화 캐시(SQLite), 아이템 스키마, CXF 변환, TOTP, 패스키 서명 | 원본 Rust |
-| `VaultKit` (Swift 패키지) | 코어를 Swift async API로 노출. Keychain, Secure Enclave, 생체 인증 연결 | UniFFI |
-| macOS 앱 | 금고 UI, 떠 있는 패널, 입력 팔레트, `vaultd` 데몬(확장·CLI가 붙는 로컬 IPC), SSH 에이전트, 유니버설 자동완성 헬퍼, 자격 증명 제공자 확장 | VaultKit |
-| iOS·iPadOS 앱 | 금고 UI, 자격 증명 제공자 확장, 카메라 인식, 위젯 | VaultKit |
-| watchOS 앱 | TOTP와 즐겨찾기 읽기 전용 | 아이폰에서 받은 일부만 저장 |
-| 브라우저 확장 | 폼 감지와 채우기, 웹 패스키 가로채기, 팝업 | 코어를 WASM으로 |
-| CLI `vault` | 시크릿 참조, `run`, MCP, 프록시, 플러그인 | 코어 직접 링크, 값은 데몬에 요청 |
+| 구성 요소                 | 하는 일                                                                                                                                  | 바인딩                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `vault-core`              | KDF, 키 계층, EncString, `/api/sync`, 로컬 암호화 캐시(SQLite), 아이템 스키마, CXF 변환, TOTP, 패스키 서명                               | 원본 Rust                        |
+| `VaultKit` (Swift 패키지) | 코어를 Swift async API로 노출. Keychain, Secure Enclave, 생체 인증 연결                                                                  | UniFFI                           |
+| macOS 앱                  | 금고 UI, 떠 있는 패널, 입력 팔레트, `vaultd` 데몬(확장·CLI가 붙는 로컬 IPC), SSH 에이전트, 유니버설 자동완성 헬퍼, 자격 증명 제공자 확장 | VaultKit                         |
+| iOS·iPadOS 앱             | 금고 UI, 자격 증명 제공자 확장, 카메라 인식, 위젯                                                                                        | VaultKit                         |
+| watchOS 앱                | TOTP와 즐겨찾기 읽기 전용                                                                                                                | 아이폰에서 받은 일부만 저장      |
+| 브라우저 확장             | 폼 감지와 채우기, 웹 패스키 가로채기, 팝업                                                                                               | 코어를 WASM으로                  |
+| CLI `vault`               | 시크릿 참조, `run`, MCP, 프록시, 플러그인                                                                                                | 코어 직접 링크, 값은 데몬에 요청 |
 
 UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레이아웃과 진입점(떠 있는 패널, 자동완성 시트)뿐이다. 공용 SwiftUI 디자인 시스템(별도 저장소, 이름 미정)을 의존성으로 쓴다.
 
@@ -103,11 +103,11 @@ UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레�
 
 ## 6. 서버 전략
 
-| 선택지 | 장점 | 단점 |
-|---|---|---|
-| **그대로 쓰기 + 사이드카 (채택)** | 보안 패치를 이미지 교체로 바로 받음. 공식 Bitwarden 앱도 계속 붙음 | 서버가 모르는 기능은 클라이언트나 사이드카에서 해결 |
-| 포크 | 새 타입, 푸시를 서버에 직접 추가 | AGPL 포크 유지보수, 보안 패치 병합 부담(1.37.0~1.37.5가 2026년 7~11월) |
-| 서버 새로 작성 | 자유도 최대 | 검증된 서버를 버리는 것이라 전제와 맞지 않음 |
+| 선택지                            | 장점                                                               | 단점                                                                   |
+| --------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| **그대로 쓰기 + 사이드카 (채택)** | 보안 패치를 이미지 교체로 바로 받음. 공식 Bitwarden 앱도 계속 붙음 | 서버가 모르는 기능은 클라이언트나 사이드카에서 해결                    |
+| 포크                              | 새 타입, 푸시를 서버에 직접 추가                                   | AGPL 포크 유지보수, 보안 패치 병합 부담(1.37.0~1.37.5가 2026년 7~11월) |
+| 서버 새로 작성                    | 자유도 최대                                                        | 검증된 서버를 버리는 것이라 전제와 맞지 않음                           |
 
 사이드카가 맡을 일: Vaultwarden 웹소켓을 구독해 우리 APNs 키로 "동기화하라"는 무음 푸시(내용 없음), 에이전트 승인 요청 푸시. 아이콘 프록시는 Vaultwarden에 이미 있어 만들지 않는다.
 
@@ -126,13 +126,13 @@ HTTPS와 정기 백업(SQLite 파일 + 첨부파일 폴더)은 필수다. 호스
 3. 앱과 확장이 같은 App Group을 공유해 암호화된 캐시를 함께 읽는다.
 4. 확장 Info.plist의 `NSExtension > NSExtensionAttributes > ASCredentialProviderExtensionCapabilities`에 기능 플래그. 위치가 한 단계라도 틀리면 패스키 창에 앱이 안 뜬다([포럼](https://developer.apple.com/forums/thread/745587)).
 
-| Capabilities 키 | 의미 | 도입 |
-|---|---|---|
-| `ProvidesPasswords` | 비밀번호 | 기존 |
-| `ProvidesPasskeys` | 패스키 등록·사용 | iOS 17 / macOS 14 |
-| `ProvidesOneTimeCodes` | OTP | iOS 18 / macOS 15 |
-| `ProvidesTextToInsert` | 아무 텍스트 필드에 임의 텍스트 삽입 | iOS 18 (macOS 미지원으로 보임) |
-| `SupportsCredentialExchange` + `SupportedCredentialExchangeVersions = ["1.0"]` | 다른 관리자와 가져오기·내보내기 | iOS·macOS 26 |
+| Capabilities 키                                                                | 의미                                | 도입                           |
+| ------------------------------------------------------------------------------ | ----------------------------------- | ------------------------------ |
+| `ProvidesPasswords`                                                            | 비밀번호                            | 기존                           |
+| `ProvidesPasskeys`                                                             | 패스키 등록·사용                    | iOS 17 / macOS 14              |
+| `ProvidesOneTimeCodes`                                                         | OTP                                 | iOS 18 / macOS 15              |
+| `ProvidesTextToInsert`                                                         | 아무 텍스트 필드에 임의 텍스트 삽입 | iOS 18 (macOS 미지원으로 보임) |
+| `SupportsCredentialExchange` + `SupportedCredentialExchangeVersions = ["1.0"]` | 다른 관리자와 가져오기·내보내기     | iOS·macOS 26                   |
 
 진입점:
 
@@ -189,21 +189,21 @@ Apple 플랫폼 동작([Export](https://developer.apple.com/documentation/authen
 
 출처별 경로:
 
-| 출처 | 권장 경로 | 패스키 | 그 밖 |
-|---|---|---|---|
-| Apple 암호 | iPhone 암호 앱 ⋯ → 다른 앱으로 데이터 내보내기(CXP) | 옮겨짐 | Mac 암호 앱 파일 → 모든 암호를 파일로 내보내기(CSV) |
-| 1Password | iOS 앱 설정 → 고급 → 내보내기 시작(CXP) | 옮겨짐(모바일에서만) | 데스크톱 1PUX(압축 안의 JSON). 데스크톱 내보내기에는 패스키 없음 |
-| Bitwarden·Vaultwarden | 같은 서버면 그대로 | 그대로 | 다른 서버는 JSON 또는 CXP |
-| Dashlane 등 | CXP(지원 시) | 옮겨짐 | CSV |
-| 브라우저 | CSV | 안 옮겨짐 | |
+| 출처                  | 권장 경로                                           | 패스키               | 그 밖                                                            |
+| --------------------- | --------------------------------------------------- | -------------------- | ---------------------------------------------------------------- |
+| Apple 암호            | iPhone 암호 앱 ⋯ → 다른 앱으로 데이터 내보내기(CXP) | 옮겨짐               | Mac 암호 앱 파일 → 모든 암호를 파일로 내보내기(CSV)              |
+| 1Password             | iOS 앱 설정 → 고급 → 내보내기 시작(CXP)             | 옮겨짐(모바일에서만) | 데스크톱 1PUX(압축 안의 JSON). 데스크톱 내보내기에는 패스키 없음 |
+| Bitwarden·Vaultwarden | 같은 서버면 그대로                                  | 그대로               | 다른 서버는 JSON 또는 CXP                                        |
+| Dashlane 등           | CXP(지원 시)                                        | 옮겨짐               | CSV                                                              |
+| 브라우저              | CSV                                                 | 안 옮겨짐            |                                                                  |
 
 ### 7.6 Wi-Fi
 
-| 플랫폼 | 저장된 항목으로 연결 | 기기의 Wi-Fi 암호 읽기 |
-|---|---|---|
-| iOS·iPadOS | `NEHotspotConfigurationManager.apply`, 사용자 승인 창, Hotspot Configuration 엔타이틀먼트 | 불가([포럼](https://developer.apple.com/forums/thread/692709)) |
-| watchOS | 같은 API(watchOS 7부터) | 불가 |
-| macOS | CoreWLAN `CWInterface.associate`. 암호가 시스템 키체인에 영구 저장되고 앱이 지울 수 없음([포럼](https://developer.apple.com/forums/thread/805392)) | `CWKeychainFindWiFiPassword`, 관리자 암호 입력창을 피할 수 없음 |
+| 플랫폼     | 저장된 항목으로 연결                                                                                                                               | 기기의 Wi-Fi 암호 읽기                                          |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| iOS·iPadOS | `NEHotspotConfigurationManager.apply`, 사용자 승인 창, Hotspot Configuration 엔타이틀먼트                                                          | 불가([포럼](https://developer.apple.com/forums/thread/692709))  |
+| watchOS    | 같은 API(watchOS 7부터)                                                                                                                            | 불가                                                            |
+| macOS      | CoreWLAN `CWInterface.associate`. 암호가 시스템 키체인에 영구 저장되고 앱이 지울 수 없음([포럼](https://developer.apple.com/forums/thread/805392)) | `CWKeychainFindWiFiPassword`, 관리자 암호 입력창을 피할 수 없음 |
 
 - 우리가 추가한 네트워크는 Vault를 지우면 함께 사라지므로 "한 번만 연결"을 기본으로 둔다.
 - `getConfiguredSSIDs`는 Vault가 추가한 네트워크만 돌려준다.
@@ -213,10 +213,10 @@ Apple 플랫폼 동작([Export](https://developer.apple.com/documentation/authen
 
 ### 7.7 macOS 유니버설 자동완성의 플랫폼 조건
 
-| 계층 | 동작 범위 | 필요한 것 |
-|---|---|---|
-| 시스템 자동완성 | Safari, content type을 지정한 네이티브 앱, 패스키 창 | 7.1 확장 + 사용자 설정 |
-| 유니버설 자동완성 | 모든 앱, 관리자 암호 창, 터미널 `sudo` | 전역 단축키 + 다른 앱 제어 권한 |
+| 계층              | 동작 범위                                            | 필요한 것                       |
+| ----------------- | ---------------------------------------------------- | ------------------------------- |
+| 시스템 자동완성   | Safari, content type을 지정한 네이티브 앱, 패스키 창 | 7.1 확장 + 사용자 설정          |
+| 유니버설 자동완성 | 모든 앱, 관리자 암호 창, 터미널 `sudo`               | 전역 단축키 + 다른 앱 제어 권한 |
 
 macOS 27.3([9to5Mac](https://9to5mac.com/2026/11/16/macos-27-3-includes-new-privacy-controls-for-full-disk-access-and-more/))은 통합 권한을 '손쉬운 사용'(보조 기술 전용, 엔타이틀먼트 심사)과 'System and App Protection Override'(다른 앱 제어)로 나눈다. 사용자는 제어할 앱을 골라 허용하고, 제어 중일 때 메뉴 막대에 표시가 뜬다. 2026-12-17 기준 RC 단계다. 다른 앱의 필드를 읽고 쓰는 헬퍼는 App Sandbox를 끈다. 필드 탐지는 AX 트리의 역할·속성으로, 입력은 값 설정·키 입력·붙여넣기로 한다([product.md 4.2](product.md#42-맥-유니버설-자동완성-단축키)). 1Password의 동작은 [지원 문서](https://support.1password.com/mac-universal-autofill/) 참고.
 
@@ -226,14 +226,14 @@ Credential Provider가 없고, `ASAuthorizationPlatformPublicKeyCredentialProvid
 
 ### 7.9 OS 변경 이력
 
-| 시점 | OS | 변경 | 의미 |
-|---|---|---|---|
-| 2026-11 | macOS 27.3 | 다른 앱 제어 권한 분리 | 유니버설 자동완성 권한 안내를 27.3 기준으로 |
-| 2026-06 | iOS·macOS 27 | Apple 암호 앱이 약한 비밀번호를 AI로 자동 변경([9to5Mac](https://9to5mac.com/2026/06/08/ios-27s-passwords-app-can-change-your-passwords-for-you-automatically/)) | 서드파티 API 없음. 경쟁 기능으로만 참고 |
-| 2026-06 | iOS·macOS 27 | 제공자 API 신규 변경 | 확인 못 함(추측: 큰 변화 없음) |
-| 2025-09 | iOS·macOS 26 | CXP Import/Export Manager, Signal API, Account Creation API([Corbado](https://www.corbado.com/blog/wwdc25-passkeys-os26)) | 이전 경로, 금고 최신 유지 |
-| 2024-09 | iOS 18 / macOS 15 | OTP, 텍스트 삽입, 조건부 패스키, PRF·largeBlob, 앱 내 켜기 요청 | |
-| 2023-09 | iOS 17 / macOS 14 | 서드파티 패스키 제공자, `ASSettingsHelper` | |
+| 시점    | OS                | 변경                                                                                                                                                             | 의미                                        |
+| ------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 2026-11 | macOS 27.3        | 다른 앱 제어 권한 분리                                                                                                                                           | 유니버설 자동완성 권한 안내를 27.3 기준으로 |
+| 2026-06 | iOS·macOS 27      | Apple 암호 앱이 약한 비밀번호를 AI로 자동 변경([9to5Mac](https://9to5mac.com/2026/06/08/ios-27s-passwords-app-can-change-your-passwords-for-you-automatically/)) | 서드파티 API 없음. 경쟁 기능으로만 참고     |
+| 2026-06 | iOS·macOS 27      | 제공자 API 신규 변경                                                                                                                                             | 확인 못 함(추측: 큰 변화 없음)              |
+| 2025-09 | iOS·macOS 26      | CXP Import/Export Manager, Signal API, Account Creation API([Corbado](https://www.corbado.com/blog/wwdc25-passkeys-os26))                                        | 이전 경로, 금고 최신 유지                   |
+| 2024-09 | iOS 18 / macOS 15 | OTP, 텍스트 삽입, 조건부 패스키, PRF·largeBlob, 앱 내 켜기 요청                                                                                                  |                                             |
+| 2023-09 | iOS 17 / macOS 14 | 서드파티 패스키 제공자, `ASSettingsHelper`                                                                                                                       |                                             |
 
 ## 8. 위험과 확인할 추측
 

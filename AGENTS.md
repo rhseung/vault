@@ -4,11 +4,11 @@
 
 ## 먼저 읽을 문서
 
-| 문서 | 언제 읽나 |
-|---|---|
-| [docs/product.md](docs/product.md) | 기능, 아이템·필드 모델, 자동완성 동작, 플랫폼별 화면, 우선순위, 디자인 확정 사항 |
-| [docs/architecture.md](docs/architecture.md) | Vaultwarden·Bitwarden 프로토콜, `vault-core`, 데이터 저장 방식, 서버, Apple API 제약(자격 증명 제공자, 패스키, CXP, Wi-Fi, watchOS) |
-| [docs/developer-secrets.md](docs/developer-secrets.md) | CLI `vault`, `vault.toml`, 에이전트 grant·MCP·프록시, 플러그인 |
+| 문서                                                   | 언제 읽나                                                                                                                           |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [docs/product.md](docs/product.md)                     | 기능, 아이템·필드 모델, 자동완성 동작, 플랫폼별 화면, 우선순위, 디자인 확정 사항                                                    |
+| [docs/architecture.md](docs/architecture.md)           | Vaultwarden·Bitwarden 프로토콜, `vault-core`, 데이터 저장 방식, 서버, Apple API 제약(자격 증명 제공자, 패스키, CXP, Wi-Fi, watchOS) |
+| [docs/developer-secrets.md](docs/developer-secrets.md) | CLI `vault`, `vault.toml`, 에이전트 grant·MCP·프록시, 플러그인                                                                      |
 
 작업과 관련된 절만 읽어도 된다. 문서와 코드가 다르면 코드를 문서에 맞추거나, 결정이 바뀐 것이면 같은 PR에서 문서를 고친다.
 
@@ -43,13 +43,66 @@ UI를 만들 때는 [product.md 9절](docs/product.md#9-디자인)과 [디자인
 
 ## 저장소 규칙
 
-린트·포매터, CI, PR·커밋 규칙, 이슈 라벨, 폴더 구조는 아직 정하는 중이다. 정해지면 이 절을 채운다. 그 전까지 제안 상태의 폴더 구조는 다음과 같다.
+### 폴더 구조
 
-```
-core/        Rust: vault-core, vaultd, CLI
-apple/       SwiftUI 앱(macOS, iOS, iPadOS, watchOS)과 확장들
-extension/   브라우저 확장(WebExtension, 코어 WASM)
-server/      Vaultwarden 배포 설정과 사이드카
+```text
+crates/      Rust 워크스페이스
+  core/      vault-core: 키 유도, 암호문, 동기화, 아이템 모델, TOTP, 패스키
+  daemon/    vaultd: 잠금 해제된 키를 들고 로컬 소켓으로 요청을 받는 데몬
+  cli/       vault CLI
+  ffi/       UniFFI 바인딩(Swift용)
+  wasm/      브라우저 확장용 WASM 빌드
+apple/       Swift. VaultKit 패키지와 앱(macOS, iOS, iPadOS, watchOS), 확장들
+extension/   브라우저 확장(TypeScript, WebExtension)
+server/      Vaultwarden 개발·호환성 테스트 설정(compose.yaml)과 사이드카
+scripts/     셸 스크립트(swift-format 실행, 패치 노트 검사)
 docs/        설계 문서
 assets/      로고 원본
 ```
+
+### 도구와 명령
+
+도구 판은 `mise.toml`(Rust는 `rust-toolchain.toml`)에 고정한다. 처음에는 `mise run setup`으로 도구, JS 의존성, git 훅을 깐다.
+
+| 명령              | 하는 일                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `mise run fmt`    | rustfmt, oxfmt(TS·JSON·Markdown·YAML·TOML), swift-format으로 고친다                     |
+| `mise run lint`   | 형식 검사, clippy(`-D warnings`), oxlint, tsc, swift-format lint, SwiftLint, shellcheck |
+| `mise run test`   | `cargo test`, `swift test`                                                              |
+| `mise run deny`   | cargo-deny로 GPL 의존성, 보안 권고, crates.io 밖 출처를 막는다                          |
+| `mise run check`  | CI가 하는 것 전부                                                                       |
+| `mise run server` | 로컬 Vaultwarden(`server/compose.yaml`)을 띄운다                                        |
+
+- Rust: 워크스페이스 린트(`Cargo.toml`)는 clippy pedantic에 `unwrap`·`expect`·`panic`·`print!`을 경고로 둔다. `unsafe`는 `vault-ffi` 밖에서 금지다.
+- TypeScript: oxlint(`.oxlintrc.json`) + oxfmt(`.oxfmtrc.json`). Cloudflare `agents`·`workers-sdk` 설정을 참고했다. oxfmt는 0.x라 판을 고정한다.
+- Swift: swift-format(`.swift-format`, 140열) + SwiftLint(`.swiftlint.yml`, 레이아웃 규칙은 끔). Folio와 같다.
+- lefthook이 커밋 전에 바뀐 언어의 포매터를 돌려 다시 스테이징하고 린터를 돌린다.
+
+### CI
+
+`.github/workflows/ci.yml`의 작업은 `rust`, `web`, `apple` 셋이고 main 룰셋의 필수 검사도 이 이름이다. PR이 닿지 않는 작업은 `.github/check-paths.yml`로 건너뛰며 건너뛴 작업은 성공으로 친다. main push는 전부 돌린다. 작업 이름을 바꾸면 룰셋의 필수 검사도 같이 바꾼다.
+
+- `rust`: fmt, clippy, test, WASM 빌드, cargo-deny, shellcheck (Linux)
+- `web`: oxfmt, oxlint, tsc (Linux)
+- `apple`: swift-format, SwiftLint, `swift test` (`macos-26`)
+- `patch notes`: 코드(`crates/`, `apple/`, `extension/`, `server/`)를 바꾼 PR은 패치 노트가 있거나 `no-patch-notes` 라벨이 있어야 한다
+- `review`: Claude 리뷰 봇(Folio와 같은 `rhseung/claude-review-plugin`). 문서만 바뀐 PR은 바로 승인한다
+
+### 커밋과 PR
+
+- main에 직접 푸시하지 않는다. 브랜치(`feat/...`, `fix/...`, `chore/...`, `docs/...`)에서 PR을 열고 스쿼시 머지한다. 자동 머지를 걸어 둔다.
+- 커밋과 PR 제목은 영어 Conventional 형식이다: `feat(core): derive master key`, `fix(extension): ...`, `docs: ...`, `chore: ...`. scope는 `area/*` 라벨 이름을 쓴다. PR 제목이 스쿼시 커밋 제목이 된다.
+- 커밋 작성자는 저장소 주인(`Hyunseung Ryu <ryu@rhseung.me>`)이다. AI 공동 작성자 줄(`Co-Authored-By`)이나 세션 링크를 넣지 않는다.
+- PR 본문은 한국어로 쓰고 `.github/pull_request_template.md`를 따른다. 이슈는 `Closes #N`으로 닫는다. 기능은 번호만 쓰지 않고 이름과 함께 쓴다("마스터 키 유도(#12)").
+- `## 패치 노트` 절에는 사용자에게 보이는 변화를 `- feat: ...`, `- fix: ...`, `- change: ...` 한 줄씩 쓴다. 없으면 `no-patch-notes` 라벨을 붙인다.
+
+### main 룰셋
+
+PR 필수(승인 1, 새 푸시가 오면 승인 취소, 스쿼시만), 필수 검사 `rust`·`web`·`apple` 통과, 서명된 커밋만, 강제 푸시·삭제 금지. 승인은 리뷰 봇이 채운다. 저장소 관리자는 PR을 거쳐서만 우회할 수 있다.
+
+### 이슈와 Projects
+
+- 기능 하나 = 이슈 하나. 여러 이슈를 묶는 상위 이슈에는 `epic` 라벨을 달고 하위 이슈로 연결한다. 마일스톤은 쓰지 않는다.
+- 라벨: 영역은 `area/*` 하나 이상, 그 밖에 `epic`, `decision`(사용자가 정해야 진행), `research`(구현 전 조사), `bug`, `no-patch-notes`.
+- 이슈 본문에는 `## 정한 것`과 `## 정할 것` 절을 둔다. 사용자와 새로 정한 동작은 그 이슈 본문에 적는다.
+- GitHub Projects 필드: Status(Backlog, Ready, In progress, Blocked, Done), Priority(P0~P3), Size(XS~XL), Order(product.md 8절의 1·2·3순위). Order는 만드는 순서일 뿐 범위를 줄이는 표시가 아니다.

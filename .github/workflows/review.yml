@@ -1,0 +1,56 @@
+name: review
+
+# Folio와 같은 Claude 리뷰 봇. 저장소 변수 ENABLE_CLAUDE_REVIEW=true와 시크릿 CLAUDE_CODE_OAUTH_TOKEN이 있어야 돈다.
+# 봇의 승인이 main 룰셋의 리뷰 1건을 채운다. 문서만 바뀐 PR은 리뷰 없이 승인한다.
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+  pull_request_review_comment:
+    types: [created]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+  id-token: write
+
+jobs:
+  pick:
+    name: pick checks
+    runs-on: ubuntu-latest
+    outputs:
+      docs: ${{ steps.files.outcome == 'success' && steps.files.outputs.all_count != '0' && steps.files.outputs.code == 'false' }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/check-paths.yml
+          sparse-checkout-cone-mode: false
+      - if: github.event_name == 'pull_request'
+        id: files
+        continue-on-error: true
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: .github/check-paths.yml
+          predicate-quantifier: some-with-excludes
+
+  review:
+    needs: pick
+    if: vars.ENABLE_CLAUDE_REVIEW == 'true' && needs.pick.outputs.docs != 'true'
+    uses: rhseung/claude-review-plugin/.github/workflows/review.yml@main
+    # Dependabot 실행은 Dependabot 시크릿만 받으므로 CLAUDE_CODE_OAUTH_TOKEN을 그쪽에도 넣는다(gh secret set --app dependabot).
+    with:
+      allowed_bots: dependabot[bot]
+    secrets: inherit
+
+  approve-docs:
+    needs: pick
+    if: needs.pick.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr review "$PR" -R "$GITHUB_REPOSITORY" --approve -b "Docs-only change, approved without code review."

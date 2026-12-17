@@ -1,0 +1,35 @@
+name: patch notes
+
+# 코드(crates/, apple/, extension/, server/)를 바꾸고 패치 노트도 no-patch-notes 라벨도 없는 PR을 막는다. 본문과 라벨을
+# 고치면 다시 돌아야 해서 ci.yml과 따로 둔다.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+concurrency:
+  group: patch-notes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  check:
+    name: patch notes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/patch-notes-check
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          PR_LABELS=$(jq -r '.[]' <<<"$LABELS")
+          export PR_LABELS
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename' > files.txt
+          scripts/patch-notes-check < files.txt

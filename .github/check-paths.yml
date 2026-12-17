@@ -1,0 +1,51 @@
+# ci.yml의 pick checks와 review.yml이 dorny/paths-filter(predicate-quantifier: some-with-excludes)로 읽는다. 검사마다 '**'에서
+# 시작해 그 검사에 닿지 않는 경로를 뺀다. 빼는 목록에 없는 새 파일은 모든 검사에 닿는다고 본다. Folio와 같은 방식이다.
+
+# review.yml: 문서만 바뀐 PR은 리뷰 없이 승인한다.
+code:
+  - "**"
+  - &prose
+    - "!docs/**"
+    - "!*.md"
+    - "!.github/**/*.md"
+    - "!assets/**"
+
+# 파일이 3000개 이상이면 API가 목록을 자르므로 모든 검사를 돌린다. 그 개수를 이 필터로 센다.
+all: "**"
+
+rust:
+  - "**"
+  - *prose
+  - &not-rust
+    - "!apple/**"
+    - "!extension/**"
+    - "!.swift-format"
+    - "!.swiftlint.yml"
+    - "!.oxfmtrc.json"
+    - "!.oxlintrc.json"
+    - "!package.json"
+    - "!pnpm-lock.yaml"
+    - "!pnpm-workspace.yaml"
+
+web:
+  - "**"
+  - *prose
+  - "!apple/**"
+  - "!server/**"
+  - "!.swift-format"
+  - "!.swiftlint.yml"
+  - "!deny.toml"
+  - "!rustfmt.toml"
+  # 확장은 코어를 WASM으로 쓰므로 crates/는 빼지 않는다.
+
+apple:
+  - "**"
+  - *prose
+  - "!extension/**"
+  - "!server/**"
+  - "!.oxfmtrc.json"
+  - "!.oxlintrc.json"
+  - "!package.json"
+  - "!pnpm-lock.yaml"
+  - "!pnpm-workspace.yaml"
+  - "!deny.toml"

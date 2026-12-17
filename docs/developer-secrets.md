@@ -38,19 +38,19 @@ flowchart TB
 
 프로젝트 루트의 `vault.toml`을 git에 커밋한다. `.env` 파일은 디스크에서 없앤다. 값 하나는 세 가지 형태 중 하나다.
 
-| 형태 | 파일에 남는 것 | 누가 풀 수 있나 | 쓰는 곳 |
-|---|---|---|---|
-| `ref` | `vault://` 참조 | Vault 계정(또는 같은 조직 컬렉션)을 가진 사람 | 기본값 |
-| `sealed` | age 암호문 | `[recipients]`에 공개키가 있는 사람 | Vault가 없는 팀원 |
-| `value` | 평문 | 누구나 | `NEXT_PUBLIC_*`, `LOG_LEVEL` 같은 비밀 아닌 값 |
+| 형태     | 파일에 남는 것  | 누가 풀 수 있나                               | 쓰는 곳                                        |
+| -------- | --------------- | --------------------------------------------- | ---------------------------------------------- |
+| `ref`    | `vault://` 참조 | Vault 계정(또는 같은 조직 컬렉션)을 가진 사람 | 기본값                                         |
+| `sealed` | age 암호문      | `[recipients]`에 공개키가 있는 사람           | Vault가 없는 팀원                              |
+| `value`  | 평문            | 누구나                                        | `NEXT_PUBLIC_*`, `LOG_LEVEL` 같은 비밀 아닌 값 |
 
 ```toml
 [project]
 name = "folio"
-folder = "dev/folio"            # 새 시크릿이 만들어질 Vault 폴더(팀이면 조직 컬렉션)
+folder = "dev/folio" # 새 시크릿이 만들어질 Vault 폴더(팀이면 조직 컬렉션)
 
-[recipients]                     # sealed 값을 풀 수 있는 사람
-rhseung = "age1..."              # 내 age 개인키는 Vault 항목에 보관
+[recipients] # sealed 값을 풀 수 있는 사람
+rhseung = "age1..." # 내 age 개인키는 Vault 항목에 보관
 teammate = "ssh-ed25519 AAAA..." # SSH 공개키도 받음
 
 [env]
@@ -80,33 +80,33 @@ DATABASE_URL = { ref = "vault://dev/folio/supabase-prod#connection_string" }
 
 `vault` CLI는 데몬에 붙는 얇은 클라이언트다. 1Password `op`와 fnox의 명령을 한 곳에 모은다.
 
-| 명령 | 하는 일 | 우선순위 |
-|---|---|---|
-| `vault unlock` / `lock` / `status` | 데몬 잠금 해제(Touch ID), 상태 확인 | 1 |
-| `vault read <참조>` | 값 하나 읽기(`--json`). 에이전트가 부르면 `read` grant 없이는 거절(4.1) | 1 |
-| `vault run [-p 프로필] -- <명령>` | `vault.toml`이나 환경변수의 참조를 값으로 바꿔 실행, 출력의 값은 가림 | 1 |
-| `vault inject -i <템플릿> -o <파일>` | 템플릿의 참조를 채워 파일 생성 | 1 |
-| `vault item list/get/create/edit` | 아이템 관리, JSON 출력. 숨김 필드는 `--reveal` 없이 안 나옴 | 1 |
-| `vault set NAME` | 프로젝트 폴더에 항목 생성, `vault.toml`에 참조 추가. `--if-absent` | 1 |
-| `vault env init` / `import .env` | `vault.toml` 생성, 기존 `.env`·`.envrc`를 흡수해 값은 Vault로, 원본 삭제, `.gitignore` 정리 | 1 |
-| `vault env diff dev prod` | 프로필 간 빠진 키와 다른 값을 값은 가린 채 비교 | 1 |
-| `vault env seal` / `reseal` / `recipients add·rm` | 팀 공유용 age 암호문 관리 | 1 |
-| `vault env export --dotenv` | 파일이 꼭 필요한 도구용, 디스크가 아닌 이름 있는 파이프로 | 2 |
-| `vault env mount` | `.env` 자리에 FIFO를 두고 읽힐 때만 값을 내줌. 데몬이 잠겨 있으면 아무것도 안 줌 | 3 |
-| `vault hook zsh` (fish) | `cd`하면 그 폴더 프로필을 올리고 나가면 내림. 에이전트 셸에는 가짜 값(5.6) | 1 |
-| `vault request NAME` | 없는 시크릿을 사람에게 요청(MCP `request_secret`과 같음) | 1 |
-| `vault mcp` | 에이전트용 MCP 서버(stdio) | 1 |
-| `vault grant add / ls / revoke` | 에이전트 사전 권한 | 1 |
-| `vault approval wait <id> --timeout N` | 승인 대기 | 1 |
-| `vault agent setup <claude-code·codex·cursor>` | 에이전트 연결을 한 번에(4.3) | 1 |
-| `vault proxy run [--sandbox] -- <명령>` | 가짜 값 + 주입 프록시로 실행(5.5) | 2 |
-| `vault lease ls` / `revoke` | 단기 토큰 장부 | 3 |
-| `vault audit` | 접근 기록(값은 기록 안 함) | 1 |
-| `vault generate --rules "..."` | 비밀번호 생성(앱과 같은 생성기) | 1 |
-| `vault ssh-agent` | SSH 키 아이템을 에이전트 소켓으로, 서명마다(또는 세션당) Touch ID. Git 커밋 서명 | 2 |
-| `vault plugin add / ls / link` | provider·lease·셸 플러그인 관리 | 3 |
-| `vault doctor` | 데몬, 서버, 플러그인, 권한 점검 | 1 |
-| `vault cli search`, `vault schema`, `vault commands --json`, `vault docs` | 에이전트용 자기 설명(4.1) | 1 |
+| 명령                                                                      | 하는 일                                                                                     | 우선순위 |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------- |
+| `vault unlock` / `lock` / `status`                                        | 데몬 잠금 해제(Touch ID), 상태 확인                                                         | 1        |
+| `vault read <참조>`                                                       | 값 하나 읽기(`--json`). 에이전트가 부르면 `read` grant 없이는 거절(4.1)                     | 1        |
+| `vault run [-p 프로필] -- <명령>`                                         | `vault.toml`이나 환경변수의 참조를 값으로 바꿔 실행, 출력의 값은 가림                       | 1        |
+| `vault inject -i <템플릿> -o <파일>`                                      | 템플릿의 참조를 채워 파일 생성                                                              | 1        |
+| `vault item list/get/create/edit`                                         | 아이템 관리, JSON 출력. 숨김 필드는 `--reveal` 없이 안 나옴                                 | 1        |
+| `vault set NAME`                                                          | 프로젝트 폴더에 항목 생성, `vault.toml`에 참조 추가. `--if-absent`                          | 1        |
+| `vault env init` / `import .env`                                          | `vault.toml` 생성, 기존 `.env`·`.envrc`를 흡수해 값은 Vault로, 원본 삭제, `.gitignore` 정리 | 1        |
+| `vault env diff dev prod`                                                 | 프로필 간 빠진 키와 다른 값을 값은 가린 채 비교                                             | 1        |
+| `vault env seal` / `reseal` / `recipients add·rm`                         | 팀 공유용 age 암호문 관리                                                                   | 1        |
+| `vault env export --dotenv`                                               | 파일이 꼭 필요한 도구용, 디스크가 아닌 이름 있는 파이프로                                   | 2        |
+| `vault env mount`                                                         | `.env` 자리에 FIFO를 두고 읽힐 때만 값을 내줌. 데몬이 잠겨 있으면 아무것도 안 줌            | 3        |
+| `vault hook zsh` (fish)                                                   | `cd`하면 그 폴더 프로필을 올리고 나가면 내림. 에이전트 셸에는 가짜 값(5.6)                  | 1        |
+| `vault request NAME`                                                      | 없는 시크릿을 사람에게 요청(MCP `request_secret`과 같음)                                    | 1        |
+| `vault mcp`                                                               | 에이전트용 MCP 서버(stdio)                                                                  | 1        |
+| `vault grant add / ls / revoke`                                           | 에이전트 사전 권한                                                                          | 1        |
+| `vault approval wait <id> --timeout N`                                    | 승인 대기                                                                                   | 1        |
+| `vault agent setup <claude-code·codex·cursor>`                            | 에이전트 연결을 한 번에(4.3)                                                                | 1        |
+| `vault proxy run [--sandbox] -- <명령>`                                   | 가짜 값 + 주입 프록시로 실행(5.5)                                                           | 2        |
+| `vault lease ls` / `revoke`                                               | 단기 토큰 장부                                                                              | 3        |
+| `vault audit`                                                             | 접근 기록(값은 기록 안 함)                                                                  | 1        |
+| `vault generate --rules "..."`                                            | 비밀번호 생성(앱과 같은 생성기)                                                             | 1        |
+| `vault ssh-agent`                                                         | SSH 키 아이템을 에이전트 소켓으로, 서명마다(또는 세션당) Touch ID. Git 커밋 서명            | 2        |
+| `vault plugin add / ls / link`                                            | provider·lease·셸 플러그인 관리                                                             | 3        |
+| `vault doctor`                                                            | 데몬, 서버, 플러그인, 권한 점검                                                             | 1        |
+| `vault cli search`, `vault schema`, `vault commands --json`, `vault docs` | 에이전트용 자기 설명(4.1)                                                                   | 1        |
 
 세션: 맥에서는 데스크톱 앱과 연결해 Touch ID로 승인하고, 사람의 터미널 세션은 10분 무활동이나 앱 잠금 때 끝난다. 에이전트는 세션 대신 grant로 동작한다.
 
@@ -118,17 +118,17 @@ SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제�
 
 사람에게는 리치 출력을, 에이전트에게는 스스로 찾아 쓰고 절대 멈추지 않는 인터페이스를 준다. Cloudflare `cf`처럼 핵심은 JSON 출력보다 찾기, 스키마, 멈추지 않기, 읽을 수 있는 오류다.
 
-| 원칙 | 구현 | 참고 |
-|---|---|---|
-| 출력 분리 | 터미널이면 리치 출력, 아니면 stdout에 결과 JSON만. 진행 표시·경고·오류는 항상 stderr. `--json`, `--fields`, 목록은 NDJSON | `cf`, `gh --json` |
-| 명령 찾기 | `vault cli search "<하려는 일>"`이 로컬 색인에서 맞는 명령 5개를 JSON으로. 첫 `--help`에서 이 명령을 알려줌 | `cf cli search` |
-| 스키마 조회 | `vault schema <명령>`이 입력·출력 JSON Schema를, `vault commands --json`은 전체 명령 트리를 | `cf schema` |
-| 내장 문서 | `vault docs <주제>`가 오프라인 문서(grant, 정책, vault.toml 형식) | `cf docs search` |
-| 멈추지 않기 | TTY가 없으면 프롬프트를 띄우지 않음. 승인이 필요하면 기다리지 않고 `approval_required`와 `approval_id`를 돌려주고, 에이전트가 `vault approval wait`로 기다릴지 정함 | |
-| 구조화된 오류 | stderr에 `{code, message, hint, retryable, docs}`. 없는 명령은 가장 가까운 명령 제안 | `cf` |
-| 고정 종료 코드 | 0 성공, 1 기타, 2 사용법, 3 잠김, 4 승인 필요, 5 grant 범위 밖, 6 없음 | |
-| 안전한 쓰기 | 쓰는 명령은 모두 `--dry-run`. 삭제·덮어쓰기는 `--force` 없으면 변경 없이 종료. 다시 실행해도 같은 결과 | `cf` |
-| 값 보호 | 에이전트가 부른 `vault read`는 `read` grant가 없으면 `use_run_instead` 오류와 대신 쓸 명령을 알려줌. 값은 인자가 아니라 stdin으로만 받음 | |
+| 원칙           | 구현                                                                                                                                                                | 참고              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 출력 분리      | 터미널이면 리치 출력, 아니면 stdout에 결과 JSON만. 진행 표시·경고·오류는 항상 stderr. `--json`, `--fields`, 목록은 NDJSON                                           | `cf`, `gh --json` |
+| 명령 찾기      | `vault cli search "<하려는 일>"`이 로컬 색인에서 맞는 명령 5개를 JSON으로. 첫 `--help`에서 이 명령을 알려줌                                                         | `cf cli search`   |
+| 스키마 조회    | `vault schema <명령>`이 입력·출력 JSON Schema를, `vault commands --json`은 전체 명령 트리를                                                                         | `cf schema`       |
+| 내장 문서      | `vault docs <주제>`가 오프라인 문서(grant, 정책, vault.toml 형식)                                                                                                   | `cf docs search`  |
+| 멈추지 않기    | TTY가 없으면 프롬프트를 띄우지 않음. 승인이 필요하면 기다리지 않고 `approval_required`와 `approval_id`를 돌려주고, 에이전트가 `vault approval wait`로 기다릴지 정함 |                   |
+| 구조화된 오류  | stderr에 `{code, message, hint, retryable, docs}`. 없는 명령은 가장 가까운 명령 제안                                                                                | `cf`              |
+| 고정 종료 코드 | 0 성공, 1 기타, 2 사용법, 3 잠김, 4 승인 필요, 5 grant 범위 밖, 6 없음                                                                                              |                   |
+| 안전한 쓰기    | 쓰는 명령은 모두 `--dry-run`. 삭제·덮어쓰기는 `--force` 없으면 변경 없이 종료. 다시 실행해도 같은 결과                                                              | `cf`              |
+| 값 보호        | 에이전트가 부른 `vault read`는 `read` grant가 없으면 `use_run_instead` 오류와 대신 쓸 명령을 알려줌. 값은 인자가 아니라 stdin으로만 받음                            |                   |
 
 ### 4.2 하나의 명령 정의에서 CLI·MCP·문서를 만든다
 
@@ -150,23 +150,23 @@ SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제�
 
 에이전트가 겪는 병목과 해법:
 
-| 병목 | 지금 | Vault |
-|---|---|---|
-| 시크릿마다 생체 인증 요구 | `op`가 터미널 세션마다 다시 물어 사람이 불려 옴 | grant로 미리 판단, 범위 안은 승인 없이 |
-| 테스트·개발 서버 실행 | `.env`를 읽게 두거나 값을 채팅에 붙여넣음 | `vault run`·`run` 도구로 실행만 대신, 출력의 값은 가림 |
-| 새 API 키 필요 | 사람이 키를 채팅에 붙여넣어 로그와 문맥에 남음 | `request_secret`으로 사람 기기에 입력 창, 값은 바로 Vault로, `vault.toml`에는 참조만 |
-| `.env`·키 파일을 실수로 읽거나 커밋 | 막을 장치 없음 | 훅으로 차단, 커밋 전 평문 검사 |
-| 대시보드 로그인 | 사람이 대신 | 웹 로그인 대행(3순위): Vault가 채우고 에이전트는 값을 받지 않음 |
-| 무엇을 썼는지 모름 | 기록 없음 | 에이전트·시크릿·명령 단위 감사 기록 |
+| 병목                                | 지금                                            | Vault                                                                                |
+| ----------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 시크릿마다 생체 인증 요구           | `op`가 터미널 세션마다 다시 물어 사람이 불려 옴 | grant로 미리 판단, 범위 안은 승인 없이                                               |
+| 테스트·개발 서버 실행               | `.env`를 읽게 두거나 값을 채팅에 붙여넣음       | `vault run`·`run` 도구로 실행만 대신, 출력의 값은 가림                               |
+| 새 API 키 필요                      | 사람이 키를 채팅에 붙여넣어 로그와 문맥에 남음  | `request_secret`으로 사람 기기에 입력 창, 값은 바로 Vault로, `vault.toml`에는 참조만 |
+| `.env`·키 파일을 실수로 읽거나 커밋 | 막을 장치 없음                                  | 훅으로 차단, 커밋 전 평문 검사                                                       |
+| 대시보드 로그인                     | 사람이 대신                                     | 웹 로그인 대행(3순위): Vault가 채우고 에이전트는 값을 받지 않음                      |
+| 무엇을 썼는지 모름                  | 기록 없음                                       | 에이전트·시크릿·명령 단위 감사 기록                                                  |
 
 ### 5.1 정책
 
-| 정책 | 에이전트가 보는 것 | 동작 | 맞는 곳 |
-|---|---|---|---|
-| `deny` | 이름도 안 보임 | 목록에서 빠짐 | 결제 실키, 프로덕션 DB |
-| `proxy` | 가짜 값 | 프록시가 허용된 호스트·헤더에만 진짜 값을 끼움 | OpenAI, Stripe, GitHub 같은 HTTP API 키 |
-| `exec` (기본) | 명령 출력, 값은 가려짐 | 값을 주입해 실행하고 출력에서 지움 | 마이그레이션, 테스트, 시드 스크립트 |
-| `read` | 실제 값 | `get_secret`이 값을 돌려줌 | 값 자체가 필요한 드문 경우 |
+| 정책          | 에이전트가 보는 것     | 동작                                           | 맞는 곳                                 |
+| ------------- | ---------------------- | ---------------------------------------------- | --------------------------------------- |
+| `deny`        | 이름도 안 보임         | 목록에서 빠짐                                  | 결제 실키, 프로덕션 DB                  |
+| `proxy`       | 가짜 값                | 프록시가 허용된 호스트·헤더에만 진짜 값을 끼움 | OpenAI, Stripe, GitHub 같은 HTTP API 키 |
+| `exec` (기본) | 명령 출력, 값은 가려짐 | 값을 주입해 실행하고 출력에서 지움             | 마이그레이션, 테스트, 시드 스크립트     |
+| `read`        | 실제 값                | `get_secret`이 값을 돌려줌                     | 값 자체가 필요한 드문 경우              |
 
 ### 5.2 vault mcp 도구
 
@@ -180,14 +180,14 @@ SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제�
 
 ### 5.3 사전 권한 부여 (grant)
 
-| 항목 | 예시 | 뜻 |
-|---|---|---|
-| 프로젝트 | `~/dev/folio` + git remote `rhseung/folio` | 이 폴더에서 실행될 때만 유효 |
-| 에이전트 | `claude-code` | 호출자 확인을 통과한 그 에이전트만 |
-| 시크릿 | `STRIPE_*`, `DATABASE_URL` | 나머지는 목록에도 안 보임 |
-| 방식 | `proxy`, `exec` | `read`는 따로 넣어야만 허용 |
-| 명령(선택) | `pnpm *`, `prisma migrate *` | `exec`를 이 패턴으로 제한 |
-| 기간 | `30d`(기본 제안), `until-revoked` | 끝나면 자동 만료 |
+| 항목       | 예시                                       | 뜻                                 |
+| ---------- | ------------------------------------------ | ---------------------------------- |
+| 프로젝트   | `~/dev/folio` + git remote `rhseung/folio` | 이 폴더에서 실행될 때만 유효       |
+| 에이전트   | `claude-code`                              | 호출자 확인을 통과한 그 에이전트만 |
+| 시크릿     | `STRIPE_*`, `DATABASE_URL`                 | 나머지는 목록에도 안 보임          |
+| 방식       | `proxy`, `exec`                            | `read`는 따로 넣어야만 허용        |
+| 명령(선택) | `pnpm *`, `prisma migrate *`               | `exec`를 이 패턴으로 제한          |
+| 기간       | `30d`(기본 제안), `until-revoked`          | 끝나면 자동 만료                   |
 
 ```sh
 vault grant add --project . --agent claude-code \
@@ -250,11 +250,11 @@ methods = ["GET", "POST"]
 
 세 종류이고 각각 Rust trait 하나다. 내장 구현과 Lua 플러그인이 같은 trait를 따른다. 처음에는 실제로 쓰는 것(`gh`, `vercel`, `supabase`)만 만들고 필요해질 때 하나씩 추가한다.
 
-| 종류 | trait 메서드 | 내장 구현 | 예시 플러그인 |
-|---|---|---|---|
+| 종류                            | trait 메서드                                 | 내장 구현                             | 예시 플러그인                               |
+| ------------------------------- | -------------------------------------------- | ------------------------------------- | ------------------------------------------- |
 | provider (값을 어디서 가져오나) | `get`, `get_batch`, `put`, `encrypt`, `test` | `vault`(항목), `age`(sealed), `plain` | AWS Secrets Manager, Doppler, 회사 내부 API |
-| lease (단기 토큰 발급) | `mint`, `renew`, `revoke` | `github-app`, `command` | Cloudflare, Supabase, AWS STS |
-| shell (CLI 도구 인증) | TOML 선언 | `gh`, `npm`, `vercel` | 필요할 때 추가 |
+| lease (단기 토큰 발급)          | `mint`, `renew`, `revoke`                    | `github-app`, `command`               | Cloudflare, Supabase, AWS STS               |
+| shell (CLI 도구 인증)           | TOML 선언                                    | `gh`, `npm`, `vercel`                 | 필요할 때 추가                              |
 
 - Lua 런타임은 `mlua`. 헬퍼 모듈(`http`, `json`, `cmd`, `log`, `base64`)과 훅 구성은 fnox의 Lua provider를 참고한다.
 - 플러그인은 git 저장소(`owner/repo#tag`)나 로컬 경로로 설치하고, `vault.toml`의 `[plugins]`에 고정 버전을 적는다.

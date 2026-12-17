@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# PR이 코드를 바꿨는데 `## 패치 노트` 절에 `- feat|fix|change: <글>` 항목이 없고 no-patch-notes 라벨도 없으면 실패한다.
+# 바뀐 경로는 표준 입력, 본문은 PR_BODY, 라벨은 한 줄에 하나씩 PR_LABELS로 받는다.
+set -euo pipefail
+
+label=no-patch-notes
+
+if grep -qxF "$label" <<<"${PR_LABELS:-}"; then exit 0; fi
+if ! grep -qE '^(crates|apple|extension|server)/' -; then exit 0; fi
+
+section=false
+while IFS= read -r line || [ -n "$line" ]; do
+  line=${line%$'\r'}
+  if [[ $line =~ ^#{1,2}[[:space:]] ]]; then
+    if [[ $line =~ ^##[[:space:]]+패치\ 노트[[:space:]]*$ ]]; then section=true; else section=false; fi
+    continue
+  fi
+  if $section && [[ $line =~ ^[[:space:]]*[-*][[:space:]]*(feat|fix|change)[[:space:]]*:[[:space:]]*[^[:space:]] ]]; then
+    exit 0
+  fi
+done <<<"${PR_BODY:-}"
+
+echo "::error::코드를 바꾼 PR은 본문의 '## 패치 노트' 절에 '- feat: ...', '- fix: ...', '- change: ...' 항목을 쓰거나 ${label} 라벨을 붙입니다."
+exit 1
