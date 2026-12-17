@@ -54,7 +54,6 @@ crates/      Rust 워크스페이스
   wasm/      브라우저 확장용 WASM 빌드
 apple/       Swift. VaultKit 패키지와 앱(macOS, iOS, iPadOS, watchOS), 확장들
 extension/   브라우저 확장(TypeScript, WebExtension)
-server/      Vaultwarden 개발·호환성 테스트 설정(compose.yaml)과 사이드카
 scripts/     셸 스크립트(swift-format 실행, 패치 노트 검사)
 docs/        설계 문서
 assets/      로고 원본
@@ -64,14 +63,13 @@ assets/      로고 원본
 
 도구 판은 `mise.toml`(Rust는 `rust-toolchain.toml`)에 고정한다. 처음에는 `mise run setup`으로 도구, JS 의존성, git 훅을 깐다.
 
-| 명령              | 하는 일                                                                                 |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `mise run fmt`    | rustfmt, oxfmt(TS·JSON·Markdown·YAML·TOML), swift-format으로 고친다                     |
-| `mise run lint`   | 형식 검사, clippy(`-D warnings`), oxlint, tsc, swift-format lint, SwiftLint, shellcheck |
-| `mise run test`   | `cargo test`, `swift test`                                                              |
-| `mise run deny`   | cargo-deny로 GPL 의존성, 보안 권고, crates.io 밖 출처를 막는다                          |
-| `mise run check`  | CI가 하는 것 전부                                                                       |
-| `mise run server` | 로컬 Vaultwarden(`server/compose.yaml`)을 띄운다                                        |
+| 명령             | 하는 일                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `mise run fmt`   | rustfmt, oxfmt(TS·JSON·Markdown·YAML·TOML), swift-format으로 고친다                     |
+| `mise run lint`  | 형식 검사, clippy(`-D warnings`), oxlint, tsc, swift-format lint, SwiftLint, shellcheck |
+| `mise run test`  | `cargo test`, `swift test`                                                              |
+| `mise run deny`  | cargo-deny로 GPL 의존성, 보안 권고, crates.io 밖 출처를 막는다                          |
+| `mise run check` | CI가 하는 것 전부                                                                       |
 
 - Rust: 워크스페이스 린트(`Cargo.toml`)는 clippy pedantic에 `unwrap`·`expect`·`panic`·`print!`을 경고로 둔다. `unsafe`는 `vault-ffi` 밖에서 금지다.
 - TypeScript: oxlint(`.oxlintrc.json`) + oxfmt(`.oxfmtrc.json`). Cloudflare `agents`·`workers-sdk` 설정을 참고했다. oxfmt는 0.x라 판을 고정한다.
@@ -85,7 +83,7 @@ assets/      로고 원본
 - `rust`: fmt, clippy, test, WASM 빌드, cargo-deny, shellcheck (Linux)
 - `web`: oxfmt, oxlint, tsc (Linux)
 - `apple`: swift-format, SwiftLint, `swift test` (`macos-26`)
-- `patch notes`: 코드(`crates/`, `apple/`, `extension/`, `server/`)를 바꾼 PR은 패치 노트가 있거나 `no-patch-notes` 라벨이 있어야 한다
+- `patch notes`: 코드(`crates/`, `apple/`, `extension/`)를 바꾼 PR은 패치 노트가 있거나 `no-patch-notes` 라벨이 있어야 한다
 - `review`: Claude 리뷰 봇(Folio와 같은 `rhseung/claude-review-plugin`). 문서만 바뀐 PR은 바로 승인한다
 
 ### 커밋과 PR

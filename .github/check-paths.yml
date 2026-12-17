@@ -31,7 +31,6 @@ web:
   - "**"
   - *prose
   - "!apple/**"
-  - "!server/**"
   - "!.swift-format"
   - "!.swiftlint.yml"
   - "!deny.toml"
@@ -42,7 +41,6 @@ apple:
   - "**"
   - *prose
   - "!extension/**"
-  - "!server/**"
   - "!.oxfmtrc.json"
   - "!.oxlintrc.json"
   - "!package.json"

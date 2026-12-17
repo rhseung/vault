@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# PR이 코드를 바꿨는데 `## 패치 노트` 절에 `- feat|fix|change: <글>` 항목이 없고 no-patch-notes 라벨도 없으면 실패한다.
+# PR이 코드(crates/, apple/, extension/)를 바꿨는데 `## 패치 노트` 절에 `- feat|fix|change: <글>` 항목이 없고 no-patch-notes 라벨도 없으면 실패한다.
 # 바뀐 경로는 표준 입력, 본문은 PR_BODY, 라벨은 한 줄에 하나씩 PR_LABELS로 받는다.
 set -euo pipefail
 
 label=no-patch-notes
 
 if grep -qxF "$label" <<<"${PR_LABELS:-}"; then exit 0; fi
-if ! grep -qE '^(crates|apple|extension|server)/' -; then exit 0; fi
+if ! grep -qE '^(crates|apple|extension)/' -; then exit 0; fi
 
 section=false
 while IFS= read -r line || [ -n "$line" ]; do

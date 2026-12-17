@@ -1,6 +1,6 @@
 name: patch notes
 
-# 코드(crates/, apple/, extension/, server/)를 바꾸고 패치 노트도 no-patch-notes 라벨도 없는 PR을 막는다. 본문과 라벨을
+# 코드(crates/, apple/, extension/)를 바꾸고 패치 노트도 no-patch-notes 라벨도 없는 PR을 막는다. 본문과 라벨을
 # 고치면 다시 돌아야 해서 ci.yml과 따로 둔다.
 on:
   pull_request:
