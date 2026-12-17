@@ -1,4 +1,4 @@
-# 레이아웃은 swift-format이 맡으므로 레이아웃 규칙은 여기서 끈다. Folio(.swiftlint.yml)에서 가져왔다.
+# 레이아웃은 swift-format이 맡으므로 레이아웃 규칙은 여기서 끈다.
 included:
   - apple
 excluded:

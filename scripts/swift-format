@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# swift-format을 apple/ 아래 Swift 파일에 돌린다: scripts/swift-format format|lint [파일...]
-# 파일을 주지 않으면 apple/ 전체를 읽는다. .build와 생성 폴더는 뺀다.
 set -euo pipefail
 
 mode=${1:?format 또는 lint}

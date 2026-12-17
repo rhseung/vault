@@ -75,6 +75,7 @@ assets/      로고 원본
 - TypeScript: oxlint(`.oxlintrc.json`) + oxfmt(`.oxfmtrc.json`). Cloudflare `agents`·`workers-sdk` 설정을 참고했다. oxfmt는 0.x라 판을 고정한다.
 - Swift: swift-format(`.swift-format`, 140열) + SwiftLint(`.swiftlint.yml`, 레이아웃 규칙은 끔). Folio와 같다.
 - lefthook이 커밋 전에 바뀐 언어의 포매터를 돌려 다시 스테이징하고 린터를 돌린다.
+- 주석은 코드만 읽어서는 알 수 없는 이유(제약, 우회, 보안상 선택)가 있을 때만 쓴다. 무엇을 하는지 설명하는 주석, 문서를 가리키기만 하는 주석, 파일 머리 소개 주석은 쓰지 않는다.
 
 ### CI
 

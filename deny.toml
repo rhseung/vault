@@ -1,14 +1,11 @@
-# cargo-deny: 의존성 라이선스, 보안 권고, 출처를 검사한다. CI의 rust 작업과 `mise run deny`가 돌린다.
-
 [graph]
 all-features = true
 
 [advisories]
-# 보안 권고가 있는 크레이트는 실패. 꼭 남겨야 하면 ignore에 이유와 함께 적는다.
 ignore = []
 
 [licenses]
-# 이 저장소는 MIT다. GPL, AGPL, LGPL 계열이 들어오면 실패한다(Bitwarden sdk-internal도 그래서 링크하지 않는다).
+# MIT 저장소라 GPL 계열은 허용 목록에 넣지 않는다.
 allow = [
   "MIT",
   "MIT-0",

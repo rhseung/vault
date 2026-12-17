@@ -11,8 +11,5 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-[dependencies]
-vault-core.workspace = true
-
 [lints]
 workspace = true

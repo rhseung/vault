@@ -15,8 +15,6 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
-# 작업은 언어마다 하나이고(rust, web, apple), main 룰셋의 필수 검사도 이 세 이름이다. PR의 파일이 닿지 않는 작업은 건너뛰며,
-# 건너뛴 작업은 룰셋에 성공으로 보고된다. main push는 모든 작업을 돌린다.
 jobs:
   pick:
     name: pick checks
@@ -38,7 +36,6 @@ jobs:
         with:
           filters: .github/check-paths.yml
           predicate-quantifier: some-with-excludes
-      # 필터가 실패하거나 파일이 3000개를 넘어 목록이 잘렸으면 모두 돌린다.
       - id: pick
         env:
           EVENT: ${{ github.event_name }}
@@ -64,7 +61,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      # rust-toolchain.toml의 판과 구성 요소를 rustup이 읽어 설치한다.
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo fmt --all --check

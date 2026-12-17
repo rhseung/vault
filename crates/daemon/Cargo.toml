@@ -12,8 +12,5 @@ publish.workspace = true
 name = "vaultd"
 path = "src/main.rs"
 
-[dependencies]
-vault-core.workspace = true
-
 [lints]
 workspace = true
