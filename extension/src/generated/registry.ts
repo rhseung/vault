@@ -21,6 +21,18 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "item.db-from-url",
+    "kind": "action",
+    "summary": "Fill a database item from a connection URL"
+  },
+  {
+    "access": "reveal",
+    "id": "item.db-url",
+    "kind": "query",
+    "summary": "Build the connection URL of a database item"
+  },
+  {
+    "access": "write",
     "id": "item.edit",
     "kind": "action",
     "summary": "Change an item's title and field values"
@@ -36,6 +48,30 @@ export const OPS = [
     "id": "item.edit-section",
     "kind": "action",
     "summary": "Rename a section"
+  },
+  {
+    "access": "read",
+    "id": "item.env-diff",
+    "kind": "query",
+    "summary": "Compare two profiles of an environment variable bundle by name, without values"
+  },
+  {
+    "access": "write",
+    "id": "item.env-paste",
+    "kind": "action",
+    "summary": "Paste a .env file into an environment variable bundle"
+  },
+  {
+    "access": "write",
+    "id": "item.env-set",
+    "kind": "action",
+    "summary": "Set one variable in an environment variable bundle"
+  },
+  {
+    "access": "destroy",
+    "id": "item.env-unset",
+    "kind": "action",
+    "summary": "Remove a variable, or one profile's value, from an environment variable bundle"
   },
   {
     "access": "read",

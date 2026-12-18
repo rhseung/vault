@@ -2783,6 +2783,7 @@ dependencies = [
  "hkdf",
  "hmac",
  "p256",
+ "percent-encoding",
  "proptest",
  "rand_core",
  "schemars",

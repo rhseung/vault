@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vault_macros::query;
 
-use super::layout;
+use super::{fill, layout};
 use crate::model::{ItemId, State};
 use crate::registry::{Env, OpError};
 
@@ -42,9 +42,12 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             query.as_ref().is_none_or(|q| {
                 item.title.to_lowercase().contains(q)
                     || layout::spec(item).is_ok_and(|spec| {
-                        layout::ordered(item, spec)
-                            .iter()
-                            .any(|f| !f.concealed && f.field.value.expose().to_lowercase().contains(q))
+                        layout::ordered(item, spec).iter().any(|f| {
+                            !f.concealed
+                                && fill::visible(f.kind, f.field.value.expose())
+                                    .to_lowercase()
+                                    .contains(q)
+                        })
                     })
             })
         })

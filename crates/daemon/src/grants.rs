@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 use vault_core::grants::grant::{self, Grant, Use};
 use vault_core::model::Secret;
-use vault_core::refs::read::locate;
+use vault_core::refs::read::value;
 use vault_core::registry::{Address, AgentPolicy, Caller};
 use vault_core::wire::{ErrorCode, Response};
 
@@ -254,11 +254,7 @@ impl Daemon {
 
     fn lookup(&self, reference: &str) -> Result<Secret, Response> {
         let address = Address::parse(reference).map_err(|e| error(ErrorCode::Input, &e.to_string()))?;
-        let (item, field) = locate(&self.state, &address).map_err(|e| Response::from_error(&e))?;
-        item.fields
-            .get(&field)
-            .map(|f| f.value.clone())
-            .ok_or_else(|| error(ErrorCode::NotFound, &format!("{reference} has no value")))
+        value(&self.state, &address).map_err(|e| Response::from_error(&e))
     }
 
     // 없는 시크릿이나 grant 밖 접근을 앱에 묻는다. 에이전트는 값이 아니라 요청이 남았다는 사실만 받는다.

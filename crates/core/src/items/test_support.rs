@@ -22,6 +22,15 @@ pub fn login() -> (State, ItemId) {
     (state, ItemId(env.fresh_id()))
 }
 
+pub fn bundle(state: &mut State) -> String {
+    let created = apply(
+        state,
+        &super::create::SPEC,
+        json!({ "type": "env-bundle", "title": "shop", "fields": { "project": "shop" } }),
+    );
+    created.map_or_default(|o| o["id"].as_str().unwrap_or_default().to_owned())
+}
+
 pub fn apply(state: &mut State, op: &OpSpec, input: Value) -> Option<Value> {
     thread_local!(static CALLS: Cell<u8> = const { Cell::new(1) });
     let call = CALLS.with(|c| {
