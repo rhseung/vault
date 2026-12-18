@@ -281,11 +281,11 @@ impl Core {
 }
 
 #[allow(clippy::needless_pass_by_value)]
-fn crypto(error: vault_core::crypto::CryptoError) -> CoreError {
+pub(crate) fn crypto(error: vault_core::crypto::CryptoError) -> CoreError {
     CoreError::Op(error.to_string())
 }
 
-struct OsRng;
+pub(crate) struct OsRng;
 
 impl TryRng for OsRng {
     type Error = getrandom::Error;
