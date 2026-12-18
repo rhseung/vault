@@ -4,7 +4,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vault_macros::action;
 
-use crate::model::{Effect, Item, ItemId, Secret, State};
+use super::layout;
+use crate::model::{Effect, Field, Item, ItemId, Secret, State};
 use crate::registry::{self, Change, Env, OpError};
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -33,7 +34,16 @@ pub fn run(_state: &State, input: Input, env: &Env) -> Result<Change<Output>, Op
     }
     let id = ItemId(env.fresh_id());
     let mut item = Item::new(id.clone(), spec.id, input.title, env.now_ms);
-    item.fields = input.fields;
+    item.fields = input
+        .fields
+        .into_iter()
+        .map(|(id, value)| {
+            let mut field = Field::new("");
+            field.value = value;
+            (id, field)
+        })
+        .collect();
+    layout::materialize(&mut item, spec);
     Ok(Change {
         effects: vec![Effect::PutItem(item)],
         output: Output { id },

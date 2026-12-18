@@ -19,11 +19,73 @@ pub struct Item {
     #[serde(rename = "type")]
     pub item_type: String,
     pub title: String,
-    pub fields: BTreeMap<String, Secret>,
+    pub fields: BTreeMap<String, Field>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sections: BTreeMap<String, Section>,
     pub updated_ms: u64,
     // 새 판의 앱이 더한 키를 옛 판이 읽고 다시 저장해도 잃지 않게, 모르는 키를 그대로 들고 다닌다.
     #[serde(flatten)]
     pub unknown: BTreeMap<String, ciborium::Value>,
+}
+
+// 타입 템플릿에 있는 필드는 비어 있는 자리를 타입 정의로 채운다. 사용자 정의 필드는 kind와 label을 직접 갖는다.
+// kind를 문자열로 두는 것은 새 판이 더한 종류를 옛 판이 읽어도 항목을 잃지 않게 하려는 것이다.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Field {
+    pub value: Secret,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concealed: Option<bool>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reauth: bool,
+    #[serde(flatten)]
+    pub unknown: BTreeMap<String, ciborium::Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Section {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    pub position: String,
+    #[serde(flatten)]
+    pub unknown: BTreeMap<String, ciborium::Value>,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
+impl Field {
+    pub fn new(value: impl Into<String>) -> Self {
+        Self {
+            value: Secret::new(value),
+            kind: None,
+            label: None,
+            section: None,
+            position: None,
+            concealed: None,
+            reauth: false,
+            unknown: BTreeMap::new(),
+        }
+    }
+}
+
+impl Section {
+    pub fn new(position: String) -> Self {
+        Self {
+            label: None,
+            position,
+            unknown: BTreeMap::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -42,6 +104,7 @@ impl Item {
             item_type: item_type.into(),
             title: title.into(),
             fields: BTreeMap::new(),
+            sections: BTreeMap::new(),
             updated_ms,
             unknown: BTreeMap::new(),
         }
@@ -62,14 +125,29 @@ impl Item {
 mod tests {
     use ciborium::Value;
 
-    use super::{ITEM_SCHEMA, Item, ItemCodecError, ItemId};
-    use crate::model::Secret;
+    use super::{Field, ITEM_SCHEMA, Item, ItemCodecError, ItemId, Section};
 
     fn github() -> Item {
         let mut item = Item::new(ItemId("i1".into()), "login", "GitHub", 7);
-        item.fields.insert("username".into(), Secret::new("octo"));
-        item.fields.insert("password".into(), Secret::new("hunter2"));
+        item.fields.insert("username".into(), Field::new("octo"));
+        item.fields.insert("password".into(), Field::new("hunter2"));
         item
+    }
+
+    #[test]
+    fn round_trips_custom_fields_and_sections() -> Result<(), ItemCodecError> {
+        let mut item = github();
+        item.sections.insert("s1".into(), Section::new("V".into()));
+        let mut pin = Field::new("1234");
+        pin.kind = Some("pin".into());
+        pin.label = Some("Door".into());
+        pin.section = Some("s1".into());
+        pin.position = Some("V".into());
+        pin.concealed = Some(true);
+        pin.reauth = true;
+        item.fields.insert("f1".into(), pin);
+        assert_eq!(Item::from_cbor(&item.to_cbor()?)?, item);
+        Ok(())
     }
 
     #[test]
@@ -97,20 +175,20 @@ mod tests {
             ciborium::from_reader(github().to_cbor()?.as_slice()).map_err(|_| ItemCodecError::Decode)?;
         if let Some(map) = newer.as_map_mut() {
             map.push((
-                Value::Text("sections".into()),
-                Value::Array(vec![Value::Text("two-factor".into())]),
+                Value::Text("tags".into()),
+                Value::Array(vec![Value::Text("work".into())]),
             ));
         }
         let mut bytes = Vec::new();
         ciborium::into_writer(&newer, &mut bytes).map_err(|_| ItemCodecError::Encode)?;
 
         let item = Item::from_cbor(&bytes)?;
-        assert!(item.unknown.contains_key("sections"));
+        assert!(item.unknown.contains_key("tags"));
         let again: Value =
             ciborium::from_reader(item.to_cbor()?.as_slice()).map_err(|_| ItemCodecError::Decode)?;
         let kept = again
             .as_map()
-            .is_some_and(|map| map.iter().any(|(k, _)| k.as_text() == Some("sections")));
+            .is_some_and(|map| map.iter().any(|(k, _)| k.as_text() == Some("tags")));
         assert!(kept);
         Ok(())
     }
