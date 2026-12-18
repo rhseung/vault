@@ -83,6 +83,7 @@ extension/                      WXT + React
   src/platform/                 효과 해석기(브라우저 API, 네이티브 메시징)
   src/ui/                       React 컴포넌트
   src/generated/                cargo xtask gen 결과
+  public/                       확장 아이콘(assets/brand 로고에서 만든 PNG)
 scripts/                        셸 스크립트
 docs/                           설계 문서. 레지스트리 규칙은 docs/registries.md
 assets/                         로고 원본

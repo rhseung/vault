@@ -8,7 +8,13 @@ let package = Package(
         .library(name: "VaultUI", targets: ["VaultUI"])
     ],
     targets: [
-        .target(name: "VaultUI"),
+        .target(
+            name: "VaultUI",
+            resources: [
+                .copy("Resources/Fonts"),
+                .process("Resources/Assets.xcassets"),
+            ]
+        ),
         .testTarget(name: "VaultUITests", dependencies: ["VaultUI"]),
     ],
     swiftLanguageModes: [.v6]

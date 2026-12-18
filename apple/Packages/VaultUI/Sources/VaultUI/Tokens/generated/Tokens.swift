@@ -1,0 +1,83 @@
+// cargo xtask gen이 catalog/design/tokens.toml에서 만든다. 손으로 고치지 않는다.
+
+public enum Tokens {
+    public enum Colors {
+        public static let accent = Token.Color(light: "#1F7A63", dark: "#3FC49A")
+        public static let accentIcon = Token.Color(light: "#1F8A6B", dark: "#3FC49A")
+        public static let accentSoft = Token.Color(light: "#1F7A631A", dark: "#3FC49A24")
+        public static let accentText = Token.Color(light: "#165C4A", dark: "#6FD8B2")
+        public static let background = Token.Color(light: "#F4F3F0", dark: "#1A1917")
+        public static let card = Token.Color(light: "#FFFFFF", dark: "#242321")
+        public static let danger = Token.Color(light: "#A3341A", dark: "#F28C70")
+        public static let dangerSoft = Token.Color(light: "#FBE4DD", dark: "#F28C7024")
+        public static let fill = Token.Color(light: "#EEECE7", dark: "#2F2D2A")
+        public static let onAccent = Token.Color(light: "#FFFFFF", dark: "#0B2E22")
+        public static let outline = Token.Color(light: "#D6D2CA", dark: "#4A4741")
+        public static let selection = Token.Color(light: "#28262212", dark: "#FFFFFF14")
+        public static let separator = Token.Color(light: "#E3E0D9", dark: "#383632")
+        public static let sidebar = Token.Color(light: "#ECEAE5EB", dark: "#2A2826EB")
+        public static let sidebarEdge = Token.Color(light: "#28262214", dark: "#FFFFFF14")
+        public static let success = Token.Color(light: "#1E7D4F", dark: "#5CCB91")
+        public static let successSoft = Token.Color(light: "#E1F2E9", dark: "#5CCB9124")
+        public static let text = Token.Color(light: "#1F1E1C", dark: "#F2F0EC")
+        public static let textSecondary = Token.Color(light: "#5E5A54", dark: "#B5AFA6")
+        public static let textTertiary = Token.Color(light: "#736E66", dark: "#938D84")
+        public static let toast = Token.Color(light: "#FAF9F7F7", dark: "#2F2D2AF7")
+        public static let warning = Token.Color(light: "#8A4B00", dark: "#F0A85A")
+        public static let warningSoft = Token.Color(light: "#FBEBD6", dark: "#F0A85A24")
+    }
+
+    public enum Fonts {
+        public static let body = Token.Font(size: 13, weight: .regular, tabular: false, mono: false)
+        public static let bodyStrong = Token.Font(size: 13, weight: .semibold, tabular: false, mono: false)
+        public static let code = Token.Font(size: 12, weight: .regular, tabular: false, mono: true)
+        public static let group = Token.Font(size: 12, weight: .semibold, tabular: false, mono: false)
+        public static let itemTitle = Token.Font(size: 20, weight: .bold, tabular: false, mono: false)
+        public static let label = Token.Font(size: 11, weight: .semibold, tabular: false, mono: false)
+        public static let number = Token.Font(size: 17, weight: .regular, tabular: true, mono: false)
+        public static let secondary = Token.Font(size: 12, weight: .regular, tabular: false, mono: false)
+        public static let title = Token.Font(size: 22, weight: .bold, tabular: false, mono: false)
+    }
+
+    public enum Space {
+        public static let grid: Double = 4
+        public static let groupGap: Double = 6
+        public static let listGap: Double = 4
+        public static let listItemHorizontal: Double = 8
+        public static let listItemVertical: Double = 6
+        public static let listPadding: Double = 4
+        public static let row: Double = 52
+        public static let rowActionGap: Double = 2
+        public static let rowLabelGap: Double = 2
+        public static let rowLeading: Double = 14
+        public static let rowTrailing: Double = 8
+        public static let rowVertical: Double = 8
+        public static let sectionGap: Double = 18
+        public static let toolbar: Double = 44
+    }
+
+    public enum Size {
+        public static let control: Double = 28
+        public static let listIcon: Double = 28
+        public static let lockField: Double = 36
+        public static let sidebar: Double = 184
+        public static let sidebarRow: Double = 28
+        public static let tag: Double = 20
+        public static let toast: Double = 36
+        public static let windowHeight: Double = 620
+        public static let windowMinHeight: Double = 480
+        public static let windowMinWidth: Double = 720
+        public static let windowWidth: Double = 960
+    }
+
+    public enum Radius {
+        public static let card: Double = 12
+        public static let field: Double = 8
+        public static let listIcon: Double = 7
+        public static let listItem: Double = 8
+        public static let menuItem: Double = 6
+        public static let panel: Double = 14
+        public static let sidebar: Double = 10
+        public static let window: Double = 18
+    }
+}
