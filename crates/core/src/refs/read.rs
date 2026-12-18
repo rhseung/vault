@@ -24,6 +24,17 @@ pub struct Output {
 )]
 pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let address = Address::parse(&input.reference).map_err(|_| OpError::Input)?;
+    let (item, field) = locate(state, &address)?;
+    let field = item
+        .fields
+        .get(&field)
+        .ok_or_else(|| OpError::Unresolved(address.to_string()))?;
+    Ok(Output {
+        value: field.value.clone(),
+    })
+}
+
+pub fn locate<'a>(state: &'a State, address: &Address) -> Result<(&'a Item, String), OpError> {
     let unresolved = || OpError::Unresolved(address.to_string());
     if !address.vault.eq_ignore_ascii_case(state.vault()) {
         return Err(unresolved());
@@ -42,9 +53,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             .or_else(|| fields.first()),
     }
     .ok_or_else(unresolved)?;
-    Ok(Output {
-        value: field.field.value.clone(),
-    })
+    Ok((item, field.id.to_owned()))
 }
 
 // 참조는 ID를 먼저 보고, 없으면 제목을 대소문자 없이 본다. 같은 제목이 둘이면 조용히 하나를 고르지 않는다.

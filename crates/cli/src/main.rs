@@ -2,6 +2,7 @@ mod client;
 mod commands;
 mod mcp;
 mod output;
+mod project;
 mod refs;
 mod schema;
 mod session;
@@ -33,6 +34,16 @@ fn main() -> ExitCode {
             },
         },
         Some(("mcp", _)) => mcp(),
+        Some(("set", sub)) => {
+            let profile = project::profile(sub.get_one::<String>("profile").map(String::as_str));
+            project::set(&project::SetOptions {
+                name: sub.get_one::<String>("name").map_or("", String::as_str),
+                profile: profile.as_deref(),
+                if_absent: sub.get_flag("if-absent"),
+                from_stdin: sub.get_flag("stdin"),
+            })
+            .unwrap_or_else(refs::Failure::exit)
+        }
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(
@@ -50,7 +61,9 @@ fn main() -> ExitCode {
                 .flatten()
                 .cloned()
                 .collect();
-            refs::run(&argv, !sub.get_flag("no-masking")).unwrap_or_else(refs::Failure::exit)
+            let profile = project::profile(sub.get_one::<String>("profile").map(String::as_str));
+            refs::run(&argv, !sub.get_flag("no-masking"), profile.as_deref())
+                .unwrap_or_else(refs::Failure::exit)
         }
         Some(("inject", sub)) => refs::inject(
             sub.get_one::<String>("in").map(String::as_str),
