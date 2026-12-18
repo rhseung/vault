@@ -12,4 +12,6 @@ pub enum CryptoError {
     UnsupportedVersion(u8),
     #[error("ciphertext could not be decrypted")]
     Decrypt,
+    #[error("signature does not verify")]
+    Signature,
 }
