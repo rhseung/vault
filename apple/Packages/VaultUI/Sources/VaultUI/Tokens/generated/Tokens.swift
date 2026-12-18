@@ -62,6 +62,7 @@ public enum Tokens {
         public static let largeTypeCell: Double = 40
         public static let listIcon: Double = 28
         public static let lockField: Double = 36
+        public static let panel: Double = 360
         public static let sidebar: Double = 184
         public static let sidebarRow: Double = 28
         public static let tag: Double = 20

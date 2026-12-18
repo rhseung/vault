@@ -158,6 +158,7 @@ toolbar = 44
 [size]
 control = 28
 toast = 36
+panel = 360
 lock-field = 36
 list-icon = 28
 tag = 20

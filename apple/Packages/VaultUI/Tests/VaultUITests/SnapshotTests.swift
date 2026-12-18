@@ -48,8 +48,19 @@ private struct Gallery: View {
                     MenuRow("이 사이트 아이템 보기", systemImage: "globe")
                 }
                 Toast("비밀번호를 복사했습니다") { Text("90초") }
+                PanelCard(
+                    "GitHub 토큰을 쓰려고 합니다",
+                    subtitle: "claude-code",
+                    primary: PanelAction("허용", systemImage: "touchid") {},
+                    secondary: PanelAction("거절") {}
+                ) {
+                    FieldGroup {
+                        FieldRow("범위") { Text("vault://개인/GitHub/token") }
+                        FieldRow("기간") { Text("이 세션") }
+                    }
+                }
             }
-            .frame(width: 300)
+            .frame(width: Tokens.Size.panel)
             VStack(alignment: .leading, spacing: 16) {
                 FieldGroup("로그인") {
                     CopyFieldRow("아이디", value: "rhseung") {}
