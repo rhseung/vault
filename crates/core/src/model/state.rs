@@ -41,7 +41,7 @@ impl State {
     pub fn apply(&mut self, effect: &Effect) {
         match effect {
             Effect::PutItem(item) => {
-                self.items.insert(item.id.clone(), item.clone());
+                self.items.insert(item.id.clone(), (**item).clone());
             }
             Effect::DeleteItem { id } => {
                 self.items.remove(id);

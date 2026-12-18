@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use super::Secret;
+use super::{Hlc, Secret, Stamp};
 
 pub const ITEM_SCHEMA: u32 = 1;
 
@@ -23,6 +23,18 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sections: BTreeMap<String, Section>,
     pub updated_ms: u64,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stamps: BTreeMap<String, Stamp>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub removed: BTreeMap<String, Hlc>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<Revision>,
+    // 지운 필드와 섹션은 값만 비우고 라벨, 종류, 시각을 남긴다. 다른 기기가 지우기 전 판으로 고쳐 보내도
+    // 합치는 순서와 상관없이 같은 결과가 나오게 하려는 것이다.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub dead_fields: BTreeMap<String, Field>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub dead_sections: BTreeMap<String, Section>,
     // 새 판의 앱이 더한 키를 옛 판이 읽고 다시 저장해도 잃지 않게, 모르는 키를 그대로 들고 다닌다.
     #[serde(flatten)]
     pub unknown: BTreeMap<String, ciborium::Value>,
@@ -56,6 +68,21 @@ pub struct Section {
     pub position: String,
     #[serde(flatten)]
     pub unknown: BTreeMap<String, ciborium::Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Revision {
+    pub field: String,
+    pub value: Secret,
+    pub at: Hlc,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<Hlc>,
+}
+
+impl Revision {
+    pub fn cmp_key(&self, other: &Self) -> std::cmp::Ordering {
+        (&self.field, &other.at, self.value.expose()).cmp(&(&other.field, &self.at, other.value.expose()))
+    }
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)]
@@ -106,6 +133,11 @@ impl Item {
             fields: BTreeMap::new(),
             sections: BTreeMap::new(),
             updated_ms,
+            stamps: BTreeMap::new(),
+            removed: BTreeMap::new(),
+            history: Vec::new(),
+            dead_fields: BTreeMap::new(),
+            dead_sections: BTreeMap::new(),
             unknown: BTreeMap::new(),
         }
     }

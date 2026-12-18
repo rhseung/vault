@@ -45,7 +45,7 @@ pub fn run(_state: &State, input: Input, env: &Env) -> Result<Change<Output>, Op
         .collect();
     layout::materialize(&mut item, spec);
     Ok(Change {
-        effects: vec![Effect::PutItem(item)],
+        effects: vec![Effect::PutItem(Box::new(item))],
         output: Output { id },
     })
 }

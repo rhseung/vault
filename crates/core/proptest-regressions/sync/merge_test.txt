@@ -1,0 +1,10 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d06cfa9efd6f279086043591e7be65923b86c315aa16bd8257d247290e41fe2e # shrinks to script = [(0, Set(0, 0), 0), (1, Remove(0), 0), (2, Set(0, 1), 0)]
+cc c6b299a83f2c619a97438579b6a13f4811998d4238e88c8fbc750540df7aa349 # shrinks to script = [(1, Set(0, 0), 1), (0, Remove(0), 1), (0, Set(1, 0), 0), (2, Label(0, 0), 0)]
+cc db962e945cbad0c9e9b87068e0481a2afefec1644ab8366bfcf62301f243a9f3 # shrinks to script = [(2, Set(1, 0), 2), (1, Set(0, 0), 0), (1, Set(1, 1), 1), (0, Set(1, 0), 0)]
+cc e8479d18053e44b513f532bd4b4b2d5bed5efb61d3d0b9585c61c5d482d9f915 # shrinks to script = [(0, Set(2, 0), 0), (1, Set(2, 0), 0), (1, Set(2, 2), 0), (2, Set(2, 2), 0)]
