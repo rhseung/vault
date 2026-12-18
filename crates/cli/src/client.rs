@@ -33,6 +33,10 @@ impl Socket {
         path.map(|path| Self { path })
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "set VAULT_SOCKET or HOME"))
     }
+
+    pub fn ping(&self) -> io::Result<()> {
+        UnixStream::connect(&self.path).map(drop)
+    }
 }
 
 impl Transport for Socket {
