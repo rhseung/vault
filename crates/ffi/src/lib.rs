@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use serde_json::Value;
-use vault_core::model::{Effect, State};
+use vault_core::model::{Clock, Effect, Item, State};
 use vault_core::registry::{self, Caller, Env, FieldSpec, ItemTypeSpec, OpError, OpKind};
 
 uniffi::setup_scaffolding!();
@@ -19,6 +19,8 @@ pub enum CoreError {
     NeedsApproval,
     #[error("the core state lock was poisoned")]
     Poisoned,
+    #[error("item bytes could not be read")]
+    ItemCodec,
 }
 
 impl From<OpError> for CoreError {
@@ -108,6 +110,7 @@ pub fn ops() -> Vec<OpInfo> {
 #[derive(Debug, Default, uniffi::Object)]
 pub struct Core {
     state: Mutex<State>,
+    clock: Mutex<Option<Clock>>,
 }
 
 #[uniffi::export]
@@ -125,7 +128,7 @@ impl Core {
     pub fn run(&self, op: String, input_json: &str, env: EnvInfo) -> Result<Outcome, CoreError> {
         let spec = registry::op(&op).ok_or(CoreError::UnknownOp(op))?;
         let input: Value = serde_json::from_str(input_json).map_err(|_| CoreError::InputJson)?;
-        let env = into_env(env);
+        let env = self.env(env)?;
         let mut state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
         let outcome = spec.run(&state, input, &env)?;
         let effects_json = outcome
@@ -141,27 +144,49 @@ impl Core {
             output_json: outcome.output.to_string(),
         })
     }
+
+    /// For `serverRecordChanged`: both sides are item CBOR from `ItemRecord::open`. The result is what to send back.
+    ///
+    /// # Errors
+    /// Either side is not item CBOR.
+    pub fn merge_items(&self, local: &[u8], server: &[u8]) -> Result<Vec<u8>, CoreError> {
+        let local = Item::from_cbor(local).map_err(|_| CoreError::ItemCodec)?;
+        let server = Item::from_cbor(server).map_err(|_| CoreError::ItemCodec)?;
+        if let Some(clock) = self.clock.lock().map_err(|_| CoreError::Poisoned)?.as_mut() {
+            for at in server.observed() {
+                clock.observe(at);
+            }
+        }
+        let merged = vault_core::sync::merge::merge(&local, &server);
+        let bytes = merged.to_cbor().map_err(|_| CoreError::ItemCodec)?;
+        Ok(bytes.to_vec())
+    }
+}
+
+impl Core {
+    fn env(&self, env: EnvInfo) -> Result<Env, CoreError> {
+        let mut seed = [0u8; 16];
+        for (slot, byte) in seed.iter_mut().zip(env.seed) {
+            *slot = byte;
+        }
+        let mut clock = self.clock.lock().map_err(|_| CoreError::Poisoned)?;
+        let clock = clock.get_or_insert_with(|| Clock::new(env.device.clone()));
+        Ok(Env {
+            now_ms: env.now_ms,
+            hlc: clock.tick(env.now_ms),
+            device: env.device,
+            seed,
+            caller: match env.caller {
+                CallerInfo::Human => Caller::Human,
+                CallerInfo::Agent { name } => Caller::Agent { name },
+            },
+            approved: env.approved,
+        })
+    }
 }
 
 fn effect_json(effect: &Effect) -> Result<String, CoreError> {
     serde_json::to_string(effect).map_err(|_| CoreError::Op(OpError::Output.to_string()))
-}
-
-fn into_env(env: EnvInfo) -> Env {
-    let mut seed = [0u8; 16];
-    for (slot, byte) in seed.iter_mut().zip(env.seed) {
-        *slot = byte;
-    }
-    Env {
-        now_ms: env.now_ms,
-        device: env.device,
-        seed,
-        caller: match env.caller {
-            CallerInfo::Human => Caller::Human,
-            CallerInfo::Agent { name } => Caller::Agent { name },
-        },
-        approved: env.approved,
-    }
 }
 
 fn item_type_info(spec: &ItemTypeSpec) -> ItemTypeInfo {

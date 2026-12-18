@@ -38,6 +38,7 @@ ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"
 syn = { version = "3", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

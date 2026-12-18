@@ -4,21 +4,21 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use vault_core::model::State;
+use vault_core::model::{Clock, State};
 use vault_core::registry::{self, Env};
 use vault_core::wire::{ErrorCode, Request, Response};
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Daemon {
     state: State,
-    device: String,
+    clock: Clock,
 }
 
 impl Daemon {
     pub fn new(device: impl Into<String>) -> Self {
         Self {
             state: State::default(),
-            device: device.into(),
+            clock: Clock::new(device),
         }
     }
 
@@ -31,7 +31,8 @@ impl Daemon {
         };
         let env = Env {
             now_ms,
-            device: self.device.clone(),
+            device: self.clock.device().to_owned(),
+            hlc: self.clock.tick(now_ms),
             seed,
             caller: request.caller,
             approved: false,

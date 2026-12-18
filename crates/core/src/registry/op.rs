@@ -69,7 +69,14 @@ impl OpSpec {
                 Access::Read | Access::Write => {}
             }
         }
-        (self.call)(state, input, env)
+        let mut outcome = (self.call)(state, input, env)?;
+        for effect in &mut outcome.effects {
+            if let Effect::PutItem(item) = effect {
+                let before = state.item(&item.id);
+                item.stamp(before, &env.hlc);
+            }
+        }
+        Ok(outcome)
     }
 
     pub fn path(&self) -> impl Iterator<Item = &'static str> {

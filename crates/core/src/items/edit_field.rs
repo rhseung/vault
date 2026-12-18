@@ -59,7 +59,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     }
     item.updated_ms = env.now_ms;
     Ok(Change {
-        effects: vec![Effect::PutItem(item)],
+        effects: vec![Effect::PutItem(Box::new(item))],
         output: Output {},
     })
 }

@@ -5,6 +5,6 @@ use super::{Item, ItemId};
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "effect", rename_all = "kebab-case")]
 pub enum Effect {
-    PutItem(Item),
+    PutItem(Box<Item>),
     DeleteItem { id: ItemId },
 }

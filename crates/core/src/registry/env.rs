@@ -2,6 +2,8 @@ use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
+use crate::model::Hlc;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "caller", rename_all = "kebab-case")]
 pub enum Caller {
@@ -13,6 +15,7 @@ pub enum Caller {
 pub struct Env {
     pub now_ms: u64,
     pub device: String,
+    pub hlc: Hlc,
     pub seed: [u8; 16],
     pub caller: Caller,
     pub approved: bool,
@@ -23,6 +26,7 @@ impl Env {
         Self {
             now_ms: 0,
             device: "test".into(),
+            hlc: Hlc::new(0, 0, "test"),
             seed: [0; 16],
             caller,
             approved: false,

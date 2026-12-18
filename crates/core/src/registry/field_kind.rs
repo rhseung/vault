@@ -35,6 +35,7 @@ pub enum FieldKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MergeRule {
     LastWriterWins,
+    RecoveryCodes,
 }
 
 impl FromStr for FieldKind {
@@ -62,7 +63,10 @@ impl FieldKind {
     }
 
     pub fn merge(self) -> MergeRule {
-        MergeRule::LastWriterWins
+        match self {
+            Self::RecoveryCodes => MergeRule::RecoveryCodes,
+            _ => MergeRule::LastWriterWins,
+        }
     }
 
     // CXF EditableField의 fieldType. 값 형식(날짜 YYYY-MM-DD, 연월 YYYY-MM, 불리언 true/false)은 우리 저장 형식과 같다.
