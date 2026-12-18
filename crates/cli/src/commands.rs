@@ -47,6 +47,19 @@ pub fn command() -> Command {
                 .about("Fill {{ vault://... }} slots in a template")
                 .arg(Arg::new("in").short('i').long("in"))
                 .arg(Arg::new("out").short('o').long("out")),
+        )
+        .subcommand(Command::new("status").about("Show whether vaultd is locked"))
+        .subcommand(Command::new("lock").about("Lock vaultd now"))
+        .subcommand(
+            Command::new("unlock")
+                .about("Ask Vault to unlock with Touch ID and wait for it")
+                .arg(
+                    Arg::new("timeout")
+                        .long("timeout")
+                        .value_name("SECONDS")
+                        .value_parser(clap::value_parser!(u64))
+                        .default_value("60"),
+                ),
         );
 
     let mut groups: BTreeMap<&str, Vec<&'static OpSpec>> = BTreeMap::new();

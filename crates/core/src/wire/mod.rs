@@ -29,6 +29,7 @@ pub enum ErrorCode {
     Input,
     NotFound,
     Denied,
+    Locked,
     Internal,
 }
 

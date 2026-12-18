@@ -39,6 +39,7 @@ pub fn response(response: Response) -> ExitCode {
                 ErrorCode::UnknownOp | ErrorCode::Input => ("usage", 2),
                 ErrorCode::Denied => ("out_of_grant", 5),
                 ErrorCode::NotFound => ("not_found", 6),
+                ErrorCode::Locked => ("locked", 3),
                 ErrorCode::Internal => ("internal", 1),
             };
             fail(name, &message, exit)

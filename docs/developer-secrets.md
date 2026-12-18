@@ -110,6 +110,8 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 
 세션: 맥에서는 데스크톱 앱과 연결해 Touch ID로 승인하고, 사람의 터미널 세션은 10분 무활동이나 앱 잠금 때 끝난다. 에이전트는 세션 대신 grant로 동작한다.
 
+잠금 해제 흐름: `vaultd`는 처음에 잠겨 있고 Touch ID를 직접 묻지 않는다. `vault unlock`은 데몬에 `daemon.unlock`을 빈 입력으로 보내고, 데몬은 `daemon.status`의 `unlock_requested`를 켠다. 앱이 이를 보고 Touch ID를 확인한 뒤 루트 키, 봉인된 키 묶음, 로컬 사본의 봉인된 레코드를 같은 소켓으로 넘긴다. CLI는 `--timeout`(기본 60초)까지 상태를 보며 기다린다. 데몬이 받은 값으로 바꾼 항목은 잠그기 전에 봉인해 두었다가 앱이 `daemon.changes`로 가져가 CloudKit에 올린다. 소켓은 0600이고, 연결한 프로세스의 uid가 데몬과 다르면 끊는다.
+
 SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제공한다(2순위).
 
 `vault env mount`는 Next.js처럼 `.env` 파일을 직접 읽는 도구를 위한 것이다. FIFO는 누가 읽는지 구분하기 어려워서, 에이전트가 쓰는 프로젝트에서는 `vault run`이나 프록시를 쓴다.
