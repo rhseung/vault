@@ -87,9 +87,9 @@ public struct RecordCache: Sendable {
 
     private func write(_ data: Data, to url: URL) throws {
         #if os(macOS)
-            try data.write(to: url, options: .atomic)
+        try data.write(to: url, options: .atomic)
         #else
-            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         #endif
     }
 }
