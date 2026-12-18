@@ -24,6 +24,11 @@ clap = { version = "4", features = ["string"] }
 getrandom = { version = "0.4", features = ["std"] }
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
 rand_core = "0.10"
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8", "alloc"] }
+hmac = "0.13"
+sha1 = { version = "0.11", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+data-encoding = "2"
 syn = { version = "3", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"

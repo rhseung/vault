@@ -307,7 +307,7 @@ Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 �
 서드파티 제공자는 WebAuthn 인증기 역할을 직접 한다. OS는 clientData 해시까지만 만들고, 키 생성·서명·authenticatorData 구성은 우리 몫이다(세부 바이트 형식은 WebAuthn 명세로 확인).
 
 - **등록**: 시스템이 `prepareInterface(forPasskeyRegistration:)` 호출. `ASPasskeyCredentialRequest`에 RP ID, 사용자 이름, userHandle, clientDataHash, 지원 알고리즘, 확장 입력(`prf`, `largeBlob`). `vault-core`가 키 쌍(ES256)을 만들고 attestation 객체를 구성해 `ASPasskeyRegistrationCredential`로 돌려준다. 개인키는 패스키 항목에 암호화해 동기화하고 `ASPasskeyCredentialIdentity`를 등록한다.
-- **사용**: 저장된 개인키로 authenticatorData + clientDataHash에 서명해 `ASPasskeyAssertionCredential`로 돌려준다. 동기화 패스키의 counter는 0이 일반적이다(추측, Bitwarden은 counter를 저장함).
+- **사용**: 저장된 개인키로 authenticatorData + clientDataHash에 서명해 `ASPasskeyAssertionCredential`로 돌려준다. 서명 카운터는 Vault가 만든 패스키에서 0으로 고정한다. 여러 기기가 같은 키로 서명해 단조 증가를 보장할 수 없고, 0이면 RP가 카운터 검사를 건너뛴다. 가져온 패스키처럼 이미 0이 아닌 카운터만 서명할 때마다 1 올리고, 병합은 최댓값을 쓴다. authenticatorData 플래그는 UP, UV, BE, BS를 켠다.
 - **조건부 등록**(iOS 18 / macOS 15): 비밀번호 로그인 직후 `requestStyle: .conditional` 요청이 오면 `performWithoutUserInteractionIfPossible(passkeyRegistration:)`로 묻지 않고 만든다. 방금 우리가 비밀번호를 채운 경우에만 허용된다.
 - **PRF·largeBlob**: `ASPasskeyCredentialExtensionInput`/`Output`.
 - **AAGUID**: 우리만의 AAGUID를 정하고 FIDO 커뮤니티 목록 등록을 고려한다(필수 아님).
