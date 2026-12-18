@@ -21,6 +21,12 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "item.edit",
+    "kind": "action",
+    "summary": "Change an item's title and field values"
+  },
+  {
+    "access": "write",
     "id": "item.edit-field",
     "kind": "action",
     "summary": "Change a field's value, label, kind or protection"
@@ -36,6 +42,12 @@ export const OPS = [
     "id": "item.get",
     "kind": "query",
     "summary": "Show an item without its concealed values"
+  },
+  {
+    "access": "read",
+    "id": "item.list",
+    "kind": "query",
+    "summary": "List items by type or text, without values"
   },
   {
     "access": "write",
@@ -60,6 +72,12 @@ export const OPS = [
     "id": "item.remove-section",
     "kind": "action",
     "summary": "Remove a section and the fields in it"
+  },
+  {
+    "access": "reveal",
+    "id": "item.reveal",
+    "kind": "query",
+    "summary": "Show an item's concealed values"
   },
   {
     "access": "reveal",

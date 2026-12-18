@@ -144,6 +144,8 @@ SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제�
 - 에이전트가 승인이 필요한 일을 하면 데몬이 요청을 남기고 `approval_id`를 돌려준다. `vault approval wait <id> --timeout N`(MCP `wait_for_approval`)은 승인 0, 거절 5, 만료 6, 시간 초과 4로 끝난다. 승인된 op는 데몬이 그때 실행하고 결과를 요청에 붙인다.
 - 앱은 `daemon.requests`로 대기 중인 요청(값 없이 이름만)을 보고 `daemon.decide {id, approve, scope: once|grant, for}`로 답한다. `once`는 10분짜리 한 번 쓰는 grant이고 디스크에 남기지 않는다. 요청은 1시간이 지나면 만료된다.
 - `vault cli search`는 명령 트리와 설명, 짧은 동의어 표로 점수를 매긴다. `vault commands --json`은 명령 트리, `vault docs <주제>`는 agent, grant, policy, vault-toml, exit-codes를 찍는다.
+- 아이템 명령은 레지스트리 op에서 나온다: `vault item list [--type] [--query]`(값 없이, 검색은 제목과 숨기지 않은 값), `get`(숨김 값은 빼고), `get --reveal`·`reveal`(사람만, 에이전트는 종료 코드 5), `create`, `edit`(제목과 값 여러 개), 필드·섹션 단위 op. 값은 플래그가 아니라 stdin JSON으로 받는다.
+- `vault generate`는 앱·확장과 같은 `vault-autofill`의 `password` 생성기를 쓴다. `--rules`는 Apple passwordrules 문법, `--length`, `--words N`(발음할 수 있는 여섯 글자 묶음), `--pin N`, `--no-ambiguous`. 기본은 20자, 대·소문자·숫자·안전한 특수문자 각 하나 이상. 범위 밖 값은 버리고 다시 뽑아 편향을 없앤다.
 - stderr가 터미널이 아니면 오류는 `{code, message, hint, retryable, docs}` 한 줄이고, clap 사용법 오류에는 `suggestion`이 붙는다.
 
 ### 4.3 에이전트 연결은 명령 하나로
