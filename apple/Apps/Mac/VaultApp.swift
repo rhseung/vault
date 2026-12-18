@@ -38,7 +38,8 @@ final class AppServices {
 
     init() {
         let engine = VaultEngine(device: DeviceName.current)
-        let directory = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
+        let directory =
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
             ?? URL.applicationSupportDirectory.appendingPathComponent("Vault", isDirectory: true)
         let container = CKContainer(identifier: CloudKitSchema.container)
         let box = SyncBox()
