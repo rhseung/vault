@@ -43,6 +43,7 @@ targets:
     dependencies:
       - package: VaultFeatures
         product: Items
+      - package: VaultUI
       - target: CredentialProvider_macOS
       - target: SafariWebExtension
       - target: AutofillHelper

@@ -52,16 +52,13 @@ private struct Gallery: View {
             .frame(width: 300)
             VStack(alignment: .leading, spacing: 16) {
                 FieldGroup("로그인") {
-                    FieldRow("아이디") { Text("rhseung") }
-                    FieldRow("비밀번호", text: "••••••••••••") {
-                        Button {
-                        } label: {
-                            Image(systemName: "eye")
-                        }
-                        .buttonStyle(.icon)
-                        .accessibilityLabel("보기")
-                    }
-                    FieldRow("일회용 코드") { Text("482 913") }
+                    CopyFieldRow("아이디", value: "rhseung") {}
+                    CopyFieldRow("비밀번호", value: "Tr0ub4dor&3", concealed: true) {}
+                    FieldRow("복사됨", highlighted: true) { Text("482 913") }
+                }
+                FieldGroup("크게 보기") {
+                    LargeType("Tr0ub4dor&3", columns: 6)
+                        .padding(12)
                 }
                 HStack(spacing: 8) {
                     Button("채우기") {}.buttonStyle(.capsule(.primary))

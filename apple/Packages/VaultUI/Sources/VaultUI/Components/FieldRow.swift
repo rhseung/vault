@@ -2,11 +2,18 @@ import SwiftUI
 
 public struct FieldRow<Value: View, Actions: View>: View {
     private let label: String
+    private let highlighted: Bool
     private let value: Value
     private let actions: Actions
 
-    public init(_ label: String, @ViewBuilder value: () -> Value, @ViewBuilder actions: () -> Actions) {
+    public init(
+        _ label: String,
+        highlighted: Bool = false,
+        @ViewBuilder value: () -> Value,
+        @ViewBuilder actions: () -> Actions
+    ) {
         self.label = label
+        self.highlighted = highlighted
         self.value = value()
         self.actions = actions()
     }
@@ -16,7 +23,7 @@ public struct FieldRow<Value: View, Actions: View>: View {
             VStack(alignment: .leading, spacing: Tokens.Space.rowLabelGap) {
                 Text(label)
                     .tokenFont(Tokens.Fonts.label)
-                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                    .foregroundStyle(.token(highlighted ? Tokens.Colors.accentText : Tokens.Colors.textTertiary))
                 value
                     .tokenFont(Tokens.Fonts.body)
                     .foregroundStyle(.token(Tokens.Colors.text))

@@ -38,6 +38,8 @@
   --font-item-title-weight: 700;
   --font-label-size: 11px;
   --font-label-weight: 600;
+  --font-large-type-size: 32px;
+  --font-large-type-weight: 500;
   --font-number-size: 17px;
   --font-number-weight: 400;
   --font-secondary-size: 12px;
@@ -59,6 +61,7 @@
   --space-section-gap: 18px;
   --space-toolbar: 44px;
   --size-control: 28px;
+  --size-large-type-cell: 40px;
   --size-list-icon: 28px;
   --size-lock-field: 36px;
   --size-sidebar: 184px;
@@ -141,6 +144,13 @@
   font-family: var(--font-sans);
   font-size: var(--font-label-size);
   font-weight: var(--font-label-weight);
+}
+
+.text-large-type {
+  font-family: var(--font-sans);
+  font-size: var(--font-large-type-size);
+  font-weight: var(--font-large-type-weight);
+  font-variant-numeric: tabular-nums;
 }
 
 .text-number {
