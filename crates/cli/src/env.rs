@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, IsTerminal as _, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -223,7 +223,7 @@ pub fn resolve_all(manifest: &Manifest, profile: Option<&str>) -> Result<BTreeMa
     Ok(out)
 }
 
-pub fn export(profile: Option<&str>, fifo: Option<&str>) -> Result<ExitCode, Failure> {
+fn dotenv_text(profile: Option<&str>) -> Result<Zeroizing<String>, Failure> {
     let project = require(&cwd()?)?;
     let missing = project
         .manifest
@@ -237,6 +237,63 @@ pub fn export(profile: Option<&str>, fifo: Option<&str>) -> Result<ExitCode, Fai
     for (name, value) in &values {
         let _ = writeln!(text, "{name}={}", dotenv_quote(value.expose()).as_str());
     }
+    Ok(text)
+}
+
+// .env 자리에 이름 있는 파이프를 두고, 누가 열 때마다 그때의 값을 한 번 써 준다. 잠겨 있으면 빈 내용만 준다.
+pub fn mount(profile: Option<&str>, path: &str) -> Result<ExitCode, Failure> {
+    use std::os::unix::fs::FileTypeExt as _;
+
+    require(&cwd()?)?;
+    let path = Path::new(path).to_path_buf();
+    match fs::symlink_metadata(&path) {
+        Ok(meta) if meta.file_type().is_fifo() => fs::remove_file(&path).map_err(Failure::Io)?,
+        Ok(_) => {
+            return Err(Failure::Usage(format!(
+                "{} is a real file; move it into Vault first with `vault env import`",
+                path.display()
+            )));
+        }
+        Err(_) => {}
+    }
+    nix::unistd::mkfifo(
+        &path,
+        nix::sys::stat::Mode::S_IRUSR | nix::sys::stat::Mode::S_IWUSR,
+    )
+    .map_err(|e| Failure::Io(io::Error::from(e)))?;
+    let cleanup = path.clone();
+    let mut signals = signal_hook::iterator::Signals::new([
+        signal_hook::consts::SIGINT,
+        signal_hook::consts::SIGTERM,
+        signal_hook::consts::SIGHUP,
+    ])
+    .map_err(Failure::Io)?;
+    std::thread::spawn(move || {
+        if signals.forever().next().is_some() {
+            let _ = fs::remove_file(&cleanup);
+            std::process::exit(130);
+        }
+    });
+    if io::stderr().is_terminal() {
+        let _ = writeln!(io::stderr(), "vault: serving {} until Ctrl-C", path.display());
+    }
+    loop {
+        let Ok(mut pipe) = OpenOptions::new().write(true).open(&path) else {
+            break;
+        };
+        let text = dotenv_text(profile).unwrap_or_default();
+        let _ = pipe.write_all(text.as_bytes());
+        drop(pipe);
+        drop(text);
+        // 읽는 쪽이 파이프를 닫기 전에 다시 열면 같은 읽기에 두 번 쓰게 된다. 닫을 틈을 준다.
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let _ = fs::remove_file(&path);
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn export(profile: Option<&str>, fifo: Option<&str>) -> Result<ExitCode, Failure> {
+    let text = dotenv_text(profile)?;
     match fifo {
         None => io::stdout().write_all(text.as_bytes()).map_err(Failure::Io)?,
         // 디스크에 평문을 남기지 않으려고 이름 있는 파이프로 한 번만 내준다. 읽는 쪽이 열 때까지 기다린다.

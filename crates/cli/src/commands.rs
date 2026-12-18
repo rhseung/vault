@@ -325,6 +325,12 @@ fn env_commands() -> [Command; 4] {
                     .arg(profile()),
             )
             .subcommand(
+                Command::new("mount")
+                    .about("Put a named pipe where .env goes and hand out values only when it is read")
+                    .arg(Arg::new("path").long("path").default_value(".env"))
+                    .arg(profile()),
+            )
+            .subcommand(
                 Command::new("reseal")
                     .about("Encrypt every sealed value again for the current recipients and values"),
             )

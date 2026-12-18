@@ -43,6 +43,7 @@ proc-macro2 = "1"
 nix = { version = "0.32", features = ["socket", "user", "fs"] }
 age = { version = "0.13", features = ["ssh", "armor"] }
 ureq = "3"
+signal-hook = "0.3"
 proptest = { version = "1", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
