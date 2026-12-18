@@ -129,6 +129,11 @@ size = 17
 weight = "regular"
 tabular = true
 
+[font.large-type]
+size = 32
+weight = "medium"
+tabular = true
+
 [font.code]
 size = 12
 weight = "regular"
@@ -156,6 +161,7 @@ toast = 36
 lock-field = 36
 list-icon = 28
 tag = 20
+large-type-cell = 40
 sidebar = 184
 sidebar-row = 28
 window-width = 960

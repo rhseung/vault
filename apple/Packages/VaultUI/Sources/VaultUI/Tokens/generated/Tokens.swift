@@ -34,6 +34,7 @@ public enum Tokens {
         public static let group = Token.Font(size: 12, weight: .semibold, tabular: false, mono: false)
         public static let itemTitle = Token.Font(size: 20, weight: .bold, tabular: false, mono: false)
         public static let label = Token.Font(size: 11, weight: .semibold, tabular: false, mono: false)
+        public static let largeType = Token.Font(size: 32, weight: .medium, tabular: true, mono: false)
         public static let number = Token.Font(size: 17, weight: .regular, tabular: true, mono: false)
         public static let secondary = Token.Font(size: 12, weight: .regular, tabular: false, mono: false)
         public static let title = Token.Font(size: 22, weight: .bold, tabular: false, mono: false)
@@ -58,6 +59,7 @@ public enum Tokens {
 
     public enum Size {
         public static let control: Double = 28
+        public static let largeTypeCell: Double = 40
         public static let listIcon: Double = 28
         public static let lockField: Double = 36
         public static let sidebar: Double = 184
