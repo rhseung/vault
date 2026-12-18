@@ -5,6 +5,7 @@ use super::{CryptoError, KEY_LEN, SymmetricKey};
 
 pub const KEYBUNDLE_INFO: &str = "vault/v1/keybundle";
 pub const ATTACHMENT_INFO: &str = "vault/v1/attachment";
+pub const RECOVERY_INFO: &str = "vault/v1/recovery";
 
 // 루트 키와 항목 키는 모두 256비트 무작위라 느린 KDF 없이 HKDF로 용도만 나눈다(architecture.md 3.3).
 pub fn derive(key: &SymmetricKey, info: &[&[u8]]) -> Result<SymmetricKey, CryptoError> {
