@@ -47,7 +47,7 @@ flowchart TB
 ```toml
 [project]
 name = "folio"
-folder = "dev/folio" # 새 시크릿이 만들어질 Vault 폴더(팀이면 공유 금고)
+vault = "dev" # 새 시크릿이 만들어질 금고(팀이면 공유 금고). 없으면 personal
 
 [recipients] # sealed 값을 풀 수 있는 사람
 rhseung = "age1..." # 내 age 개인키는 Vault 항목에 보관
@@ -65,7 +65,9 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 
 - 프로필(dev, staging, prod)과 프로필별 값. 항목별 타입(텍스트, 시크릿, 숫자, 불리언, URL, JSON, 파일)과 설명. 필수 값이 비어 있으면 실행 전에 알려 준다.
 - 시크릿마다 `agent` 정책을 붙인다: `exec`(기본), `proxy`, `read`, `deny`(5.1).
-- `vault set NAME`은 `folder`에 Vault 항목을 만들고 `vault.toml`에는 참조만 추가한다. 값은 맥 입력 창이나 숨김 프롬프트, stdin으로만 받는다(셸 기록에 안 남음). 앱과 폰에서도 같은 항목이 보인다.
+- `vault set NAME`은 `[project] vault` 금고에 API 토큰 항목(제목 NAME, 서비스 = 프로젝트 이름)을 만들고 `vault.toml`에는 항목 ID로 된 참조(`vault://<금고>/<항목 ID>/token`)만 추가한다. 제목이 같은 항목이 여러 프로젝트에 있어도 참조가 겹치지 않게 ID를 쓴다. 이미 참조가 있으면 그 항목의 값을 바꾼다(`ref.write`). 값은 맥 입력 창이나 숨김 프롬프트, stdin으로만 받는다(셸 기록에 안 남음). 앱과 폰에서도 같은 항목이 보인다.
+- 항목은 `ref`, `sealed`, `value` 중 하나만 쓴다. 셋 다 없으면 아직 값이 없는 키이고, `required = false`가 아니면 `vault run`이 실행 전에 빠진 키를 알려 준다. `type`(text, secret, number, boolean, url, json, file)은 `value`를 검사하고, 기본은 `value`면 text, 나머지는 secret이다.
+- `vault.local.toml`은 커밋하지 않는 개인 덮어쓰기다. 같은 키는 항목째 바꾼다. 프로필은 `-p`나 `VAULT_PROFILE`로 고른다.
 - `vault.toml`에는 "이 프로젝트가 원하는 grant" 제안만 적을 수 있다. 클론한 저장소가 스스로 권한을 가질 수는 없다.
 - 앱 화면: 프로젝트 목록, 프로젝트별 키와 연결된 아이템, 프로필 비교, 만료된 토큰을 쓰는 프로젝트. 토큰 하나를 바꾸면 그 토큰을 참조하는 모든 프로젝트가 바뀐다.
 

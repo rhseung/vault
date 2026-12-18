@@ -66,6 +66,12 @@ export const OPS = [
     "id": "ref.read",
     "kind": "query",
     "summary": "Read the value a vault:// reference points to"
+  },
+  {
+    "access": "write",
+    "id": "ref.write",
+    "kind": "action",
+    "summary": "Replace the value a vault:// reference points to"
   }
 ] as const;
 

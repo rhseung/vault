@@ -20,6 +20,8 @@ schemars = "1"
 thiserror = "2"
 zeroize = { version = "1", features = ["serde"] }
 toml = "1"
+toml_edit = "0.25"
+rpassword = "7"
 ciborium = "0.2"
 base64 = "0.23"
 clap = { version = "4", features = ["string"] }

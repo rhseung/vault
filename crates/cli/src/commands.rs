@@ -34,6 +34,7 @@ pub fn command() -> Command {
             Command::new("run")
                 .about("Run a command with vault:// environment variables resolved, masking their values in its output")
                 .arg(Arg::new("no-masking").long("no-masking").action(ArgAction::SetTrue))
+                .arg(Arg::new("profile").short('p').long("profile"))
                 .arg(
                     Arg::new("command")
                         .required(true)
@@ -47,6 +48,14 @@ pub fn command() -> Command {
                 .about("Fill {{ vault://... }} slots in a template")
                 .arg(Arg::new("in").short('i').long("in"))
                 .arg(Arg::new("out").short('o').long("out")),
+        )
+        .subcommand(
+            Command::new("set")
+                .about("Store a secret in Vault and reference it from vault.toml; the value comes from a hidden prompt or stdin")
+                .arg(Arg::new("name").required(true))
+                .arg(Arg::new("profile").short('p').long("profile"))
+                .arg(Arg::new("if-absent").long("if-absent").action(ArgAction::SetTrue))
+                .arg(Arg::new("stdin").long("stdin").action(ArgAction::SetTrue)),
         )
         .subcommand(Command::new("status").about("Show whether vaultd is locked"))
         .subcommand(Command::new("lock").about("Lock vaultd now"))

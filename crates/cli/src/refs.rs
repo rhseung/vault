@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::thread;
 
 use serde_json::{Value, json};
+use vault_core::env::manifest::Source;
 use vault_core::model::Secret;
 use vault_core::refs::mask::Masker;
 use vault_core::refs::template;
@@ -15,7 +16,7 @@ use vault_core::wire::{Request, Response};
 use zeroize::Zeroizing;
 
 use crate::client::{Socket, Transport};
-use crate::output;
+use crate::{output, project};
 
 #[derive(Debug)]
 pub enum Failure {
@@ -101,13 +102,46 @@ pub fn inject(input: Option<&str>, out: Option<&str>) -> Result<ExitCode, Failur
     Ok(ExitCode::SUCCESS)
 }
 
-pub fn run(command_line: &[String], mask: bool) -> Result<ExitCode, Failure> {
+pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result<ExitCode, Failure> {
     let Some((program, args)) = command_line.split_first() else {
         return Err(Failure::Usage("vault run -- <command>".into()));
     };
-    let references: BTreeMap<String, String> = std::env::vars()
-        .filter(|(_, value)| template::is_reference(value))
-        .collect();
+    let mut plain: BTreeMap<String, String> = BTreeMap::new();
+    let mut references: BTreeMap<String, String> = BTreeMap::new();
+    let cwd = std::env::current_dir().map_err(Failure::Io)?;
+    if let Some(found) = project::find(&cwd)? {
+        let manifest = &found.manifest;
+        let missing = manifest
+            .missing(profile)
+            .map_err(|e| Failure::Usage(e.to_string()))?;
+        if !missing.is_empty() {
+            return Err(Failure::Usage(format!(
+                "{} has no value for {}; add one with vault set",
+                found.file.display(),
+                missing.join(", ")
+            )));
+        }
+        for (name, entry) in manifest
+            .env_for(profile)
+            .map_err(|e| Failure::Usage(e.to_string()))?
+        {
+            match entry.source() {
+                Source::Reference(reference) => {
+                    references.insert(name.to_owned(), reference.to_owned());
+                }
+                Source::Value(value) => {
+                    plain.insert(name.to_owned(), value);
+                }
+                Source::Sealed(_) => {
+                    return Err(Failure::Usage(format!(
+                        "`{name}` is sealed for teammates; sealed values are read with the team keys (vault env seal)"
+                    )));
+                }
+                Source::Missing => {}
+            }
+        }
+    }
+    references.extend(std::env::vars().filter(|(_, value)| template::is_reference(value)));
     let mut env = BTreeMap::new();
     if !references.is_empty() {
         let mut socket = Socket::from_env().map_err(|_| Failure::Daemon)?;
@@ -117,6 +151,11 @@ pub fn run(command_line: &[String], mask: bool) -> Result<ExitCode, Failure> {
     }
     let mut command = Command::new(program);
     command.args(args);
+    for (name, value) in &plain {
+        if !env.contains_key(name) {
+            command.env(name, value);
+        }
+    }
     for (name, value) in &env {
         command.env(name, value.expose());
     }
