@@ -1,0 +1,96 @@
+#if os(macOS) || os(iOS)
+import AuthenticationServices
+import Foundation
+import VaultCore
+
+// CXP(FIDO 자격 증명 교환). 파일을 거치지 않고 시스템이 앱 사이에서 암호화한 채로 옮긴다.
+// 패스키를 다른 관리자로 옮기는 유일한 길이라 내보내기 파일에는 패스키를 넣지 않는다.
+public enum CredentialExchange {
+    public static let relyingPartyIdentifier = "vault.rhseung.me"
+    public static let displayName = "Vault"
+
+    public struct Skipped: Sendable, Equatable {
+        public let title: String
+        public let reason: String
+    }
+
+    public struct Received: Sendable {
+        public let input: String
+        public let skipped: [Skipped]
+    }
+
+    public enum Duplicates: String, Sendable {
+        case merge, skip, keep
+    }
+
+    // 다른 앱이 이 앱을 골라 내보내면 시스템이 ASCredentialExchangeActivityType 활동으로 앱을 연다.
+    @MainActor
+    public static func receive(token: UUID) async throws -> Received {
+        let data = try await ASCredentialImportManager().importCredentials(token: token)
+        return try received(from: data)
+    }
+
+    public static func received(from data: ASExportedCredentialData) throws -> Received {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        let accounts = String(decoding: try encoder.encode(data.accounts), as: UTF8.self)
+        let converted = try cxfImportInput(accountsJson: accounts)
+        return Received(input: converted.inputJson, skipped: converted.skipped.map(Skipped.init))
+    }
+
+    public static func preview(_ received: Received, engine: VaultEngine) throws -> OpResult {
+        try engine.run("import.preview", json: received.input)
+    }
+
+    public static func apply(_ received: Received, duplicates: Duplicates = .merge, engine: VaultEngine) throws -> OpResult {
+        guard var input = try JSONSerialization.jsonObject(with: Data(received.input.utf8)) as? [String: Any] else {
+            throw VaultEngineError.encoding
+        }
+        input["duplicates"] = duplicates.rawValue
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self)
+        return try engine.run("import.apply", json: json)
+    }
+
+    public static func exportedData(
+        engine: VaultEngine,
+        account: String,
+        userName: String,
+        email: String,
+        now: Date = .now
+    ) throws -> (data: ASExportedCredentialData, skipped: [Skipped]) {
+        let exported = try engine.core.cxfAccount(accountId: account, userName: userName, email: email)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        let importable = try decoder.decode(ASImportableAccount.self, from: Data(exported.accountJson.utf8))
+        let data = ASExportedCredentialData(
+            accounts: [importable],
+            formatVersion: .v1,
+            exporterRelyingPartyIdentifier: relyingPartyIdentifier,
+            exporterDisplayName: displayName,
+            timestamp: now
+        )
+        return (data, exported.skipped.map(Skipped.init))
+    }
+
+    // 시스템 화면이 위험을 알리고 받을 앱을 고르게 한다. 고른 뒤에야 값을 만든다.
+    @MainActor
+    public static func export(
+        engine: VaultEngine,
+        anchor: ASPresentationAnchor,
+        account: String,
+        userName: String,
+        email: String
+    ) async throws -> [Skipped] {
+        let manager = ASCredentialExportManager(presentationAnchor: anchor)
+        _ = try await manager.requestExport(for: nil)
+        let exported = try exportedData(engine: engine, account: account, userName: userName, email: email)
+        try await manager.exportCredentials(exported.data)
+        return exported.skipped
+    }
+}
+extension CredentialExchange.Skipped {
+    init(_ skipped: CxfSkipped) {
+        self.init(title: skipped.title, reason: skipped.reason)
+    }
+}
+#endif
