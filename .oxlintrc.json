@@ -14,7 +14,11 @@
     "prefer-const": "error",
     "no-unused-vars": [
       "error",
-      { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrorsIgnorePattern": "^_" }
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_"
+      }
     ],
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
@@ -29,7 +33,21 @@
     "unicorn/throw-new-error": "error",
     "no-eval": "error",
     "no-new-func": "error",
-    "no-implied-eval": "error"
+    "no-implied-eval": "error",
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": ["**/*.css"]
+      }
+    ]
   },
-  "ignorePatterns": ["**/generated/**", "**/*.gen.ts", "target", "node_modules"]
+  "ignorePatterns": ["**/generated/**", "**/*.gen.ts", "target", "node_modules", ".output", ".wxt"],
+  "overrides": [
+    {
+      "files": ["extension/src/entrypoints/**", "extension/wxt.config.ts"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    }
+  ]
 }

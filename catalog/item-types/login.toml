@@ -1,0 +1,27 @@
+id = "login"
+cxf = "basic-auth"
+icon = "key"
+name = { ko = "로그인", en = "Login" }
+
+[[fields]]
+id = "username"
+kind = "username"
+fill = "username"
+label = { ko = "아이디", en = "Username" }
+
+[[fields]]
+id = "password"
+kind = "concealed"
+fill = "current-password"
+label = { ko = "비밀번호", en = "Password" }
+
+[[fields]]
+id = "website"
+kind = "url"
+label = { ko = "웹사이트", en = "Website" }
+
+[[fields]]
+id = "otp"
+kind = "totp"
+fill = "one-time-code"
+label = { ko = "일회용 코드", en = "One-time code" }

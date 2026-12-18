@@ -1,0 +1,33 @@
+id = "card"
+cxf = "credit-card"
+icon = "creditcard"
+name = { ko = "카드", en = "Card" }
+
+[[fields]]
+id = "number"
+kind = "card-number"
+fill = "cc-number"
+label = { ko = "카드 번호", en = "Number" }
+
+[[fields]]
+id = "holder"
+kind = "text"
+fill = "cc-name"
+label = { ko = "소유자", en = "Cardholder" }
+
+[[fields]]
+id = "expiry"
+kind = "month-year"
+fill = "cc-exp"
+label = { ko = "유효 기간", en = "Expiry" }
+
+[[fields]]
+id = "code"
+kind = "concealed"
+fill = "cc-csc"
+label = { ko = "CVC", en = "Security code" }
+
+[[fields]]
+id = "pin"
+kind = "pin"
+label = { ko = "비밀번호 앞 두 자리", en = "PIN" }

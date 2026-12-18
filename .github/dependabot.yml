@@ -13,7 +13,7 @@ updates:
       npm: { patterns: ["*"] }
 
   - package-ecosystem: swift
-    directory: /apple/VaultKit
+    directory: /apple/Packages/VaultKit
     schedule: { interval: weekly }
     groups:
       swift: { patterns: ["*"] }

@@ -1,0 +1,16 @@
+[color.accent]
+light = "#1F7A63"
+dark = "#3FC49A"
+
+[color.accent-icon]
+light = "#1F8A6B"
+dark = "#3FC49A"
+
+[space]
+row = 52
+list-padding = 4
+list-gap = 4
+
+[radius]
+row = 10
+panel = 14

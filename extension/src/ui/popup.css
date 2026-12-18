@@ -1,0 +1,7 @@
+.popup {
+  width: 360px;
+  padding: var(--space-list-padding);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-list-gap);
+}

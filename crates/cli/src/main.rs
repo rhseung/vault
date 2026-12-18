@@ -1,1 +1,69 @@
-fn main() {}
+mod client;
+mod commands;
+mod mcp;
+mod output;
+mod schema;
+
+use std::io;
+use std::process::ExitCode;
+
+use vault_core::registry::{self, Caller};
+use vault_core::wire::Request;
+
+use crate::client::{Socket, Transport};
+use crate::commands::InputError;
+
+fn main() -> ExitCode {
+    let matches = match commands::command().try_get_matches() {
+        Ok(matches) => matches,
+        Err(error) => {
+            let _ = error.print();
+            return ExitCode::from(if error.use_stderr() { 2 } else { 0 });
+        }
+    };
+    match matches.subcommand() {
+        Some(("schema", sub)) => match sub.get_one::<String>("op") {
+            None => output::print(&registry::describe()),
+            Some(id) => match registry::op(id) {
+                Some(spec) => output::print(&registry::describe_op(spec)),
+                None => output::fail("usage", &format!("no op `{id}`"), 2),
+            },
+        },
+        Some(("mcp", _)) => mcp(),
+        _ => run(&matches),
+    }
+}
+
+fn mcp() -> ExitCode {
+    let Ok(socket) = Socket::from_env() else {
+        return output::fail("usage", "set VAULT_SOCKET or HOME", 2);
+    };
+    match mcp::Server::new(socket).serve(io::stdin().lock(), io::stdout().lock()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => output::fail("io", &error.to_string(), 1),
+    }
+}
+
+fn run(matches: &clap::ArgMatches) -> ExitCode {
+    let Some((id, leaf)) = commands::op_id(matches) else {
+        return output::fail("usage", "unknown command", 2);
+    };
+    let Some(spec) = registry::op(&id) else {
+        return output::fail("usage", &format!("no op `{id}`"), 2);
+    };
+    let input = match commands::input(spec, leaf) {
+        Ok(input) => input,
+        Err(InputError::Pair(name)) => return output::fail("usage", &format!("--{name} takes KEY=VALUE"), 2),
+        Err(InputError::Json(name)) => return output::fail("usage", &format!("--{name} takes JSON"), 2),
+        Err(InputError::Stdin) => return output::fail("usage", "stdin must be a JSON object", 2),
+    };
+    let request = Request {
+        op: id,
+        input,
+        caller: Caller::Human,
+    };
+    match Socket::from_env().and_then(|mut socket| socket.send(&request)) {
+        Ok(response) => output::response(response),
+        Err(_) => output::fail("daemon_unavailable", "vaultd is not running", 1),
+    }
+}

@@ -63,7 +63,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2.9.3
-      - run: cargo fmt --all --check
+      - run: scripts/rustfmt --check
+      - run: cargo xtask gen --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build -p vault-wasm --target wasm32-unknown-unknown --locked
@@ -100,4 +101,7 @@ jobs:
       - run: brew install swiftlint
       - run: scripts/swift-format lint
       - run: swiftlint lint --quiet --strict
-      - run: swift test --package-path apple/VaultKit
+      - run: swift test --package-path apple/Packages/VaultKit
+      - run: swift test --package-path apple/Packages/VaultUI
+      - run: swift test --package-path apple/Packages/VaultFeatures
+      - run: brew install xcodegen && xcodegen generate --spec apple/project.yml

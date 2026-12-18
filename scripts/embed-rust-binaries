@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Xcode 빌드 단계에서 부른다. vaultd와 native-host를 Vault.app/Contents/MacOS에 넣고,
+# SMAppService가 읽는 LaunchAgent plist를 Contents/Library/LaunchAgents에 넣는다.
+: "${TARGET_BUILD_DIR:?Xcode 빌드 단계에서만 실행한다}"
+: "${CONTENTS_FOLDER_PATH:?}"
+: "${SRCROOT:?}"
+
+repo="$SRCROOT/.."
+profile=release
+[ "${CONFIGURATION:-Release}" = Debug ] && profile=debug
+
+flags=()
+[ "$profile" = release ] && flags+=(--release)
+cargo build --manifest-path "$repo/Cargo.toml" -p vault-daemon -p vault-native-host "${flags[@]+"${flags[@]}"}"
+
+contents="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH"
+mkdir -p "$contents/MacOS" "$contents/Library/LaunchAgents"
+cp "$repo/target/$profile/vaultd" "$repo/target/$profile/vault-native-host" "$contents/MacOS/"
+cp "$SRCROOT/Apps/Mac/LaunchAgents/"*.plist "$contents/Library/LaunchAgents/"

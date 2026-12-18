@@ -5,7 +5,7 @@ pre-commit:
     rustfmt:
       priority: 1
       glob: "*.rs"
-      run: cargo fmt --all
+      run: scripts/rustfmt {staged_files}
       stage_fixed: true
     oxfmt:
       priority: 1

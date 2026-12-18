@@ -1,0 +1,18 @@
+/* cargo xtask gen이 catalog/design/tokens.toml에서 만든다. 손으로 고치지 않는다. */
+
+:root {
+  --color-accent: #1F7A63;
+  --color-accent-icon: #1F8A6B;
+  --space-list-gap: 4px;
+  --space-list-padding: 4px;
+  --space-row: 52px;
+  --radius-panel: 14px;
+  --radius-row: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-accent: #3FC49A;
+    --color-accent-icon: #3FC49A;
+  }
+}

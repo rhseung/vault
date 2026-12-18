@@ -1,0 +1,137 @@
+name: Vault
+options:
+  bundleIdPrefix: me.rhseung.vault
+  deploymentTarget:
+    macOS: "26.0"
+    iOS: "26.0"
+    watchOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+packages:
+  VaultKit:
+    path: Packages/VaultKit
+  VaultUI:
+    path: Packages/VaultUI
+  VaultFeatures:
+    path: Packages/VaultFeatures
+
+targets:
+  Vault:
+    type: application
+    platform: macOS
+    sources: [Apps/Mac]
+    info:
+      path: Apps/Mac/Info.plist
+      properties:
+        CFBundleDisplayName: Vault
+        LSApplicationCategoryType: public.app-category.productivity
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postBuildScripts:
+      - name: Embed vaultd and the native messaging host
+        script: ../scripts/embed-rust-binaries
+        basedOnDependencyAnalysis: false
+    dependencies:
+      - package: VaultFeatures
+        product: Items
+      - target: CredentialProvider_macOS
+      - target: SafariWebExtension
+      - target: AutofillHelper
+        embed: true
+        copy:
+          destination: executables
+          subpath: ../Library/LoginItems
+
+  Vault-iOS:
+    type: application
+    platform: iOS
+    sources: [Apps/iOS]
+    info:
+      path: Apps/iOS/Info.plist
+      properties:
+        CFBundleDisplayName: Vault
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - package: VaultFeatures
+        product: Items
+      - target: CredentialProvider_iOS
+      - target: Vault-watchOS
+
+  Vault-watchOS:
+    type: application
+    platform: watchOS
+    sources: [Apps/Watch]
+    info:
+      path: Apps/Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Vault
+        WKCompanionAppBundleIdentifier: me.rhseung.vault
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.watchkitapp
+
+  CredentialProvider:
+    type: app-extension
+    platform: [macOS, iOS]
+    sources: [Extensions/CredentialProvider]
+    info:
+      path: Extensions/CredentialProvider/Info-${platform}.plist
+      properties:
+        CFBundleDisplayName: Vault
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
+          NSExtensionAttributes:
+            ASCredentialProviderExtensionCapabilities:
+              ProvidesPasswords: true
+              ProvidesPasskeys: true
+              ProvidesOneTimeCodes: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.credential-provider
+    dependencies:
+      - package: VaultKit
+
+  SafariWebExtension:
+    type: app-extension
+    platform: macOS
+    sources:
+      - Extensions/SafariWebExtension
+      - path: ../extension/.output/safari-mv3
+        type: folder
+        buildPhase: resources
+        optional: true
+    info:
+      path: Extensions/SafariWebExtension/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.safari
+
+  AutofillHelper:
+    type: application
+    platform: macOS
+    sources: [Helpers/AutofillHelper]
+    info:
+      path: Helpers/AutofillHelper/Info.plist
+      properties:
+        LSUIElement: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.autofill-helper

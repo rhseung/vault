@@ -1,0 +1,38 @@
+use std::fmt::Write as _;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "caller", rename_all = "kebab-case")]
+pub enum Caller {
+    Human,
+    Agent { name: String },
+}
+
+#[derive(Debug, Clone)]
+pub struct Env {
+    pub now_ms: u64,
+    pub device: String,
+    pub seed: [u8; 16],
+    pub caller: Caller,
+    pub approved: bool,
+}
+
+impl Env {
+    pub fn fixed(caller: Caller) -> Self {
+        Self {
+            now_ms: 0,
+            device: "test".into(),
+            seed: [0; 16],
+            caller,
+            approved: false,
+        }
+    }
+
+    pub fn fresh_id(&self) -> String {
+        self.seed.iter().fold(String::with_capacity(32), |mut hex, b| {
+            let _ = write!(hex, "{b:02x}");
+            hex
+        })
+    }
+}
