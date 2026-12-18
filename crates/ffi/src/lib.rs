@@ -1,11 +1,16 @@
 use std::sync::Mutex;
 
 use serde_json::Value;
+use vault_core::crypto::KeyBundle;
 use vault_core::model::{Clock, Effect, Item, State};
 use vault_core::registry::{self, Caller, Env, FieldSpec, ItemTypeSpec, OpError, OpKind};
 use vault_core::sync::record::RecordType;
 
+mod sync;
+
 uniffi::setup_scaffolding!();
+
+pub use sync::{Received, SealedItem};
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 #[uniffi(flat_error)]
@@ -22,6 +27,10 @@ pub enum CoreError {
     Poisoned,
     #[error("item bytes could not be read")]
     ItemCodec,
+    #[error("the vault is locked")]
+    Locked,
+    #[error("no such item")]
+    NotFound,
 }
 
 impl From<OpError> for CoreError {
@@ -137,6 +146,7 @@ pub fn ops() -> Vec<OpInfo> {
 pub struct Core {
     state: Mutex<State>,
     clock: Mutex<Option<Clock>>,
+    keys: Mutex<Option<KeyBundle>>,
 }
 
 #[uniffi::export]

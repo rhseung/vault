@@ -232,6 +232,11 @@ CXF에 대응 유형이 없는 항목(계좌, env 묶음, DB)은 `custom-fields`
 - 엔타이틀먼트: iCloud(CloudKit), 원격 알림(백그라운드 모드). 모든 타깃이 같은 컨테이너 `iCloud.me.rhseung.vault`(번들 ID `me.rhseung.vault`에 맞춤)를 쓴다. 엔타이틀먼트는 `project.yml`에 적는다.
 - 자동완성 확장은 CloudKit에 직접 쓰지 않는다. 확장에서 생긴 변경(새 로그인 저장, 패스키 등록)은 App Group의 대기열에 넣고 본 앱이 보낸다. (추측) 확장 안에서 CKSyncEngine을 돌리면 프로세스 수명이 짧아 상태가 꼬인다.
 - 워치는 CloudKit을 직접 쓰지 않고 아이폰에서 WatchConnectivity로 필요한 항목만 받는다.
+- 구현(`VaultKit/Sync`): `VaultSync` 액터가 `CKSyncEngine` 대리자다. 보낼 레코드는 보낼 때 코어가 봉인하고(이전 레코드의 항목 키를 다시 씀), 받은 레코드는 코어가 열어 내 판과 합친다. 합친 결과가 받은 판과 다르면 다시 올린다. `serverRecordChanged`는 서버 레코드를 받아 합친 뒤 다시 보낸다.
+- 로컬 사본(`RecordCache`)은 CloudKit에 올리는 것과 같은 암호문과 시스템 필드다. 잠긴 동안에도 들고 있다가 잠금을 풀면 `loadCache`로 코어에 넣는다. 그래서 오프라인에서도 마지막 사본으로 동작한다. 엔진 상태도 같은 폴더에 저장한다.
+- 영구 삭제는 `Item` 레코드 삭제와 함께 `tomb-<항목 ID>` 이름의 `Tombstone` 레코드를 보낸다.
+- 확장의 대기열(`PendingQueue`)에는 봉인한 레코드만 넣는다. App Group 폴더에 평문을 두지 않는다.
+- iCloud 로그아웃이나 계정 전환이면 로컬 사본을 지우고 코어를 잠근다.
 
 ### 6.2 충돌 병합
 

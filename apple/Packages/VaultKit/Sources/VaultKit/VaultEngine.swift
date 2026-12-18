@@ -34,7 +34,7 @@ public final class VaultEngine {
     public static var itemTypes: [ItemTypeInfo] { VaultCore.itemTypes() }
     public static var ops: [OpInfo] { VaultCore.ops() }
 
-    private let core = Core()
+    let core = Core()
     private let device: String
     private let encoder = JSONEncoder()
 
@@ -64,6 +64,20 @@ public final class VaultEngine {
             effects: outcome.effectsJson.map { Data($0.utf8) },
             output: Data(outcome.outputJson.utf8)
         )
+    }
+
+    public var isUnlocked: Bool { core.isUnlocked() }
+
+    public func createAccount(rootKey: Data, account: String) throws -> Data {
+        try core.createAccount(rootKey: rootKey, account: account)
+    }
+
+    public func unlock(rootKey: Data, account: String, bundle: Data) throws {
+        try core.unlock(rootKey: rootKey, account: account, bundle: bundle)
+    }
+
+    public func lock() throws {
+        try core.lock()
     }
 
     // 코어는 난수를 만들지 않으므로 아이디용 씨앗을 여기서 넘긴다.
