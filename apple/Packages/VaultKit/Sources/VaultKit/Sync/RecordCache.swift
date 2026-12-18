@@ -12,6 +12,13 @@ public struct RecordCache: Sendable {
         public var key: Data
         public var content: Data
 
+        public init(systemFields: Data?, schema: UInt32, key: Data, content: Data) {
+            self.systemFields = systemFields
+            self.schema = schema
+            self.key = key
+            self.content = content
+        }
+
         public func sealed(id: String) -> SealedItem {
             SealedItem(id: id, schema: schema, key: key, content: content)
         }
