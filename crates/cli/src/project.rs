@@ -89,29 +89,43 @@ pub fn set(options: &SetOptions<'_>) -> Result<ExitCode, Failure> {
             &json!({ "name": name, "ref": reference, "changed": true }),
         ));
     }
-    let vault = &project.manifest.project.vault;
-    let status = call(&mut socket, "daemon.status", json!({}))?;
+    let reference = create_secret(&mut socket, &project.manifest, name, &value)?;
+    write_entry(
+        &project.file,
+        options.profile,
+        name,
+        EntryValue::Reference(&reference),
+    )?;
+    Ok(output::print(
+        &json!({ "name": name, "ref": reference, "changed": true }),
+    ))
+}
+
+pub fn create_secret(
+    socket: &mut Socket,
+    manifest: &Manifest,
+    name: &str,
+    value: &str,
+) -> Result<String, Failure> {
+    let vault = &manifest.project.vault;
+    let status = call(socket, "daemon.status", json!({}))?;
     let open = status.get("vault").and_then(Value::as_str).unwrap_or_default();
     if !open.eq_ignore_ascii_case(vault) {
         return Err(Failure::Usage(format!(
             "vault `{vault}` is not open in vaultd (it has `{open}`)"
         )));
     }
-    let mut fields = json!({ "token": value.as_str() });
-    if !project.manifest.project.name.is_empty() {
-        fields["service"] = json!(project.manifest.project.name);
+    let mut fields = json!({ "token": value });
+    if !manifest.project.name.is_empty() {
+        fields["service"] = json!(manifest.project.name);
     }
     let created = call(
-        &mut socket,
+        socket,
         "item.create",
         json!({ "type": "api-token", "title": name, "fields": fields }),
     )?;
     let id = created.get("id").and_then(Value::as_str).unwrap_or_default();
-    let reference = format!("vault://{open}/{id}/token");
-    write_reference(&project.file, options.profile, name, &reference)?;
-    Ok(output::print(
-        &json!({ "name": name, "ref": reference, "changed": true }),
-    ))
+    Ok(format!("vault://{open}/{id}/token"))
 }
 
 // 값은 인자로 받지 않는다. 셸 기록과 프로세스 목록에 남기 때문이다.
@@ -130,7 +144,7 @@ fn read_value(name: &str, from_stdin: bool) -> Result<Zeroizing<String>, Failure
     Ok(value)
 }
 
-fn call(socket: &mut Socket, op: &str, input: Value) -> Result<Value, Failure> {
+pub fn call(socket: &mut Socket, op: &str, input: Value) -> Result<Value, Failure> {
     let request = Request {
         op: op.into(),
         input,
@@ -142,20 +156,35 @@ fn call(socket: &mut Socket, op: &str, input: Value) -> Result<Value, Failure> {
     }
 }
 
-pub fn write_reference(
+#[derive(Debug, Clone, Copy)]
+pub enum EntryValue<'a> {
+    Reference(&'a str),
+    Plain(&'a str),
+}
+
+pub fn write_entry(
     file: &Path,
     profile: Option<&str>,
     name: &str,
-    reference: &str,
+    value: EntryValue<'_>,
 ) -> Result<(), Failure> {
     let text = fs::read_to_string(file).map_err(Failure::Io)?;
-    let updated = with_reference(&text, profile, name, reference)?;
+    let updated = with_entry(&text, profile, name, value)?;
     let tmp = file.with_extension("toml.tmp");
     fs::write(&tmp, updated).map_err(Failure::Io)?;
     fs::rename(&tmp, file).map_err(Failure::Io)
 }
 
-fn with_reference(text: &str, profile: Option<&str>, name: &str, reference: &str) -> Result<String, Failure> {
+fn with_entry(
+    text: &str,
+    profile: Option<&str>,
+    name: &str,
+    value: EntryValue<'_>,
+) -> Result<String, Failure> {
+    let (key, text_value, others) = match value {
+        EntryValue::Reference(r) => ("ref", r, ["value", "sealed"]),
+        EntryValue::Plain(v) => ("value", v, ["ref", "sealed"]),
+    };
     let mut doc: DocumentMut = text
         .parse()
         .map_err(|e: toml_edit::TomlError| Failure::Usage(e.to_string()))?;
@@ -169,19 +198,21 @@ fn with_reference(text: &str, profile: Option<&str>, name: &str, reference: &str
     };
     match env.get_mut(name) {
         Some(Item::Value(toml_edit::Value::InlineTable(entry))) => {
-            entry.remove("value");
-            entry.remove("sealed");
-            entry.insert("ref", reference.into());
+            for other in others {
+                entry.remove(other);
+            }
+            entry.insert(key, text_value.into());
             entry.fmt();
         }
         Some(Item::Table(entry)) => {
-            entry.remove("value");
-            entry.remove("sealed");
-            entry.insert("ref", toml_edit::value(reference));
+            for other in others {
+                entry.remove(other);
+            }
+            entry.insert(key, toml_edit::value(text_value));
         }
         _ => {
             let mut entry = InlineTable::new();
-            entry.insert("ref", reference.into());
+            entry.insert(key, text_value.into());
             env.insert(name, Item::Value(entry.into()));
         }
     }
@@ -200,20 +231,36 @@ fn table<'a>(parent: &'a mut Table, key: &str, implicit: bool) -> Result<&'a mut
 
 #[cfg(test)]
 mod tests {
-    use super::with_reference;
+    use super::{EntryValue, with_entry};
 
     #[test]
     fn adds_and_replaces_references_keeping_the_rest() {
         let text = "# folio\n[project]\nname = \"folio\"\n\n[env]\nPORT = { value = 3000, type = \"number\" } # local\nAPI = { value = \"x\", agent = \"proxy\" }\n";
-        let added =
-            with_reference(text, None, "DATABASE_URL", "vault://personal/a/token").unwrap_or_default();
+        let added = with_entry(
+            text,
+            None,
+            "DATABASE_URL",
+            EntryValue::Reference("vault://personal/a/token"),
+        )
+        .unwrap_or_default();
         assert!(added.contains("# folio"));
         assert!(added.contains("PORT = { value = 3000, type = \"number\" } # local"));
         assert!(added.contains("DATABASE_URL = { ref = \"vault://personal/a/token\" }"));
-        let replaced = with_reference(&added, None, "API", "vault://personal/b/token").unwrap_or_default();
+        let replaced = with_entry(
+            &added,
+            None,
+            "API",
+            EntryValue::Reference("vault://personal/b/token"),
+        )
+        .unwrap_or_default();
         assert!(replaced.contains("API = { agent = \"proxy\", ref = \"vault://personal/b/token\" }"));
-        let profiled =
-            with_reference(text, Some("production"), "API", "vault://personal/c/token").unwrap_or_default();
+        let profiled = with_entry(
+            text,
+            Some("production"),
+            "API",
+            EntryValue::Reference("vault://personal/c/token"),
+        )
+        .unwrap_or_default();
         assert!(profiled.contains("[profiles.production.env]"));
         assert!(!profiled.contains("[profiles]\n"));
     }

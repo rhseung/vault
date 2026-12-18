@@ -19,6 +19,7 @@ clap.workspace = true
 zeroize.workspace = true
 toml_edit.workspace = true
 rpassword.workspace = true
+nix.workspace = true
 
 [lints]
 workspace = true

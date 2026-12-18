@@ -247,7 +247,16 @@ vault: skipped 1 secret(s):
 
 #### 끄기
 
-`vault deactivate`는 훅을 떼고 올렸던 키를 현재 셸에서 내린다. 셸을 닫을 때는 `zshexit` 훅이 같은 일을 한다.
+`vault deactivate`는 훅을 떼고 올렸던 키를 현재 셸에서 내린다. 셸을 닫으면 환경도 같이 사라지므로 따로 할 일은 없다.
+
+#### 구현 메모
+
+- 셸에 남기는 상태는 `__VAULT_LOADED`(올린 키 이름), `__VAULT_STATE`(위 네 가지를 이은 지문), `__VAULT_LOCKED_DIR`(잠김을 알린 폴더)뿐이다. 값의 해시는 남기지 않고, 바뀐 값은 현재 환경의 값과 비교해 찾는다.
+- 데몬의 항목 리비전은 `daemon.status`의 `revision`이다. 값이 하나라도 있는 `vault.toml` 아래에서만 데몬에 묻는다.
+- 잠겨 있는 동안 이미 올린 값은 내리지 않는다. 새 키만 못 올리고 잠김을 알린다.
+- 에이전트 셸은 `CLAUDECODE`, `CODEX_SANDBOX`, `CURSOR_AGENT`, `GEMINI_CLI` 중 하나가 있으면으로 본다.
+- `vault env import`는 `NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, `EXPO_PUBLIC_`, `REACT_APP_`, `NUXT_PUBLIC_`, `GATSBY_`로 시작하는 키와 `NODE_ENV`, `LOG_LEVEL`, `PORT`, `HOST`, `TZ`, `DEBUG`, `RUST_LOG`는 `value`로, 나머지는 Vault 항목과 `ref`로 옮긴다. 다 옮긴 뒤 원본을 지우고 `.gitignore`에 `.env`, `.env.*`, `!.env.example`을 더한다(`--keep`이면 지우지 않음).
+- `vault env diff`는 값을 찍지 않는다. 참조가 달라도 데몬이 열려 있으면 값끼리 비교해 `same value`로 알려 준다. 기본 프로필 이름은 `default`다.
 
 ## 5. 에이전트 계층
 

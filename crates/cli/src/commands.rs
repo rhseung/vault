@@ -57,6 +57,7 @@ pub fn command() -> Command {
                 .arg(Arg::new("if-absent").long("if-absent").action(ArgAction::SetTrue))
                 .arg(Arg::new("stdin").long("stdin").action(ArgAction::SetTrue)),
         )
+        .subcommands(env_commands())
         .subcommand(Command::new("status").about("Show whether vaultd is locked"))
         .subcommand(Command::new("lock").about("Lock vaultd now"))
         .subcommand(
@@ -170,6 +171,44 @@ fn secret_values(props: &[Property]) -> Result<Vec<(String, Value)>, InputError>
         .into_iter()
         .filter(|(key, _)| props.iter().any(|p| p.secret && &p.name == key))
         .collect())
+}
+
+fn env_commands() -> [Command; 4] {
+    let profile = || Arg::new("profile").short('p').long("profile");
+    let shell_flag = || Arg::new("shell").long("shell").default_value("zsh");
+    [
+        Command::new("env")
+            .about("Project secrets in vault.toml")
+            .subcommand_required(true)
+            .subcommand(Command::new("init").about("Create vault.toml here"))
+            .subcommand(
+                Command::new("import")
+                    .about("Move a .env file into Vault and vault.toml, then delete it")
+                    .arg(Arg::new("file").default_value(".env"))
+                    .arg(profile())
+                    .arg(Arg::new("keep").long("keep").action(ArgAction::SetTrue)),
+            )
+            .subcommand(
+                Command::new("diff")
+                    .about("Compare two profiles without printing values")
+                    .arg(Arg::new("left").required(true))
+                    .arg(Arg::new("right").required(true)),
+            )
+            .subcommand(
+                Command::new("export")
+                    .about("Print the profile as a dotenv file, or serve it once through a named pipe")
+                    .arg(Arg::new("dotenv").long("dotenv").action(ArgAction::SetTrue))
+                    .arg(profile())
+                    .arg(Arg::new("fifo").short('o').long("fifo")),
+            ),
+        Command::new("activate")
+            .about("Print the shell hook that loads vault.toml on cd")
+            .arg(Arg::new("shell").required(true)),
+        Command::new("deactivate")
+            .about("Print the shell code that unloads the hook and its keys")
+            .arg(shell_flag()),
+        Command::new("hook-env").hide(true).arg(shell_flag()),
+    ]
 }
 
 #[cfg(test)]
