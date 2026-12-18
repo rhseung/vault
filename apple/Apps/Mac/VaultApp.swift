@@ -1,3 +1,4 @@
+import CloudKit
 import Items
 import SwiftUI
 import VaultKit
@@ -5,30 +6,74 @@ import VaultUI
 
 @main
 struct VaultApp: App {
-    @State private var lock = VaultLock()
-    @State private var model = ItemsModel(
-        engine: VaultEngine(device: DeviceName.current),
-        copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) }
-    )
+    @State private var services = AppServices()
     @AppStorage("showsMenuBarExtra") private var showsMenuBarExtra = true
 
     var body: some Scene {
         Window("Vault", id: "main") {
-            VaultRoot(model: model, lock: lock)
+            VaultRoot(model: services.model, session: services.session)
         }
         .defaultSize(width: Tokens.Size.windowWidth, height: Tokens.Size.windowHeight)
         .windowStyle(.hiddenTitleBar)
         .commands { VaultCopyCommands() }
 
         MenuBarExtra("Vault", systemImage: "lock.rectangle.stack", isInserted: $showsMenuBarExtra) {
-            VaultMenuBarContent(model: model, lock: lock)
+            VaultMenuBarContent(model: services.model, lock: services.session.lock)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
-            VaultSettings(lock: lock)
+            VaultSettings(lock: services.session.lock)
         }
     }
+}
+
+// 앱을 이루는 것들을 한곳에서 만든다. 잠금을 풀면 마지막 사본을 읽고 CloudKit 동기화를 시작한다.
+@MainActor
+final class AppServices {
+    static let appGroup = "group.me.rhseung.vault"
+    let model: ItemsModel
+    let session: VaultSession
+    private let syncBox: SyncBox
+
+    init() {
+        let engine = VaultEngine(device: DeviceName.current)
+        let directory = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
+            ?? URL.applicationSupportDirectory.appendingPathComponent("Vault", isDirectory: true)
+        let container = CKContainer(identifier: CloudKitSchema.container)
+        let box = SyncBox()
+        syncBox = box
+        model = ItemsModel(
+            engine: engine,
+            record: { effects in
+                Task { @MainActor in await box.sync?.record(effects: effects) }
+            },
+            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) }
+        )
+        session = VaultSession(
+            engine: engine,
+            account: "default",
+            bundles: KeyBundleFile(directory: directory),
+            cloud: KeyBundleCloud(container: container),
+            onUnlock: { engine in
+                guard box.sync == nil else { return }
+                let started = try? VaultSync(
+                    engine: engine,
+                    cache: RecordCache(directory: directory.appendingPathComponent("Records", isDirectory: true)),
+                    queue: PendingQueue(appGroup: Self.appGroup),
+                    container: container
+                )
+                box.sync = started
+                await started?.start()
+                await started?.loadCache()
+            }
+        )
+    }
+}
+
+@MainActor
+private final class SyncBox {
+    var sync: VaultSync?
 }
 
 // 기기 목록에서 이 맥을 가리키는 고정 아이디. 처음 실행할 때 만들어 둔다.
