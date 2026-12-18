@@ -259,7 +259,7 @@ mod tests {
 
         phone.lock()?;
         assert!(!phone.is_unlocked());
-        assert!(phone.item_ids()?.is_empty());
+        assert_eq!(phone.item_ids()?.len(), 0);
         Ok(())
     }
 
