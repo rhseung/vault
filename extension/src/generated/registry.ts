@@ -60,6 +60,12 @@ export const OPS = [
     "id": "item.remove-section",
     "kind": "action",
     "summary": "Remove a section and the fields in it"
+  },
+  {
+    "access": "reveal",
+    "id": "ref.read",
+    "kind": "query",
+    "summary": "Read the value a vault:// reference points to"
   }
 ] as const;
 

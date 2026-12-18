@@ -2,6 +2,7 @@ mod client;
 mod commands;
 mod mcp;
 mod output;
+mod refs;
 mod schema;
 
 use std::io;
@@ -30,6 +31,25 @@ fn main() -> ExitCode {
             },
         },
         Some(("mcp", _)) => mcp(),
+        Some(("read", sub)) => {
+            let reference = sub.get_one::<String>("ref").map_or("", String::as_str);
+            refs::read(reference, sub.get_flag("json"), !sub.get_flag("no-newline"))
+                .unwrap_or_else(refs::Failure::exit)
+        }
+        Some(("run", sub)) => {
+            let argv: Vec<String> = sub
+                .get_many::<String>("command")
+                .into_iter()
+                .flatten()
+                .cloned()
+                .collect();
+            refs::run(&argv, !sub.get_flag("no-masking")).unwrap_or_else(refs::Failure::exit)
+        }
+        Some(("inject", sub)) => refs::inject(
+            sub.get_one::<String>("in").map(String::as_str),
+            sub.get_one::<String>("out").map(String::as_str),
+        )
+        .unwrap_or_else(refs::Failure::exit),
         _ => run(&matches),
     }
 }

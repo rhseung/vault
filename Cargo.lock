@@ -1445,6 +1445,7 @@ dependencies = [
  "clap",
  "serde_json",
  "vault-core",
+ "zeroize",
 ]
 
 [[package]]

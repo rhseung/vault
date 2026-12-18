@@ -17,4 +17,8 @@ pub enum OpError {
     NeedsApproval(ApprovalRequest),
     #[error("`{op}` is not available to agents")]
     Denied { op: String },
+    #[error("nothing at `{0}`")]
+    Unresolved(String),
+    #[error("`{0}` matches more than one item")]
+    Ambiguous(String),
 }
