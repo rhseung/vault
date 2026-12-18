@@ -23,7 +23,8 @@ public struct AddressSearch: Sendable {
             )
             let encoder = JSONEncoder()
             encoder.outputFormatting = .sortedKeys
-            return String(decoding: try encoder.encode(address), as: UTF8.self)
+            guard let text = String(bytes: try encoder.encode(address), encoding: .utf8) else { throw Failure.malformed }
+            return text
         }
     }
 
