@@ -26,6 +26,7 @@ public struct OpResult: Sendable {
 
 public enum VaultEngineError: Error, Equatable {
     case entropy
+    case encoding
 }
 
 public final class VaultEngine {
@@ -48,7 +49,9 @@ public final class VaultEngine {
         approved: Bool = false,
         now: Date = .now
     ) throws -> OpResult {
-        let json = String(decoding: try encoder.encode(input), as: UTF8.self)
+        guard let json = String(bytes: try encoder.encode(input), encoding: .utf8) else {
+            throw VaultEngineError.encoding
+        }
         let env = EnvInfo(
             nowMs: UInt64(max(0, now.timeIntervalSince1970 * 1000)),
             device: device,
