@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+profile=${VAULTCORE_PROFILE:-release}
+dir=$profile
+[ "$profile" = dev ] && dir=debug
+targets=(
+  aarch64-apple-darwin
+  aarch64-apple-ios
+  aarch64-apple-ios-sim
+  aarch64-apple-watchos
+  aarch64-apple-watchos-sim
+)
+package=apple/Packages/VaultKit
+framework=$package/Frameworks/VaultCoreFFI.xcframework
+sources=$package/Sources/VaultCore/generated
+
+export MACOSX_DEPLOYMENT_TARGET=26.0
+export IPHONEOS_DEPLOYMENT_TARGET=26.0
+export WATCHOS_DEPLOYMENT_TARGET=26.0
+
+rustup target add "${targets[@]}" >/dev/null
+
+for target in "${targets[@]}"; do
+  cargo rustc -p vault-ffi --lib --locked --profile "$profile" --target "$target" --crate-type staticlib
+done
+cargo build -p vault-ffi --lib --locked --profile "$profile" --target aarch64-apple-darwin
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# 바인딩은 메타데이터가 담긴 호스트 dylib에서 읽는다. 정적 라이브러리와 같은 소스에서 만든 것이라 검사값이 맞는다.
+cargo run -q -p vault-ffi --features bindgen --bin uniffi-bindgen-swift -- \
+  --swift-sources --headers --modulemap \
+  --module-name VaultCoreFFI --modulemap-filename module.modulemap \
+  "target/aarch64-apple-darwin/$dir/libvault_ffi.dylib" "$work"
+
+mkdir -p "$work/include"
+mv "$work/VaultCoreFFI.h" "$work/module.modulemap" "$work/include/"
+
+args=()
+for target in "${targets[@]}"; do
+  args+=(-library "target/$target/$dir/libvault_ffi.a" -headers "$work/include")
+done
+
+rm -rf "$framework"
+mkdir -p "$(dirname "$framework")" "$sources"
+xcodebuild -create-xcframework "${args[@]}" -output "$framework" >/dev/null
+mv "$work/VaultCore.swift" "$sources/VaultCore.swift"

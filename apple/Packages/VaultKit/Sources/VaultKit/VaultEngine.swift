@@ -1,0 +1,77 @@
+import Foundation
+import Security
+import VaultCore
+
+public typealias ItemTypeInfo = VaultCore.ItemTypeInfo
+public typealias FieldInfo = VaultCore.FieldInfo
+public typealias OpInfo = VaultCore.OpInfo
+public typealias CoreError = VaultCore.CoreError
+
+public enum Caller: Sendable, Equatable {
+    case human
+    case agent(String)
+
+    var info: CallerInfo {
+        switch self {
+        case .human: .human
+        case .agent(let name): .agent(name: name)
+        }
+    }
+}
+
+public struct OpResult: Sendable {
+    public let effects: [Data]
+    public let output: Data
+}
+
+public enum VaultEngineError: Error, Equatable {
+    case entropy
+    case encoding
+}
+
+public final class VaultEngine {
+    public static var version: String { coreVersion() }
+    public static var itemTypes: [ItemTypeInfo] { VaultCore.itemTypes() }
+    public static var ops: [OpInfo] { VaultCore.ops() }
+
+    private let core = Core()
+    private let device: String
+    private let encoder = JSONEncoder()
+
+    public init(device: String) {
+        self.device = device
+    }
+
+    public func run(
+        _ op: String,
+        input: some Encodable,
+        caller: Caller = .human,
+        approved: Bool = false,
+        now: Date = .now
+    ) throws -> OpResult {
+        guard let json = String(bytes: try encoder.encode(input), encoding: .utf8) else {
+            throw VaultEngineError.encoding
+        }
+        let env = EnvInfo(
+            nowMs: UInt64(max(0, now.timeIntervalSince1970 * 1000)),
+            device: device,
+            seed: try Self.seed(),
+            caller: caller.info,
+            approved: approved
+        )
+        let outcome = try core.run(op: op, inputJson: json, env: env)
+        return OpResult(
+            effects: outcome.effectsJson.map { Data($0.utf8) },
+            output: Data(outcome.outputJson.utf8)
+        )
+    }
+
+    // 코어는 난수를 만들지 않으므로 아이디용 씨앗을 여기서 넘긴다.
+    private static func seed() throws -> Data {
+        var bytes = [UInt8](repeating: 0, count: 16)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            throw VaultEngineError.entropy
+        }
+        return Data(bytes)
+    }
+}
