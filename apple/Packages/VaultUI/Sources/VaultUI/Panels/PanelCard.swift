@@ -1,0 +1,95 @@
+import SwiftUI
+
+public struct PanelAction {
+    public let title: String
+    public let systemImage: String?
+    let action: @MainActor () -> Void
+
+    public init(_ title: String, systemImage: String? = nil, action: @escaping @MainActor () -> Void) {
+        self.title = title
+        self.systemImage = systemImage
+        self.action = action
+    }
+}
+
+// 승인, 시크릿 입력, 화면 QR 같은 요청을 띄우는 공용 틀. Return은 주 동작, Esc는 거절이다.
+public struct PanelCard<Content: View>: View {
+    private let title: String
+    private let subtitle: String?
+    private let content: Content
+    private let primary: PanelAction
+    private let secondary: PanelAction?
+
+    public init(
+        _ title: String,
+        subtitle: String? = nil,
+        primary: PanelAction,
+        secondary: PanelAction? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.primary = primary
+        self.secondary = secondary
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.rowLeading) {
+            HStack(spacing: Tokens.Space.listItemHorizontal + 2) {
+                VaultGlyph()
+                    .frame(width: 18, height: 18)
+                    .foregroundStyle(.token(Tokens.Colors.accent))
+                VStack(alignment: .leading, spacing: Tokens.Space.rowLabelGap) {
+                    Text(title)
+                        .tokenFont(Tokens.Fonts.bodyStrong)
+                        .foregroundStyle(.token(Tokens.Colors.text))
+                    if let subtitle {
+                        Text(subtitle)
+                            .tokenFont(Tokens.Fonts.secondary)
+                            .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                    }
+                }
+            }
+            content
+            HStack(spacing: Tokens.Space.listItemHorizontal) {
+                Spacer(minLength: 0)
+                if let secondary {
+                    button(secondary)
+                        .buttonStyle(.capsule(.plain))
+                        .keyboardShortcut(.cancelAction)
+                }
+                button(primary)
+                    .buttonStyle(.capsule(.primary))
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(Tokens.Space.rowLeading)
+        .frame(width: Tokens.Size.panel, alignment: .leading)
+        .background(.token(Tokens.Colors.toast), in: RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
+                .strokeBorder(.token(Tokens.Colors.sidebarEdge))
+        )
+        .shadow(color: .black.opacity(0.16), radius: 18, y: 10)
+        .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
+    }
+
+    private func button(_ action: PanelAction) -> some View {
+        Button {
+            action.action()
+        } label: {
+            if let image = action.systemImage {
+                Label(action.title, systemImage: image)
+            } else {
+                Text(action.title)
+            }
+        }
+    }
+}
+
+extension PanelCard where Content == EmptyView {
+    public init(_ title: String, subtitle: String? = nil, primary: PanelAction, secondary: PanelAction? = nil) {
+        self.init(title, subtitle: subtitle, primary: primary, secondary: secondary) { EmptyView() }
+    }
+}

@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use serde_json::Value;
 use vault_core::model::{Clock, Effect, Item, State};
 use vault_core::registry::{self, Caller, Env, FieldSpec, ItemTypeSpec, OpError, OpKind};
+use vault_core::sync::record::RecordType;
 
 uniffi::setup_scaffolding!();
 
@@ -61,6 +62,12 @@ pub struct OpInfo {
     pub is_query: bool,
 }
 
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct RecordTypeInfo {
+    pub name: String,
+    pub fields: Vec<String>,
+}
+
 #[derive(Debug, Clone, uniffi::Enum)]
 pub enum CallerInfo {
     Human,
@@ -92,6 +99,25 @@ pub fn core_version() -> String {
 #[must_use]
 pub fn item_types() -> Vec<ItemTypeInfo> {
     registry::item_types().iter().map(item_type_info).collect()
+}
+
+// VaultKit의 CloudKit 스키마 상수가 코어와 어긋나지 않는지 Swift 테스트가 이것과 비교한다.
+#[uniffi::export]
+#[must_use]
+pub fn record_types() -> Vec<RecordTypeInfo> {
+    RecordType::ALL
+        .iter()
+        .map(|t| RecordTypeInfo {
+            name: t.name().to_owned(),
+            fields: t.fields().iter().map(|f| f.name.to_owned()).collect(),
+        })
+        .collect()
+}
+
+#[uniffi::export]
+#[must_use]
+pub fn zone_name(vault: &str) -> String {
+    vault_core::sync::record::zone_name(vault)
 }
 
 #[uniffi::export]
@@ -218,7 +244,7 @@ fn field_info(field: &FieldSpec) -> FieldInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::{CallerInfo, Core, CoreError, EnvInfo, item_types, ops};
+    use super::{CallerInfo, Core, CoreError, EnvInfo, item_types, ops, record_types};
 
     fn env(caller: CallerInfo) -> EnvInfo {
         EnvInfo {
@@ -236,6 +262,11 @@ mod tests {
         let login = types.iter().find(|t| t.id == "login");
         assert!(login.is_some_and(|t| !t.fields.is_empty() && !t.name.ko.is_empty()));
         assert!(ops().iter().any(|op| op.id == "item.create" && !op.is_query));
+        assert!(
+            record_types()
+                .iter()
+                .any(|t| t.name == "Item" && t.fields.contains(&"content".to_owned()))
+        );
     }
 
     #[test]

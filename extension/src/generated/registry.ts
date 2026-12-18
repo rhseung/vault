@@ -60,6 +60,12 @@ export const OPS = [
     "id": "item.remove-section",
     "kind": "action",
     "summary": "Remove a section and the fields in it"
+  },
+  {
+    "access": "reveal",
+    "id": "ref.read",
+    "kind": "query",
+    "summary": "Read the value a vault:// reference points to"
   }
 ] as const;
 
@@ -721,58 +727,17 @@ export const ITEM_TYPES = [
       "ko": "신원",
       "en": "Identity"
     },
-    "sections": [
-      {
-        "id": "address",
-        "label": {
-          "ko": "주소",
-          "en": "Address"
-        }
-      }
-    ],
+    "sections": [],
     "fields": [
       {
-        "id": "family-name",
-        "kind": "text",
-        "fill": "family-name",
-        "cxf": "person-name.surname",
-        "section": null,
-        "label": {
-          "ko": "성",
-          "en": "Last name"
-        }
-      },
-      {
-        "id": "given-name",
-        "kind": "text",
-        "fill": "given-name",
-        "cxf": "person-name.given",
+        "id": "name",
+        "kind": "name",
+        "fill": "name",
+        "cxf": "person-name",
         "section": null,
         "label": {
           "ko": "이름",
-          "en": "First name"
-        }
-      },
-      {
-        "id": "family-name-latin",
-        "kind": "text",
-        "fill": null,
-        "cxf": null,
-        "section": null,
-        "label": {
-          "ko": "영문 성",
-          "en": "Last name in English"
-        }
-      },
-      {
-        "id": "given-name-latin",
-        "kind": "text",
-        "fill": null,
-        "cxf": null,
-        "section": null,
-        "label": {
-          "ko": "영문 이름",
-          "en": "First name in English"
+          "en": "Name"
         }
       },
       {
@@ -809,58 +774,14 @@ export const ITEM_TYPES = [
         }
       },
       {
-        "id": "postal-code",
-        "kind": "text",
-        "fill": "postal-code",
-        "cxf": "address.postalCode",
-        "section": "address",
-        "label": {
-          "ko": "우편번호",
-          "en": "Postal code"
-        }
-      },
-      {
         "id": "address",
-        "kind": "text",
+        "kind": "address",
         "fill": "street-address",
-        "cxf": "address.streetAddress",
-        "section": "address",
+        "cxf": "address",
+        "section": null,
         "label": {
           "ko": "주소",
           "en": "Address"
-        }
-      },
-      {
-        "id": "address-detail",
-        "kind": "text",
-        "fill": "address-line2",
-        "cxf": null,
-        "section": "address",
-        "label": {
-          "ko": "상세주소",
-          "en": "Address line 2"
-        }
-      },
-      {
-        "id": "address-latin",
-        "kind": "text",
-        "fill": null,
-        "cxf": null,
-        "section": "address",
-        "label": {
-          "ko": "영문 주소",
-          "en": "Address in English"
-        }
-      },
-      {
-        "id": "country",
-        "kind": "country",
-        "fill": null,
-        "cxf": "address.country",
-        "section": "address",
-        "label": {
-          "ko": "국가",
-          "en": "Country"
         }
       }
     ]
@@ -1433,6 +1354,9 @@ export const ITEM_TYPES = [
 export type ItemTypeId = (typeof ITEM_TYPES)[number]["id"];
 
 export const FILL_KINDS = [
+  "address-level1",
+  "address-level2",
+  "address-line1",
   "address-line2",
   "bank-account",
   "bday",
@@ -1440,10 +1364,12 @@ export const FILL_KINDS = [
   "cc-exp",
   "cc-name",
   "cc-number",
+  "country",
   "current-password",
   "email",
   "family-name",
   "given-name",
+  "name",
   "new-password",
   "one-time-code",
   "postal-code",

@@ -180,7 +180,19 @@ Argon2id는 사람이 고른 비밀이 생길 때만 쓴다. 지금 설계에서
 | `Approval`     | 에이전트·CLI 승인 요청과 응답(암호화, 서명). 짧게 살고 지움 |
 | `Tombstone`    | 영구 삭제한 항목 ID와 삭제 시각. 30일 뒤 지움               |
 
-CloudKit 레코드는 자산을 빼고 1 MB까지라, 큰 메모나 문서는 첨부파일로 돌린다.
+CloudKit 레코드는 자산을 빼고 1 MB까지라, 큰 메모나 문서는 첨부파일로 돌린다. 코어는 항목 내용(CBOR)이 900 KB를 넘으면 봉인을 거부하고, 화면은 그 값을 첨부파일로 옮기게 한다.
+
+레코드 필드(코어 `sync::record::RecordType`, VaultKit `CloudKitSchema`가 같은 목록을 쓰고 테스트로 맞춘다):
+
+| 레코드 종류                                       | 필드                                                             |
+| ------------------------------------------------- | ---------------------------------------------------------------- |
+| `KeyBundle`, `RecoverySlot`, `Device`, `Approval` | `layout`(정수, 형식 판), `sealed`(암호문)                        |
+| `Account`                                         | `exchangeKey`, `signingKey`(공개키)                              |
+| `Item`                                            | `schema`(정수), `key`(금고 키로 감싼 항목 키), `content`(암호문) |
+| `Attachment`                                      | `item`(항목 레코드 참조), `content`(`CKAsset` 암호문)            |
+| `Tombstone`                                       | `deletedAt`(정수, ms). 레코드 이름이 지운 항목 ID                |
+
+존 이름은 `vault-<금고 ID>`다. 항목을 고칠 때는 이전 레코드의 항목 키를 그대로 쓴다(첨부 키가 항목 키에서 나오기 때문).
 
 항목은 "유형 + 섹션 + 필드"다([product.md 2절](product.md#2-아이템)). 필드에는 종류(텍스트, 숨김, 날짜, URL, 이메일, 전화, OTP, 파일 등), 라벨, "채울 종류", 순서가 있다. 유형은 CXF 항목 유형에 맞춘다.
 
@@ -217,7 +229,7 @@ CXF에 대응 유형이 없는 항목(계좌, env 묶음, DB)은 `custom-fields`
 
 - iOS 17, macOS 14, watchOS 10의 `CKSyncEngine`을 쓴다. 전송 일정, `CKDatabaseSubscription` 무음 푸시, 일시적 오류 재시도, 계정 변경 감지를 맡는다.
 - 앱이 할 일: 엔진 상태 직렬화 값을 저장, 보낼 변경 목록 관리(한 번에 250레코드까지), 받은 레코드를 `vault-core`로 풀어 로컬 캐시에 반영, `serverRecordChanged` 충돌 병합(6.2).
-- 엔타이틀먼트: iCloud(CloudKit), 원격 알림(백그라운드 모드). 모든 타깃이 같은 컨테이너 `iCloud.me.rhseung.vault`(추측: 실제 번들 ID에 맞춤)를 쓴다.
+- 엔타이틀먼트: iCloud(CloudKit), 원격 알림(백그라운드 모드). 모든 타깃이 같은 컨테이너 `iCloud.me.rhseung.vault`(번들 ID `me.rhseung.vault`에 맞춤)를 쓴다. 엔타이틀먼트는 `project.yml`에 적는다.
 - 자동완성 확장은 CloudKit에 직접 쓰지 않는다. 확장에서 생긴 변경(새 로그인 저장, 패스키 등록)은 App Group의 대기열에 넣고 본 앱이 보낸다. (추측) 확장 안에서 CKSyncEngine을 돌리면 프로세스 수명이 짧아 상태가 꼬인다.
 - 워치는 CloudKit을 직접 쓰지 않고 아이폰에서 WatchConnectivity로 필요한 항목만 받는다.
 

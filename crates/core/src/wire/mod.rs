@@ -42,8 +42,11 @@ impl Response {
                     message,
                 };
             }
-            OpError::Input | OpError::UnknownItemType(_) | OpError::UnknownField { .. } => ErrorCode::Input,
-            OpError::NotFound(_) => ErrorCode::NotFound,
+            OpError::Input
+            | OpError::UnknownItemType(_)
+            | OpError::UnknownField { .. }
+            | OpError::Ambiguous(_) => ErrorCode::Input,
+            OpError::NotFound(_) | OpError::Unresolved(_) => ErrorCode::NotFound,
             OpError::Denied { .. } => ErrorCode::Denied,
             OpError::Output => ErrorCode::Internal,
         };

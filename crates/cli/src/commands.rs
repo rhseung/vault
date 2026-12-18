@@ -17,7 +17,37 @@ pub fn command() -> Command {
                 .about("Print the input and output JSON Schema of one op, or every op")
                 .arg(Arg::new("op")),
         )
-        .subcommand(Command::new("mcp").about("Serve the ops as MCP tools over stdio"));
+        .subcommand(Command::new("mcp").about("Serve the ops as MCP tools over stdio"))
+        .subcommand(
+            Command::new("read")
+                .about("Print the value a vault:// reference points to")
+                .arg(Arg::new("ref").required(true))
+                .arg(Arg::new("json").long("json").action(ArgAction::SetTrue))
+                .arg(
+                    Arg::new("no-newline")
+                        .short('n')
+                        .long("no-newline")
+                        .action(ArgAction::SetTrue),
+                ),
+        )
+        .subcommand(
+            Command::new("run")
+                .about("Run a command with vault:// environment variables resolved, masking their values in its output")
+                .arg(Arg::new("no-masking").long("no-masking").action(ArgAction::SetTrue))
+                .arg(
+                    Arg::new("command")
+                        .required(true)
+                        .num_args(1..)
+                        .last(true)
+                        .value_name("COMMAND"),
+                ),
+        )
+        .subcommand(
+            Command::new("inject")
+                .about("Fill {{ vault://... }} slots in a template")
+                .arg(Arg::new("in").short('i').long("in"))
+                .arg(Arg::new("out").short('o').long("out")),
+        );
 
     let mut groups: BTreeMap<&str, Vec<&'static OpSpec>> = BTreeMap::new();
     for spec in registry::ops() {

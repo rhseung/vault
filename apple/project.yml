@@ -32,6 +32,12 @@ targets:
       properties:
         CFBundleDisplayName: Vault
         LSApplicationCategoryType: public.app-category.productivity
+    entitlements:
+      path: Apps/Mac/Vault.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.me.rhseung.vault]
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault
@@ -61,6 +67,13 @@ targets:
       properties:
         CFBundleDisplayName: Vault
         UILaunchScreen: {}
+        UIBackgroundModes: [remote-notification]
+    entitlements:
+      path: Apps/iOS/Vault.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.me.rhseung.vault]
+        com.apple.developer.icloud-services: [CloudKit]
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault

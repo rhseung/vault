@@ -16,7 +16,7 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(name: "VaultKit", dependencies: ["VaultCore"]),
-        .testTarget(name: "VaultKitTests", dependencies: ["VaultKit"]),
+        .testTarget(name: "VaultKitTests", dependencies: ["VaultKit", "VaultCore"]),
     ],
     swiftLanguageModes: [.v6]
 )

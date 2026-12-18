@@ -32,6 +32,10 @@ en = ["expiry", "expiration"]
 ko = ["CVC", "보안 코드"]
 en = ["cvc", "cvv", "security code"]
 
+[name]
+ko = ["성명", "이름", "실명"]
+en = ["full name", "name"]
+
 [family-name]
 ko = ["성"]
 en = ["last name", "family name", "surname"]
@@ -60,6 +64,10 @@ en = ["zip", "postal code", "postcode"]
 ko = ["주소", "도로명 주소"]
 en = ["address", "street address"]
 
+[address-line1]
+ko = ["기본주소"]
+en = ["address line 1", "street"]
+
 [address-line2]
 ko = ["상세주소", "나머지 주소"]
 en = ["address line 2", "apartment", "suite"]
@@ -75,3 +83,15 @@ en = ["resident registration number"]
 [bank-account]
 ko = ["계좌번호", "환불 계좌"]
 en = ["account number", "bank account"]
+
+[address-level2]
+ko = ["시군구"]
+en = ["city", "town"]
+
+[address-level1]
+ko = ["시도"]
+en = ["state", "province", "region", "county"]
+
+[country]
+ko = ["국가", "나라"]
+en = ["country"]

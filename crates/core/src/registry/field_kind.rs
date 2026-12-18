@@ -22,6 +22,8 @@ pub enum FieldKind {
     Choice,
     Boolean,
     Country,
+    Name,
+    Address,
     Totp,
     RecoveryCodes,
     Passkey,
