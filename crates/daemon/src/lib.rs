@@ -35,6 +35,7 @@ pub struct Daemon {
     pending: BTreeSet<ItemId>,
     deleted: BTreeSet<ItemId>,
     unlock_requested: bool,
+    revision: u64,
     last_used_ms: u64,
     idle_lock_ms: u64,
 }
@@ -50,6 +51,7 @@ impl Daemon {
             pending: BTreeSet::new(),
             deleted: BTreeSet::new(),
             unlock_requested: false,
+            revision: 0,
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
         }
@@ -68,7 +70,9 @@ impl Daemon {
     // 잠그면 키와 평문을 버린다. 아직 앱이 가져가지 않은 변경은 봉인해서 들고 있다가 다음 `daemon.changes`로 넘긴다.
     pub fn lock(&mut self) {
         self.seal_changes();
-        self.keys = None;
+        if self.keys.take().is_some() {
+            self.revision += 1;
+        }
         self.state = State::named(self.state.vault());
     }
 
@@ -118,6 +122,7 @@ impl Daemon {
                 "version": env!("CARGO_PKG_VERSION"),
                 "idle_lock_seconds": self.idle_lock_ms / 1000,
                 "unlock_requested": self.unlock_requested,
+                "revision": self.revision,
             })),
             "lock" => {
                 self.lock();
@@ -204,11 +209,13 @@ impl Daemon {
         self.records = records;
         self.keys = Some(keys);
         self.unlock_requested = false;
+        self.revision += 1;
         self.last_used_ms = now_ms;
         Ok(count)
     }
 
     fn track(&mut self, effect: &Effect) {
+        self.revision += 1;
         match effect {
             Effect::PutItem(item) => {
                 self.deleted.remove(&item.id);

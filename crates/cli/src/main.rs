@@ -1,5 +1,6 @@
 mod client;
 mod commands;
+mod env;
 mod mcp;
 mod output;
 mod project;
@@ -44,6 +45,10 @@ fn main() -> ExitCode {
             })
             .unwrap_or_else(refs::Failure::exit)
         }
+        Some(("env", sub)) => env_command(sub).unwrap_or_else(refs::Failure::exit),
+        Some(("activate", sub)) => env::activate(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
+        Some(("deactivate", sub)) => env::deactivate(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
+        Some(("hook-env", sub)) => env::hook_env(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(
@@ -71,6 +76,33 @@ fn main() -> ExitCode {
         )
         .unwrap_or_else(refs::Failure::exit),
         _ => run(&matches),
+    }
+}
+
+fn arg<'a>(matches: &'a clap::ArgMatches, name: &str) -> &'a str {
+    matches.get_one::<String>(name).map_or("", String::as_str)
+}
+
+fn env_command(matches: &clap::ArgMatches) -> Result<ExitCode, refs::Failure> {
+    match matches.subcommand() {
+        Some(("init", _)) => env::init(),
+        Some(("import", sub)) => {
+            let profile = project::profile(sub.get_one::<String>("profile").map(String::as_str));
+            env::import(&env::ImportOptions {
+                file: arg(sub, "file"),
+                profile: profile.as_deref(),
+                keep: sub.get_flag("keep"),
+            })
+        }
+        Some(("diff", sub)) => env::diff(arg(sub, "left"), arg(sub, "right")),
+        Some(("export", sub)) => {
+            let profile = project::profile(sub.get_one::<String>("profile").map(String::as_str));
+            env::export(
+                profile.as_deref(),
+                sub.get_one::<String>("fifo").map(String::as_str),
+            )
+        }
+        _ => Err(refs::Failure::Usage("unknown env command".into())),
     }
 }
 
