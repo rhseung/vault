@@ -13,3 +13,5 @@ DerivedData/
 apple/**/Info*.plist
 .output/
 .wxt/
+apple/Packages/VaultKit/Frameworks/
+apple/Packages/VaultKit/Sources/VaultCore/generated/

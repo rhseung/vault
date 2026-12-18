@@ -1,1 +1,255 @@
+use std::sync::Mutex;
 
+use serde_json::Value;
+use vault_core::model::{Effect, State};
+use vault_core::registry::{self, Caller, Env, FieldSpec, ItemTypeSpec, OpError, OpKind};
+
+uniffi::setup_scaffolding!();
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+#[uniffi(flat_error)]
+pub enum CoreError {
+    #[error("unknown operation `{0}`")]
+    UnknownOp(String),
+    #[error("input is not valid JSON")]
+    InputJson,
+    #[error("{0}")]
+    Op(String),
+    #[error("needs approval")]
+    NeedsApproval,
+    #[error("the core state lock was poisoned")]
+    Poisoned,
+}
+
+impl From<OpError> for CoreError {
+    fn from(error: OpError) -> Self {
+        match error {
+            OpError::NeedsApproval(_) => Self::NeedsApproval,
+            other => Self::Op(other.to_string()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct LocalizedText {
+    pub ko: String,
+    pub en: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FieldInfo {
+    pub id: String,
+    pub kind: String,
+    pub fill: Option<String>,
+    pub label: LocalizedText,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ItemTypeInfo {
+    pub id: String,
+    pub icon: String,
+    pub name: LocalizedText,
+    pub fields: Vec<FieldInfo>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct OpInfo {
+    pub id: String,
+    pub summary: String,
+    pub is_query: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum CallerInfo {
+    Human,
+    Agent { name: String },
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct EnvInfo {
+    pub now_ms: u64,
+    pub device: String,
+    pub seed: Vec<u8>,
+    pub caller: CallerInfo,
+    pub approved: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct Outcome {
+    pub effects_json: Vec<String>,
+    pub output_json: String,
+}
+
+#[uniffi::export]
+#[must_use]
+pub fn core_version() -> String {
+    env!("CARGO_PKG_VERSION").to_owned()
+}
+
+#[uniffi::export]
+#[must_use]
+pub fn item_types() -> Vec<ItemTypeInfo> {
+    registry::item_types().iter().map(item_type_info).collect()
+}
+
+#[uniffi::export]
+#[must_use]
+pub fn ops() -> Vec<OpInfo> {
+    registry::ops()
+        .iter()
+        .map(|spec| OpInfo {
+            id: spec.id.to_owned(),
+            summary: spec.summary.to_owned(),
+            is_query: spec.kind == OpKind::Query,
+        })
+        .collect()
+}
+
+#[derive(Debug, Default, uniffi::Object)]
+pub struct Core {
+    state: Mutex<State>,
+}
+
+#[uniffi::export]
+impl Core {
+    #[uniffi::constructor]
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The effects are applied to the in-memory state before returning; the caller still persists them.
+    ///
+    /// # Errors
+    /// The op is unknown, the input is not JSON, or the op itself fails.
+    pub fn run(&self, op: String, input_json: &str, env: EnvInfo) -> Result<Outcome, CoreError> {
+        let spec = registry::op(&op).ok_or(CoreError::UnknownOp(op))?;
+        let input: Value = serde_json::from_str(input_json).map_err(|_| CoreError::InputJson)?;
+        let env = into_env(env);
+        let mut state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
+        let outcome = spec.run(&state, input, &env)?;
+        let effects_json = outcome
+            .effects
+            .iter()
+            .map(effect_json)
+            .collect::<Result<_, _>>()?;
+        for effect in &outcome.effects {
+            state.apply(effect);
+        }
+        Ok(Outcome {
+            effects_json,
+            output_json: outcome.output.to_string(),
+        })
+    }
+}
+
+fn effect_json(effect: &Effect) -> Result<String, CoreError> {
+    serde_json::to_string(effect).map_err(|_| CoreError::Op(OpError::Output.to_string()))
+}
+
+fn into_env(env: EnvInfo) -> Env {
+    let mut seed = [0u8; 16];
+    for (slot, byte) in seed.iter_mut().zip(env.seed) {
+        *slot = byte;
+    }
+    Env {
+        now_ms: env.now_ms,
+        device: env.device,
+        seed,
+        caller: match env.caller {
+            CallerInfo::Human => Caller::Human,
+            CallerInfo::Agent { name } => Caller::Agent { name },
+        },
+        approved: env.approved,
+    }
+}
+
+fn item_type_info(spec: &ItemTypeSpec) -> ItemTypeInfo {
+    ItemTypeInfo {
+        id: spec.id.to_owned(),
+        icon: spec.icon.to_owned(),
+        name: LocalizedText {
+            ko: spec.name.ko.to_owned(),
+            en: spec.name.en.to_owned(),
+        },
+        fields: spec.fields.iter().map(field_info).collect(),
+    }
+}
+
+fn field_info(field: &FieldSpec) -> FieldInfo {
+    FieldInfo {
+        id: field.id.to_owned(),
+        kind: serde_json::to_value(field.kind)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default(),
+        fill: field.fill.map(str::to_owned),
+        label: LocalizedText {
+            ko: field.label.ko.to_owned(),
+            en: field.label.en.to_owned(),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CallerInfo, Core, CoreError, EnvInfo, item_types, ops};
+
+    fn env(caller: CallerInfo) -> EnvInfo {
+        EnvInfo {
+            now_ms: 1,
+            device: "test".into(),
+            seed: vec![7; 16],
+            caller,
+            approved: false,
+        }
+    }
+
+    #[test]
+    fn exposes_registries() {
+        let types = item_types();
+        let login = types.iter().find(|t| t.id == "login");
+        assert!(login.is_some_and(|t| !t.fields.is_empty() && !t.name.ko.is_empty()));
+        assert!(ops().iter().any(|op| op.id == "item.create" && !op.is_query));
+    }
+
+    #[test]
+    fn runs_ops_and_keeps_state() -> Result<(), CoreError> {
+        let core = Core::new();
+        let created = core.run(
+            "item.create".into(),
+            r#"{"type":"login","title":"Example"}"#,
+            env(CallerInfo::Human),
+        )?;
+        assert_eq!(created.effects_json.len(), 1);
+        assert!(created.output_json.contains("07070707"));
+        let fetched = core.run(
+            "item.get".into(),
+            r#"{"id":"07070707070707070707070707070707"}"#,
+            env(CallerInfo::Human),
+        )?;
+        assert!(fetched.output_json.contains("Example"));
+        Ok(())
+    }
+
+    #[test]
+    fn agents_need_approval_and_errors_stay_flat() {
+        let core = Core::new();
+        let result = core.run(
+            "item.create".into(),
+            r#"{"type":"login","title":"x"}"#,
+            env(CallerInfo::Agent {
+                name: "claude".into(),
+            }),
+        );
+        assert!(matches!(result, Err(CoreError::NeedsApproval)));
+        assert!(matches!(
+            core.run("nope".into(), "{}", env(CallerInfo::Human)),
+            Err(CoreError::UnknownOp(_))
+        ));
+        assert!(matches!(
+            core.run("item.create".into(), "{", env(CallerInfo::Human)),
+            Err(CoreError::InputJson)
+        ));
+    }
+}

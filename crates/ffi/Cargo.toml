@@ -9,7 +9,21 @@ repository.workspace = true
 publish.workspace = true
 
 [lib]
-crate-type = ["lib", "staticlib"]
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "uniffi-bindgen-swift"
+path = "src/bin/uniffi-bindgen-swift.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+vault-core.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uniffi.workspace = true
 
 # UniFFI가 만드는 코드는 unsafe를 쓰므로 이 크레이트만 workspace의 unsafe 금지를 따르지 않는다.
 [lints.clippy]

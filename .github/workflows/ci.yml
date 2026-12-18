@@ -95,12 +95,17 @@ jobs:
     needs: pick
     if: ${{ !cancelled() && needs.pick.outputs.apple != 'false' }}
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - run: brew install swiftlint
       - run: scripts/swift-format lint
       - run: swiftlint lint --quiet --strict
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: scripts/build-vaultcore
+        env:
+          VAULTCORE_PROFILE: dev
       - run: swift test --package-path apple/Packages/VaultKit
       - run: swift test --package-path apple/Packages/VaultUI
       - run: swift test --package-path apple/Packages/VaultFeatures

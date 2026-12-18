@@ -29,6 +29,10 @@ run = [
   "shellcheck scripts/*",
 ]
 
+[tasks.vaultcore]
+description = "Build VaultCoreFFI.xcframework and the Swift bindings for VaultKit"
+run = "scripts/build-vaultcore"
+
 [tasks.gen]
 description = "Regenerate TypeScript registry types and design tokens"
 run = "cargo xtask gen"
@@ -41,6 +45,7 @@ run = "cargo deny check"
 description = "Run Rust and Swift tests"
 run = [
   "cargo test --workspace",
+  "VAULTCORE_PROFILE=dev scripts/build-vaultcore",
   "swift test --package-path apple/Packages/VaultKit",
   "swift test --package-path apple/Packages/VaultUI",
   "swift test --package-path apple/Packages/VaultFeatures",

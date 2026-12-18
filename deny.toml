@@ -21,6 +21,8 @@ allow = [
   "Unlicense",
   "BSL-1.0",
   "CDLA-Permissive-2.0",
+  # UniFFI. 파일 단위 약한 카피레프트라 고치지 않고 링크만 하면 MIT 저장소에 영향이 없다.
+  "MPL-2.0",
 ]
 confidence-threshold = 0.9
 
