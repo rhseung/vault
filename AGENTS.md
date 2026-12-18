@@ -129,7 +129,8 @@ core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`
 
 ### 커밋과 PR
 
-- main에 직접 푸시하지 않는다. 브랜치(`feat/...`, `fix/...`, `chore/...`, `docs/...`)에서 PR을 열고 스쿼시 머지한다. 자동 머지를 걸어 둔다.
+- main에 직접 푸시하지 않는다. 브랜치(`feat/...`, `fix/...`, `chore/...`, `docs/...`)에서 PR을 열고 스쿼시 머지한다.
+- 머지는 저장소 주인이 허용한 뒤에만 한다. 에이전트는 자동 머지를 걸지 않는다. PR을 열면 CI를 통과시키고, Copilot 리뷰 지적은 확인해서 맞는 것은 고치고 아닌 것은 이유를 답한 뒤, 머지 대기 상태로 두고 기다린다.
 - 커밋과 PR 제목은 영어 Conventional 형식이다: `feat(core): derive master key`, `fix(extension): ...`, `docs: ...`, `chore: ...`. scope는 `area/*` 라벨 이름을 쓴다. PR 제목이 스쿼시 커밋 제목이 된다.
 - 커밋 작성자는 저장소 주인(`Hyunseung Ryu <ryu@rhseung.me>`)이다. AI 공동 작성자 줄(`Co-Authored-By`)이나 세션 링크를 넣지 않는다.
 - PR 본문은 한국어로 쓰고 `.github/pull_request_template.md`를 따른다. 이슈는 `Closes #N`으로 닫는다. 기능은 번호만 쓰지 않고 이름과 함께 쓴다("마스터 키 유도(#12)").
