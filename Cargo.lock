@@ -1542,6 +1542,8 @@ dependencies = [
 name = "vault-ffi"
 version = "0.0.0"
 dependencies = [
+ "getrandom",
+ "rand_core",
  "serde_json",
  "thiserror",
  "uniffi",
