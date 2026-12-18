@@ -58,10 +58,15 @@ pub fn set(options: &SetOptions<'_>) -> Result<ExitCode, Failure> {
     let project =
         find(&cwd)?.ok_or_else(|| Failure::Usage(format!("no {} here or above", manifest::FILE)))?;
     let name = options.name;
-    let valid = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+    let valid = name
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     if !valid {
-        return Err(Failure::Usage(format!("`{name}` is not an environment variable name")));
+        return Err(Failure::Usage(format!(
+            "`{name}` is not an environment variable name"
+        )));
     }
     let existing = project
         .manifest
