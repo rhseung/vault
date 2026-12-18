@@ -258,7 +258,13 @@ enum ItemEditing {
         for field in draft.fields {
             if field.isNew {
                 guard !field.label.isEmpty || !field.value.isEmpty else { continue }
-                let input = AddField(item: detail.id, label: field.label, value: field.value, concealed: field.concealed)
+                let input = AddField(
+                    item: detail.id,
+                    kind: field.concealed ? "concealed" : "text",
+                    label: field.label,
+                    value: field.value,
+                    concealed: field.concealed
+                )
                 record(try engine.run("item.add-field", input: input).effects)
                 continue
             }
@@ -283,6 +289,7 @@ enum ItemEditing {
 
     private struct AddField: Encodable {
         let item: String
+        let kind: String
         let label: String
         let value: String
         let concealed: Bool
