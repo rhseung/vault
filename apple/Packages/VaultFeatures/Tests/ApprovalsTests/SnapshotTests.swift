@@ -18,8 +18,10 @@ import VaultUI
                 + #""command":"pnpm dev"}"#
         ),
         try request(#"{"id":"b2","kind":"op","agent":"codex","at_ms":1,"op":"item.create","title":"Stripe","fields":["password"]}"#),
-        try request(#"{"id":"c3","kind":"secret","agent":"claude-code","at_ms":1,"name":"SENTRY_DSN","#
-            + #""description":"에러 수집","project":"/Users/me/dev/folio"}"#),
+        try request(
+            #"{"id":"c3","kind":"secret","agent":"claude-code","at_ms":1,"name":"SENTRY_DSN","#
+                + #""description":"에러 수집","project":"/Users/me/dev/folio"}"#
+        ),
     ]
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"

@@ -14,12 +14,21 @@ import VaultUI
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let now = Date().timeIntervalSince1970 * 1000
     let entries = [
-        try entry(0, #"{"at_ms":\#(now - 60_000),"agent":"claude-code","op":"daemon.use","#
-            + #""outcome":"ok","detail":{"secrets":["OPENAI_API_KEY"]}}"#),
-        try entry(1, #"{"at_ms":\#(now - 120_000),"agent":"codex","op":"daemon.use","outcome":"denied","#
-            + #""detail":{"secrets":["STRIPE_SECRET_KEY"]}}"#),
-        try entry(2, #"{"at_ms":\#(now - 600_000),"agent":null,"op":"ref.read","outcome":"ok","#
-            + #""detail":{"ref":"vault://dev/github/token"}}"#),
+        try entry(
+            0,
+            #"{"at_ms":\#(now - 60_000),"agent":"claude-code","op":"daemon.use","#
+                + #""outcome":"ok","detail":{"secrets":["OPENAI_API_KEY"]}}"#
+        ),
+        try entry(
+            1,
+            #"{"at_ms":\#(now - 120_000),"agent":"codex","op":"daemon.use","outcome":"denied","#
+                + #""detail":{"secrets":["STRIPE_SECRET_KEY"]}}"#
+        ),
+        try entry(
+            2,
+            #"{"at_ms":\#(now - 600_000),"agent":null,"op":"ref.read","outcome":"ok","#
+                + #""detail":{"ref":"vault://dev/github/token"}}"#
+        ),
     ]
     let grant = JSONValue.object([
         "id": .string("g1"),
