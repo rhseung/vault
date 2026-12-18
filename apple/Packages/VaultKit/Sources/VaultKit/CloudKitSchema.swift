@@ -1,0 +1,31 @@
+import VaultCore
+
+// 레코드 이름은 무작위 ID이고, 값은 모두 vault-core가 만든 암호문 바이트다. CloudKit encryptedValues는 쓰지 않는다.
+public enum CloudKitSchema {
+    public static let container = "iCloud.me.rhseung.vault"
+
+    public enum RecordType: String, CaseIterable, Sendable {
+        case keyBundle = "KeyBundle"
+        case recoverySlot = "RecoverySlot"
+        case account = "Account"
+        case item = "Item"
+        case attachment = "Attachment"
+        case device = "Device"
+        case approval = "Approval"
+        case tombstone = "Tombstone"
+
+        public var fields: [String] {
+            switch self {
+            case .keyBundle, .recoverySlot, .device, .approval: ["layout", "sealed"]
+            case .account: ["exchangeKey", "signingKey"]
+            case .item: ["schema", "key", "content"]
+            case .attachment: ["item", "content"]
+            case .tombstone: ["deletedAt"]
+            }
+        }
+    }
+
+    public static func zoneName(vault: String) -> String {
+        VaultCore.zoneName(vault: vault)
+    }
+}
