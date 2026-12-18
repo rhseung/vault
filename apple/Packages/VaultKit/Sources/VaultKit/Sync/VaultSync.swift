@@ -83,6 +83,8 @@ public actor VaultSync: CKSyncEngineDelegate {
 
     // MARK: CKSyncEngineDelegate
 
+    // 프로토콜이 async를 요구한다. 안에서 하는 일은 모두 이 액터 안의 동기 작업이다.
+    // swiftlint:disable:next async_without_await
     public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
         switch event {
         case .stateUpdate(let update):
@@ -94,22 +96,30 @@ public actor VaultSync: CKSyncEngineDelegate {
                 cache.removeAll()
             }
         case .fetchedRecordZoneChanges(let changes):
-            for modification in changes.modifications {
-                receive(modification.record)
-            }
-            for deletion in changes.deletions {
-                cache.remove(deletion.recordID.recordName)
-                try? handle.core.forgetItem(id: deletion.recordID.recordName)
-            }
+            fetched(changes)
         case .sentRecordZoneChanges(let sent):
-            for record in sent.savedRecords {
-                try? cache.store(systemFieldsOf: record)
-            }
-            for failure in sent.failedRecordSaves {
-                failed(failure, syncEngine: syncEngine)
-            }
+            sentChanges(sent, syncEngine: syncEngine)
         default:
             break
+        }
+    }
+
+    private func fetched(_ changes: CKSyncEngine.Event.FetchedRecordZoneChanges) {
+        for modification in changes.modifications {
+            receive(modification.record)
+        }
+        for deletion in changes.deletions {
+            cache.remove(deletion.recordID.recordName)
+            try? handle.core.forgetItem(id: deletion.recordID.recordName)
+        }
+    }
+
+    private func sentChanges(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, syncEngine: CKSyncEngine) {
+        for record in sent.savedRecords {
+            try? cache.store(systemFieldsOf: record)
+        }
+        for failure in sent.failedRecordSaves {
+            failed(failure, syncEngine: syncEngine)
         }
     }
 
