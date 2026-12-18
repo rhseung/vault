@@ -1,0 +1,38 @@
+id = "api-token"
+icon = "chevron.left.forwardslash.chevron.right"
+name = { ko = "API 토큰", en = "API token" }
+cxf = ["api-key", "note"]
+
+[[fields]]
+id = "service"
+kind = "text"
+label = { ko = "서비스", en = "Service" }
+
+[[fields]]
+id = "token"
+kind = "concealed"
+cxf = "api-key.key"
+label = { ko = "토큰", en = "Token" }
+
+[[fields]]
+id = "scopes"
+kind = "text"
+label = { ko = "범위", en = "Scopes" }
+
+[[fields]]
+id = "expiry-date"
+kind = "date"
+cxf = "api-key.expiryDate"
+label = { ko = "만료일", en = "Expires" }
+
+[[fields]]
+id = "url"
+kind = "url"
+cxf = "api-key.url"
+label = { ko = "발급 URL", en = "Issued at" }
+
+[[fields]]
+id = "notes"
+kind = "multiline"
+cxf = "note.content"
+label = { ko = "메모", en = "Notes" }

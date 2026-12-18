@@ -16,7 +16,7 @@ pub use env::{Caller, Env};
 pub use error::OpError;
 pub use field_kind::{FieldKind, MergeRule};
 pub use fill_kind::FillKindSpec;
-pub use item_type::{FieldSpec, ItemTypeSpec, Text};
+pub use item_type::{FieldSpec, ItemTypeSpec, SectionSpec, Text};
 pub use op::{Access, Change, OpKind, OpSpec, Outcome, decode_input};
 pub use policy::AgentPolicy;
 
