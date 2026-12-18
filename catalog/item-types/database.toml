@@ -1,0 +1,114 @@
+id = "database"
+icon = "cylinder"
+name = { ko = "데이터베이스", en = "Database" }
+cxf = ["custom-fields", "note"]
+
+[[sections]]
+id = "ssl"
+label = { ko = "SSL", en = "SSL" }
+
+[[sections]]
+id = "ssh"
+label = { ko = "SSH 터널", en = "SSH tunnel" }
+
+[[fields]]
+id = "engine"
+kind = "choice"
+label = { ko = "종류", en = "Engine" }
+
+[[fields]]
+id = "environment"
+kind = "choice"
+label = { ko = "환경", en = "Environment" }
+
+[[fields]]
+id = "host"
+kind = "text"
+label = { ko = "호스트", en = "Host" }
+
+[[fields]]
+id = "port"
+kind = "number"
+label = { ko = "포트", en = "Port" }
+
+[[fields]]
+id = "user"
+kind = "username"
+fill = "username"
+label = { ko = "사용자", en = "User" }
+
+[[fields]]
+id = "password"
+kind = "password"
+fill = "current-password"
+label = { ko = "비밀번호", en = "Password" }
+
+[[fields]]
+id = "database"
+kind = "text"
+label = { ko = "DB 이름", en = "Database" }
+
+[[fields]]
+id = "path"
+kind = "text"
+label = { ko = "소켓 또는 파일 경로", en = "Socket or file path" }
+
+[[fields]]
+id = "ssl-mode"
+kind = "choice"
+section = "ssl"
+label = { ko = "SSL 모드", en = "SSL mode" }
+
+[[fields]]
+id = "ca-certificate"
+kind = "file"
+section = "ssl"
+label = { ko = "CA 인증서", en = "CA certificate" }
+
+[[fields]]
+id = "client-certificate"
+kind = "file"
+section = "ssl"
+label = { ko = "클라이언트 인증서", en = "Client certificate" }
+
+[[fields]]
+id = "client-key"
+kind = "file"
+section = "ssl"
+label = { ko = "클라이언트 키", en = "Client key" }
+
+[[fields]]
+id = "ssh-host"
+kind = "text"
+section = "ssh"
+label = { ko = "호스트", en = "Host" }
+
+[[fields]]
+id = "ssh-port"
+kind = "number"
+section = "ssh"
+label = { ko = "포트", en = "Port" }
+
+[[fields]]
+id = "ssh-user"
+kind = "username"
+section = "ssh"
+label = { ko = "사용자", en = "User" }
+
+[[fields]]
+id = "ssh-password"
+kind = "password"
+section = "ssh"
+label = { ko = "비밀번호", en = "Password" }
+
+[[fields]]
+id = "ssh-key"
+kind = "reference"
+section = "ssh"
+label = { ko = "SSH 키", en = "SSH key" }
+
+[[fields]]
+id = "notes"
+kind = "multiline"
+cxf = "note.content"
+label = { ko = "메모", en = "Notes" }

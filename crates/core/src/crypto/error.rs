@@ -14,4 +14,6 @@ pub enum CryptoError {
     Decrypt,
     #[error("the key is malformed")]
     InvalidKey,
+    #[error("signature does not verify")]
+    Signature,
 }

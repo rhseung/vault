@@ -3,16 +3,161 @@
 :root {
   --color-accent: #1F7A63;
   --color-accent-icon: #1F8A6B;
+  --color-accent-soft: #1F7A631A;
+  --color-accent-text: #165C4A;
+  --color-background: #F4F3F0;
+  --color-card: #FFFFFF;
+  --color-danger: #A3341A;
+  --color-danger-soft: #FBE4DD;
+  --color-fill: #EEECE7;
+  --color-on-accent: #FFFFFF;
+  --color-outline: #D6D2CA;
+  --color-selection: #28262212;
+  --color-separator: #E3E0D9;
+  --color-sidebar: #ECEAE5EB;
+  --color-sidebar-edge: #28262214;
+  --color-success: #1E7D4F;
+  --color-success-soft: #E1F2E9;
+  --color-text: #1F1E1C;
+  --color-text-secondary: #5E5A54;
+  --color-text-tertiary: #736E66;
+  --color-toast: #FAF9F7F7;
+  --color-warning: #8A4B00;
+  --color-warning-soft: #FBEBD6;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --font-mono: "Paper Mono", ui-monospace, monospace;
+  --font-body-size: 13px;
+  --font-body-weight: 400;
+  --font-body-strong-size: 13px;
+  --font-body-strong-weight: 600;
+  --font-code-size: 12px;
+  --font-code-weight: 400;
+  --font-group-size: 12px;
+  --font-group-weight: 600;
+  --font-item-title-size: 20px;
+  --font-item-title-weight: 700;
+  --font-label-size: 11px;
+  --font-label-weight: 600;
+  --font-number-size: 17px;
+  --font-number-weight: 400;
+  --font-secondary-size: 12px;
+  --font-secondary-weight: 400;
+  --font-title-size: 22px;
+  --font-title-weight: 700;
+  --space-grid: 4px;
+  --space-group-gap: 6px;
   --space-list-gap: 4px;
+  --space-list-item-horizontal: 8px;
+  --space-list-item-vertical: 6px;
   --space-list-padding: 4px;
   --space-row: 52px;
+  --space-row-action-gap: 2px;
+  --space-row-label-gap: 2px;
+  --space-row-leading: 14px;
+  --space-row-trailing: 8px;
+  --space-row-vertical: 8px;
+  --space-section-gap: 18px;
+  --space-toolbar: 44px;
+  --size-control: 28px;
+  --size-list-icon: 28px;
+  --size-lock-field: 36px;
+  --size-sidebar: 184px;
+  --size-sidebar-row: 28px;
+  --size-tag: 20px;
+  --size-toast: 36px;
+  --size-window-height: 620px;
+  --size-window-min-height: 480px;
+  --size-window-min-width: 720px;
+  --size-window-width: 960px;
+  --radius-card: 12px;
+  --radius-field: 8px;
+  --radius-list-icon: 7px;
+  --radius-list-item: 8px;
+  --radius-menu-item: 6px;
   --radius-panel: 14px;
-  --radius-row: 10px;
+  --radius-sidebar: 10px;
+  --radius-window: 18px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --color-accent: #3FC49A;
     --color-accent-icon: #3FC49A;
+    --color-accent-soft: #3FC49A24;
+    --color-accent-text: #6FD8B2;
+    --color-background: #1A1917;
+    --color-card: #242321;
+    --color-danger: #F28C70;
+    --color-danger-soft: #F28C7024;
+    --color-fill: #2F2D2A;
+    --color-on-accent: #0B2E22;
+    --color-outline: #4A4741;
+    --color-selection: #FFFFFF14;
+    --color-separator: #383632;
+    --color-sidebar: #2A2826EB;
+    --color-sidebar-edge: #FFFFFF14;
+    --color-success: #5CCB91;
+    --color-success-soft: #5CCB9124;
+    --color-text: #F2F0EC;
+    --color-text-secondary: #B5AFA6;
+    --color-text-tertiary: #938D84;
+    --color-toast: #2F2D2AF7;
+    --color-warning: #F0A85A;
+    --color-warning-soft: #F0A85A24;
   }
+}
+
+.text-body {
+  font-family: var(--font-sans);
+  font-size: var(--font-body-size);
+  font-weight: var(--font-body-weight);
+}
+
+.text-body-strong {
+  font-family: var(--font-sans);
+  font-size: var(--font-body-strong-size);
+  font-weight: var(--font-body-strong-weight);
+}
+
+.text-code {
+  font-family: var(--font-mono);
+  font-size: var(--font-code-size);
+  font-weight: var(--font-code-weight);
+}
+
+.text-group {
+  font-family: var(--font-sans);
+  font-size: var(--font-group-size);
+  font-weight: var(--font-group-weight);
+}
+
+.text-item-title {
+  font-family: var(--font-sans);
+  font-size: var(--font-item-title-size);
+  font-weight: var(--font-item-title-weight);
+}
+
+.text-label {
+  font-family: var(--font-sans);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+}
+
+.text-number {
+  font-family: var(--font-sans);
+  font-size: var(--font-number-size);
+  font-weight: var(--font-number-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.text-secondary {
+  font-family: var(--font-sans);
+  font-size: var(--font-secondary-size);
+  font-weight: var(--font-secondary-weight);
+}
+
+.text-title {
+  font-family: var(--font-sans);
+  font-size: var(--font-title-size);
+  font-weight: var(--font-title-weight);
 }

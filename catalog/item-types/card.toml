@@ -1,33 +1,49 @@
 id = "card"
-cxf = "credit-card"
 icon = "creditcard"
 name = { ko = "카드", en = "Card" }
-
-[[fields]]
-id = "number"
-kind = "card-number"
-fill = "cc-number"
-label = { ko = "카드 번호", en = "Number" }
+cxf = ["credit-card", "note"]
 
 [[fields]]
 id = "holder"
 kind = "text"
 fill = "cc-name"
-label = { ko = "소유자", en = "Cardholder" }
+cxf = "credit-card.fullName"
+label = { ko = "명의", en = "Cardholder" }
+
+[[fields]]
+id = "number"
+kind = "card-number"
+fill = "cc-number"
+cxf = "credit-card.number"
+label = { ko = "카드 번호", en = "Number" }
 
 [[fields]]
 id = "expiry"
 kind = "month-year"
 fill = "cc-exp"
+cxf = "credit-card.expiryDate"
 label = { ko = "유효 기간", en = "Expiry" }
 
 [[fields]]
 id = "code"
 kind = "concealed"
 fill = "cc-csc"
+cxf = "credit-card.verificationNumber"
 label = { ko = "CVC", en = "Security code" }
+
+[[fields]]
+id = "issuer"
+kind = "text"
+label = { ko = "카드사", en = "Issuer" }
 
 [[fields]]
 id = "pin"
 kind = "pin"
+cxf = "credit-card.pin"
 label = { ko = "비밀번호 앞 두 자리", en = "PIN" }
+
+[[fields]]
+id = "notes"
+kind = "multiline"
+cxf = "note.content"
+label = { ko = "메모", en = "Notes" }

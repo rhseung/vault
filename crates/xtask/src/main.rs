@@ -39,7 +39,7 @@ fn generate(check: bool) -> Result<(), Box<dyn Error>> {
             tokens::css(&tokens),
         ),
         (
-            root.join("apple/Packages/VaultUI/Sources/VaultUI/generated/Tokens.swift"),
+            root.join("apple/Packages/VaultUI/Sources/VaultUI/Tokens/generated/Tokens.swift"),
             tokens::swift(&tokens),
         ),
     ];

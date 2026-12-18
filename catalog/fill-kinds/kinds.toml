@@ -31,3 +31,47 @@ en = ["expiry", "expiration"]
 [cc-csc]
 ko = ["CVC", "보안 코드"]
 en = ["cvc", "cvv", "security code"]
+
+[family-name]
+ko = ["성"]
+en = ["last name", "family name", "surname"]
+
+[given-name]
+ko = ["이름"]
+en = ["first name", "given name"]
+
+[bday]
+ko = ["생년월일", "생일"]
+en = ["birthday", "date of birth"]
+
+[tel]
+ko = ["휴대폰", "휴대폰 번호", "전화번호", "연락처"]
+en = ["phone", "mobile", "telephone"]
+
+[email]
+ko = ["이메일", "이메일 주소"]
+en = ["email", "e-mail"]
+
+[postal-code]
+ko = ["우편번호"]
+en = ["zip", "postal code", "postcode"]
+
+[street-address]
+ko = ["주소", "도로명 주소"]
+en = ["address", "street address"]
+
+[address-line2]
+ko = ["상세주소", "나머지 주소"]
+en = ["address line 2", "apartment", "suite"]
+
+[rrn-front]
+ko = ["주민등록번호 앞자리", "생년월일 6자리"]
+en = ["resident registration number"]
+
+[rrn-back]
+ko = ["주민등록번호 뒷자리"]
+en = ["resident registration number"]
+
+[bank-account]
+ko = ["계좌번호", "환불 계좌"]
+en = ["account number", "bank account"]

@@ -1,0 +1,124 @@
+import SwiftUI
+
+public struct ListSurface<Content: View>: View {
+    private let content: Content
+
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(spacing: Tokens.Space.listGap) {
+            content
+        }
+        .padding(Tokens.Space.listPadding)
+        .cardSurface()
+    }
+}
+
+public struct ListRow<Icon: View>: View {
+    private let title: String
+    private let subtitle: String?
+    private let selected: Bool
+    private let icon: Icon
+
+    public init(_ title: String, subtitle: String? = nil, selected: Bool = false, @ViewBuilder icon: () -> Icon) {
+        self.title = title
+        self.subtitle = subtitle
+        self.selected = selected
+        self.icon = icon()
+    }
+
+    public var body: some View {
+        HStack(spacing: Tokens.Space.listItemHorizontal + 2) {
+            icon
+                .frame(width: Tokens.Size.listIcon, height: Tokens.Size.listIcon)
+                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .tokenFont(Tokens.Fonts.bodyStrong)
+                    .foregroundStyle(.token(selected ? Tokens.Colors.accentText : Tokens.Colors.text))
+                if let subtitle {
+                    Text(subtitle)
+                        .tokenFont(Tokens.Fonts.secondary)
+                        .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, Tokens.Space.listItemHorizontal)
+        .padding(.vertical, Tokens.Space.listItemVertical)
+        .background(
+            selected ? AnyShapeStyle(.token(Tokens.Colors.accentSoft)) : AnyShapeStyle(.clear),
+            in: RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+public struct MonogramIcon: View {
+    private let text: String
+    private let background: SwiftUI.Color
+    private let foreground: SwiftUI.Color
+
+    public init(_ text: String, background: SwiftUI.Color, foreground: SwiftUI.Color = .white) {
+        self.text = text
+        self.background = background
+        self.foreground = foreground
+    }
+
+    public var body: some View {
+        Text(text.prefix(1))
+            .tokenFont(Tokens.Fonts.bodyStrong)
+            .foregroundStyle(foreground)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(background)
+            .accessibilityHidden(true)
+    }
+}
+
+public struct MenuRow: View {
+    private let title: String
+    private let systemImage: String?
+    private let trailing: String?
+
+    public init(_ title: String, systemImage: String? = nil, trailing: String? = nil) {
+        self.title = title
+        self.systemImage = systemImage
+        self.trailing = trailing
+    }
+
+    public var body: some View {
+        HStack(spacing: Tokens.Space.listItemHorizontal) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                    .frame(width: 16)
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .tokenFont(Tokens.Fonts.body)
+                .foregroundStyle(.token(Tokens.Colors.text))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let trailing {
+                Text(trailing)
+                    .tokenFont(Tokens.Fonts.secondary)
+                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
+            }
+        }
+        .lineLimit(1)
+        .padding(.horizontal, Tokens.Space.listItemHorizontal)
+        .frame(height: Tokens.Size.sidebarRow)
+        .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.menuItem, style: .continuous))
+    }
+}
+
+public struct MenuDivider: View {
+    public init() {}
+
+    public var body: some View {
+        Hairline().padding(.horizontal, Tokens.Space.listItemHorizontal - 2)
+    }
+}
