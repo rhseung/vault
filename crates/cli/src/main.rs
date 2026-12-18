@@ -5,6 +5,7 @@ mod commands;
 mod config;
 mod discover;
 mod env;
+mod export;
 mod generate;
 mod grant;
 mod import;
@@ -79,6 +80,7 @@ fn main() -> ExitCode {
         Some(("import", sub)) if matches!(sub.subcommand_name(), Some("file" | "formats")) => {
             import_command(sub)
         }
+        Some(("export", sub)) if sub.subcommand_name() == Some("csv") => export_command(sub),
         Some(("audit", sub)) => audit::run(&audit::Options {
             since: sub.get_one::<String>("since").map(String::as_str),
             agent: sub.get_one::<String>("agent").map(String::as_str),
@@ -161,6 +163,15 @@ fn generate_command(sub: &clap::ArgMatches) -> ExitCode {
         json: sub.get_flag("json"),
         no_newline: sub.get_flag("no-newline"),
     })
+}
+
+fn export_command(matches: &clap::ArgMatches) -> ExitCode {
+    let csv = matches.subcommand_matches("csv");
+    export::csv(
+        csv.and_then(|m| m.get_one::<String>("output"))
+            .map(String::as_str),
+        csv.is_some_and(|m| m.get_flag("force")),
+    )
 }
 
 fn import_command(matches: &clap::ArgMatches) -> ExitCode {
