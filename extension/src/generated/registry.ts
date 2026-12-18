@@ -50,13 +50,13 @@ export const OPS = [
     "summary": "Move a section"
   },
   {
-    "access": "write",
+    "access": "destroy",
     "id": "item.remove-field",
     "kind": "action",
     "summary": "Remove a field from an item"
   },
   {
-    "access": "write",
+    "access": "destroy",
     "id": "item.remove-section",
     "kind": "action",
     "summary": "Remove a section and the fields in it"
@@ -68,7 +68,7 @@ export const OPS = [
     "summary": "Read the value a vault:// reference points to"
   },
   {
-    "access": "write",
+    "access": "destroy",
     "id": "ref.write",
     "kind": "action",
     "summary": "Replace the value a vault:// reference points to"

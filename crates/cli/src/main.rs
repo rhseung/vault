@@ -2,6 +2,7 @@ mod agent;
 mod client;
 mod commands;
 mod config;
+mod discover;
 mod env;
 mod grant;
 mod mcp;
@@ -11,7 +12,7 @@ mod refs;
 mod schema;
 mod session;
 
-use std::io;
+use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -24,9 +25,26 @@ use crate::commands::InputError;
 fn main() -> ExitCode {
     let matches = match commands::command().try_get_matches() {
         Ok(matches) => matches,
-        Err(error) => {
+        Err(error) if !error.use_stderr() => {
             let _ = error.print();
-            return ExitCode::from(if error.use_stderr() { 2 } else { 0 });
+            return ExitCode::SUCCESS;
+        }
+        Err(error) if io::stderr().is_terminal() => {
+            let _ = error.print();
+            return ExitCode::from(2);
+        }
+        Err(error) => {
+            let rendered = error.render().to_string();
+            let message = rendered
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .trim_start_matches("error: ");
+            let mut body = output::error_body("usage", message);
+            if let Some(similar) = rendered.lines().find(|l| l.contains("similar")) {
+                body.insert("suggestion".into(), similar.trim().into());
+            }
+            return output::fail_with(&body, 2);
         }
     };
     match matches.subcommand() {
@@ -52,7 +70,8 @@ fn main() -> ExitCode {
         Some(("activate", sub)) => env::activate(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("deactivate", sub)) => env::deactivate(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("hook-env", sub)) => env::hook_env(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
-        Some(("docs", _)) => agent::docs(),
+        Some(("docs", sub)) => agent::docs(arg(sub, "topic")),
+        Some((name @ ("cli" | "commands" | "approval" | "request"), sub)) => discovery(name, sub),
         Some(("agent", sub)) => match sub.subcommand() {
             Some(("setup", setup)) => agent::setup(arg(setup, "agent"), !setup.get_flag("no-grant"))
                 .unwrap_or_else(refs::Failure::exit),
@@ -92,6 +111,30 @@ fn main() -> ExitCode {
 
 fn arg<'a>(matches: &'a clap::ArgMatches, name: &str) -> &'a str {
     matches.get_one::<String>(name).map_or("", String::as_str)
+}
+
+fn discovery(name: &str, matches: &clap::ArgMatches) -> ExitCode {
+    match (name, matches.subcommand()) {
+        ("cli", Some(("search", search))) => {
+            let query: Vec<&str> = search
+                .get_many::<String>("query")
+                .into_iter()
+                .flatten()
+                .map(String::as_str)
+                .collect();
+            output::print(&discover::search(&query.join(" "), 5))
+        }
+        ("commands", _) => output::print(&discover::tree()),
+        ("request", _) => session::request_secret(
+            arg(matches, "name"),
+            matches.get_one::<String>("description").map(String::as_str),
+        ),
+        ("approval", Some(("wait", wait))) => session::wait_approval(
+            arg(wait, "id"),
+            Duration::from_secs(wait.get_one::<u64>("timeout").copied().unwrap_or(120)),
+        ),
+        _ => output::fail("usage", "unknown command", 2),
+    }
 }
 
 fn env_command(matches: &clap::ArgMatches) -> Result<ExitCode, refs::Failure> {
@@ -143,10 +186,27 @@ fn run(matches: &clap::ArgMatches) -> ExitCode {
         Err(InputError::Json(name)) => return output::fail("usage", &format!("--{name} takes JSON"), 2),
         Err(InputError::Stdin) => return output::fail("usage", "stdin must be a JSON object", 2),
     };
-    let request = Request {
-        op: id,
-        input,
-        caller: client::caller(),
+    let dry_run = leaf.try_get_one::<bool>(commands::DRY_RUN).ok().flatten() == Some(&true);
+    let force = leaf.try_get_one::<bool>(commands::FORCE).ok().flatten() == Some(&true);
+    if spec.access == registry::Access::Destroy && !force && !dry_run {
+        return output::fail(
+            "force_required",
+            &format!("{id} deletes or overwrites; nothing changed"),
+            2,
+        );
+    }
+    let request = if dry_run {
+        Request {
+            op: "daemon.dry-run".into(),
+            input: serde_json::json!({ "op": id, "input": input }),
+            caller: client::caller(),
+        }
+    } else {
+        Request {
+            op: id,
+            input,
+            caller: client::caller(),
+        }
     };
     match Socket::from_env().and_then(|mut socket| socket.send(&request)) {
         Ok(response) => output::response(response),

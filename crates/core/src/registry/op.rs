@@ -18,6 +18,8 @@ pub enum OpKind {
 pub enum Access {
     Read,
     Write,
+    // 지우거나 덮어써서 되돌릴 수 없는 쓰기. CLI는 --force를, MCP는 destructiveHint를 붙인다.
+    Destroy,
     Reveal,
 }
 
@@ -60,13 +62,13 @@ impl OpSpec {
                         op: self.id.to_owned(),
                     });
                 }
-                Access::Write if !env.approved => {
+                Access::Write | Access::Destroy if !env.approved => {
                     return Err(OpError::NeedsApproval(ApprovalRequest {
                         op: self.id.to_owned(),
                         caller: env.caller.clone(),
                     }));
                 }
-                Access::Read | Access::Write => {}
+                Access::Read | Access::Write | Access::Destroy => {}
             }
         }
         let mut outcome = (self.call)(state, input, env)?;

@@ -3,15 +3,20 @@ use std::io::{self, IsTerminal, Read};
 
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use serde_json::Value;
-use vault_core::registry::{self, OpSpec};
+use vault_core::registry::{self, Access, OpSpec};
 
 use crate::schema::{self, Property, Shape};
+
+pub const DRY_RUN: &str = "dry-run";
+pub const FORCE: &str = "force";
 
 pub fn command() -> Command {
     let mut root = Command::new("vault")
         .about("Secrets for people and agents")
         .version(env!("CARGO_PKG_VERSION"))
         .subcommand_required(true)
+        .after_help("Find a command for what you want to do: vault cli search \"<what you want>\"")
+        .subcommands(discovery_commands())
         .subcommand(
             Command::new("schema")
                 .about("Print the input and output JSON Schema of one op, or every op")
@@ -27,18 +32,12 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(grant_command())
-        .subcommand(Command::new("docs").about("Print the agent guide that vault agent setup installs as a skill"))
         .subcommand(
-            Command::new("agent")
-                .about("Connect a coding agent to this project's secrets")
-                .subcommand_required(true)
-                .subcommand(
-                    Command::new("setup")
-                        .arg(Arg::new("agent").required(true))
-                        .arg(Arg::new("no-grant").long("no-grant").action(ArgAction::SetTrue)),
-                )
-                .subcommand(Command::new("hook").hide(true)),
+            Command::new("docs")
+                .about("Print built-in docs: agent (the guide vault agent setup installs), grant, policy, vault-toml, exit-codes")
+                .arg(Arg::new("topic").default_value("agent")),
         )
+        .subcommand(agent_command())
         .subcommand(
             Command::new("read")
                 .about("Print the value a vault:// reference points to")
@@ -113,6 +112,22 @@ fn op_command(spec: &OpSpec) -> Command {
     let name = spec.id.rsplit('.').next().unwrap_or(spec.id).to_owned();
     let input = (spec.input_schema)().to_value();
     let mut command = Command::new(name).about(spec.summary);
+    if matches!(spec.access, Access::Write | Access::Destroy) {
+        command = command.arg(
+            Arg::new(DRY_RUN)
+                .long(DRY_RUN)
+                .action(ArgAction::SetTrue)
+                .help("Show what would change without changing it"),
+        );
+    }
+    if spec.access == Access::Destroy {
+        command = command.arg(
+            Arg::new(FORCE)
+                .long(FORCE)
+                .action(ArgAction::SetTrue)
+                .help("Delete or overwrite; without it nothing changes"),
+        );
+    }
     for prop in schema::properties(&input).into_iter().filter(|p| !p.secret) {
         let arg = Arg::new(prop.name.clone()).long(prop.name.replace('_', "-"));
         command = command.arg(match prop.shape {
@@ -194,6 +209,41 @@ fn secret_values(props: &[Property]) -> Result<Vec<(String, Value)>, InputError>
         .collect())
 }
 
+fn discovery_commands() -> [Command; 4] {
+    [
+        Command::new("request")
+            .about("Ask the person to add a missing secret in Vault; you only learn that it was saved")
+            .arg(Arg::new("name").required(true))
+            .arg(Arg::new("description").long("description")),
+        Command::new("cli")
+            .about("Find commands by what they do")
+            .subcommand_required(true)
+            .subcommand(
+                Command::new("search")
+                    .about("List the five commands that best match a task, as JSON")
+                    .arg(Arg::new("query").required(true).num_args(1..)),
+            ),
+        Command::new("commands")
+            .about("Print every command with its arguments as JSON")
+            .arg(Arg::new("json").long("json").action(ArgAction::SetTrue)),
+        Command::new("approval")
+            .about("Wait for the person to answer a request in Vault")
+            .subcommand_required(true)
+            .subcommand(
+                Command::new("wait")
+                    .about("Wait for an approval_id to be approved or denied")
+                    .arg(Arg::new("id").required(true))
+                    .arg(
+                        Arg::new("timeout")
+                            .long("timeout")
+                            .value_name("SECONDS")
+                            .value_parser(clap::value_parser!(u64))
+                            .default_value("120"),
+                    ),
+            ),
+    ]
+}
+
 fn env_commands() -> [Command; 4] {
     let profile = || Arg::new("profile").short('p').long("profile");
     let shell_flag = || Arg::new("shell").long("shell").default_value("zsh");
@@ -232,12 +282,26 @@ fn env_commands() -> [Command; 4] {
     ]
 }
 
+fn agent_command() -> Command {
+    Command::new("agent")
+        .about("Connect a coding agent to this project's secrets")
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("setup")
+                .about("Register MCP, the skill, the hook and context for claude-code, codex or cursor")
+                .arg(Arg::new("agent").required(true))
+                .arg(Arg::new("no-grant").long("no-grant").action(ArgAction::SetTrue)),
+        )
+        .subcommand(Command::new("hook").hide(true))
+}
+
 fn grant_command() -> Command {
     Command::new("grant")
         .about("Let an agent use some secrets without asking each time")
         .subcommand_required(true)
         .subcommand(
             Command::new("add")
+                .about("Let an agent use secrets in this project without asking each time")
                 .arg(Arg::new("project").long("project").default_value("."))
                 .arg(Arg::new("agent").long("agent").required(true))
                 .arg(Arg::new("secrets").long("secrets").required(true))
@@ -245,8 +309,12 @@ fn grant_command() -> Command {
                 .arg(Arg::new("command").long("command").action(ArgAction::Append))
                 .arg(Arg::new("for").long("for").default_value("30d")),
         )
-        .subcommand(Command::new("ls"))
-        .subcommand(Command::new("revoke").arg(Arg::new("id").required(true)))
+        .subcommand(Command::new("ls").about("List active grants"))
+        .subcommand(
+            Command::new("revoke")
+                .about("Take a grant back now")
+                .arg(Arg::new("id").required(true)),
+        )
 }
 
 #[cfg(test)]

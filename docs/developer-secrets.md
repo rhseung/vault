@@ -138,6 +138,14 @@ SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제�
 
 명령마다 Rust에서 입력·출력 타입을 한 번 정의하고(`schemars`), 거기서 CLI 플래그, `vault schema` 출력, MCP 도구 정의, 검색 색인, 내장 문서를 생성한다. CLI와 MCP 동작이 어긋나지 않는다. MCP 도구에는 `readOnlyHint`, `destructiveHint` 주석도 붙인다.
 
+#### 구현 메모
+
+- op의 `access`는 `read`, `write`, `destroy`, `reveal` 넷이다. `destroy`(필드·섹션 삭제, 참조 덮어쓰기)는 CLI에서 `--force` 없이는 `force_required`(종료 코드 2)로 끝나고, MCP 도구에는 `destructiveHint`가 붙는다. `write`와 `destroy` 명령에는 `--dry-run`이 있고, 데몬의 `daemon.dry-run`이 op를 실행만 해 보고 바뀔 항목의 id와 제목을 돌려준다.
+- 에이전트가 승인이 필요한 일을 하면 데몬이 요청을 남기고 `approval_id`를 돌려준다. `vault approval wait <id> --timeout N`(MCP `wait_for_approval`)은 승인 0, 거절 5, 만료 6, 시간 초과 4로 끝난다. 승인된 op는 데몬이 그때 실행하고 결과를 요청에 붙인다.
+- 앱은 `daemon.requests`로 대기 중인 요청(값 없이 이름만)을 보고 `daemon.decide {id, approve, scope: once|grant, for}`로 답한다. `once`는 10분짜리 한 번 쓰는 grant이고 디스크에 남기지 않는다. 요청은 1시간이 지나면 만료된다.
+- `vault cli search`는 명령 트리와 설명, 짧은 동의어 표로 점수를 매긴다. `vault commands --json`은 명령 트리, `vault docs <주제>`는 agent, grant, policy, vault-toml, exit-codes를 찍는다.
+- stderr가 터미널이 아니면 오류는 `{code, message, hint, retryable, docs}` 한 줄이고, clap 사용법 오류에는 `suggestion`이 붙는다.
+
 ### 4.3 에이전트 연결은 명령 하나로
 
 `vault agent setup claude-code`(또는 `codex`, `cursor`):

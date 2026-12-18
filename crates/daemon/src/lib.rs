@@ -12,12 +12,13 @@ use vault_core::crypto::{KeyBundle, RootKey};
 
 use vault_core::grants::grant::Grant;
 use vault_core::model::{Clock, Effect, ItemId, State};
-use vault_core::registry::{self, Caller, Env};
+use vault_core::registry::{self, Caller, Env, OpError};
 use vault_core::sync::receive::receive;
 use vault_core::sync::record::ItemRecord;
 use vault_core::wire::{ErrorCode, Request, Response};
 use zeroize::{Zeroize as _, Zeroizing};
 
+mod approvals;
 mod grants;
 mod peer;
 mod rng;
@@ -40,7 +41,7 @@ pub struct Daemon {
     revision: u64,
     grants: Vec<Grant>,
     grants_file: Option<PathBuf>,
-    requests: Vec<Value>,
+    approvals: Vec<approvals::Approval>,
     last_used_ms: u64,
     idle_lock_ms: u64,
 }
@@ -59,7 +60,7 @@ impl Daemon {
             revision: 0,
             grants: Vec::new(),
             grants_file: None,
-            requests: Vec::new(),
+            approvals: Vec::new(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
         }
@@ -85,6 +86,9 @@ impl Daemon {
     }
 
     pub fn handle(&mut self, request: Request, now_ms: u64, seed: [u8; 16]) -> Response {
+        if request.op == "daemon.dry-run" {
+            return self.dry_run(request, now_ms, seed);
+        }
         if let Some(control) = request.op.strip_prefix("daemon.") {
             return self.control(control, request.input, &request.caller, now_ms, seed);
         }
@@ -109,7 +113,11 @@ impl Daemon {
             caller: request.caller,
             approved: false,
         };
-        match spec.run(&self.state, request.input, &env) {
+        match spec.run(&self.state, request.input.clone(), &env) {
+            Err(OpError::NeedsApproval(_)) => {
+                let message = format!("{} needs approval in Vault", request.op);
+                self.ask_op(&request.op, request.input, env.caller, message, now_ms, seed)
+            }
             Ok(outcome) => {
                 for effect in &outcome.effects {
                     self.track(effect);
@@ -121,8 +129,57 @@ impl Daemon {
         }
     }
 
+    // 쓰는 op를 실행만 해 보고 상태에는 반영하지 않는다. 바뀔 항목의 id와 제목만 돌려준다.
+    fn dry_run(&mut self, request: Request, now_ms: u64, seed: [u8; 16]) -> Response {
+        let op = request
+            .input
+            .get("op")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let input = request.input.get("input").cloned().unwrap_or(Value::Null);
+        let Some(spec) = registry::op(&op) else {
+            return error(ErrorCode::UnknownOp, &format!("no op `{op}`"));
+        };
+        if !self.is_unlocked() {
+            return locked();
+        }
+        let env = Env {
+            now_ms,
+            device: self.clock.device().to_owned(),
+            hlc: self.clock.tick(now_ms),
+            seed,
+            caller: request.caller,
+            approved: false,
+        };
+        match spec.run(&self.state, input, &env) {
+            Ok(outcome) => {
+                let changes: Vec<Value> = outcome
+                    .effects
+                    .iter()
+                    .map(|effect| match effect {
+                        Effect::PutItem(item) => json!({
+                            "change": if self.state.item(&item.id).is_some() { "update" } else { "create" },
+                            "id": item.id.0,
+                            "title": item.title,
+                        }),
+                        Effect::DeleteItem { id } => json!({ "change": "delete", "id": id.0 }),
+                    })
+                    .collect();
+                Response::Ok(json!({ "dry_run": true, "op": op, "changes": changes }))
+            }
+            Err(OpError::NeedsApproval(_)) => {
+                Response::Ok(json!({ "dry_run": true, "op": op, "needs_approval": true }))
+            }
+            Err(e) => Response::from_error(&e),
+        }
+    }
+
     fn control(&mut self, op: &str, input: Value, caller: &Caller, now_ms: u64, seed: [u8; 16]) -> Response {
         if let Some(response) = self.grant_control(op, &input, caller, now_ms, seed) {
+            return response;
+        }
+        if let Some(response) = self.approval_control(op, &input, caller, now_ms, seed) {
             return response;
         }
         if matches!(caller, Caller::Agent { .. }) && matches!(op, "unlock" | "lock" | "changes") {

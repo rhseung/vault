@@ -57,6 +57,16 @@ fn agent_tools(get_secret: bool) -> Vec<Value> {
             },
         }),
     ];
+    tools.push(json!({
+        "name": "wait_for_approval",
+        "description": "Wait up to timeout_seconds (at most 60) for the person to answer a request. Returns its status: pending, approved, denied or expired.",
+        "inputSchema": {
+            "type": "object",
+            "properties": { "id": { "type": "string" }, "timeout_seconds": { "type": "integer", "minimum": 0, "maximum": 60 } },
+            "required": ["id"],
+        },
+        "annotations": { "readOnlyHint": true },
+    }));
     if get_secret {
         tools.push(json!({
             "name": "get_secret",
@@ -81,7 +91,7 @@ pub fn tools(get_secret: bool) -> Value {
             "outputSchema": (spec.output_schema)(),
             "annotations": {
                 "readOnlyHint": spec.access == Access::Read,
-                "destructiveHint": false,
+                "destructiveHint": spec.access == Access::Destroy,
             },
         })
     }));
@@ -124,7 +134,8 @@ impl<T: Transport> Server<T> {
         };
         match self.transport.send(&request) {
             Ok(Response::Ok(value)) => Ok(value),
-            Ok(Response::NeedsApproval { message, .. } | Response::Error { message, .. }) => Err(message),
+            Ok(response @ Response::NeedsApproval { .. }) => Err(approval_message(&response)),
+            Ok(Response::Error { message, .. }) => Err(message),
             Err(_) => Err("vaultd is not running".into()),
         }
     }
@@ -201,11 +212,22 @@ impl<T: Transport> Server<T> {
                 "content": [{ "type": "text", "text": value.to_string() }],
                 "structuredContent": value,
             }),
-            Ok(Response::NeedsApproval { message, .. } | Response::Error { message, .. }) => {
-                tool_error(&message)
-            }
+            Ok(response @ Response::NeedsApproval { .. }) => tool_error(&approval_message(&response)),
+            Ok(Response::Error { message, .. }) => tool_error(&message),
             Err(_) => tool_error("vaultd is not running"),
         }
+    }
+}
+
+fn approval_message(response: &Response) -> String {
+    match response {
+        Response::NeedsApproval {
+            message,
+            id: Some(id),
+            ..
+        } => format!("{message}. Tell the person what you need, then call wait_for_approval with id {id}."),
+        Response::NeedsApproval { message, .. } | Response::Error { message, .. } => message.clone(),
+        Response::Ok(_) => String::new(),
     }
 }
 

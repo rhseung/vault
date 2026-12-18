@@ -9,6 +9,7 @@ use vault_core::refs::read::locate;
 use vault_core::registry::{Address, AgentPolicy, Caller};
 use vault_core::wire::{ErrorCode, Response};
 
+use crate::approvals::{Pending, hex_id};
 use crate::{Daemon, error, locked};
 
 #[derive(serde::Deserialize)]
@@ -40,10 +41,18 @@ struct UseInput {
     entries: Vec<Wanted>,
 }
 
-fn needs_approval(op: &str, message: String) -> Response {
+fn needs_approval(op: &str, message: String, id: String) -> Response {
     Response::NeedsApproval {
         op: format!("daemon.{op}"),
         message,
+        id: Some(id),
+    }
+}
+
+fn object(value: &Value) -> serde_json::Map<String, Value> {
+    match value {
+        Value::Object(map) => map.clone(),
+        _ => serde_json::Map::new(),
     }
 }
 
@@ -62,7 +71,7 @@ impl Daemon {
         Ok(())
     }
 
-    fn save_grants(&self) -> io::Result<()> {
+    pub(crate) fn save_grants(&self) -> io::Result<()> {
         let Some(file) = &self.grants_file else {
             return Ok(());
         };
@@ -73,7 +82,8 @@ impl Daemon {
             .truncate(true)
             .mode(0o600)
             .open(&tmp)?;
-        serde_json::to_writer_pretty(&mut out, &self.grants)?;
+        let kept: Vec<&Grant> = self.grants.iter().filter(|g| !g.once).collect();
+        serde_json::to_writer_pretty(&mut out, &kept)?;
         std::fs::rename(tmp, file)
     }
 
@@ -91,12 +101,8 @@ impl Daemon {
                 "grants": self.grants.iter().filter(|g| g.is_active(now_ms)).collect::<Vec<_>>(),
             })),
             "grant.revoke" => self.revoke_grant(input),
-            "use" => self.use_secrets(input, caller, now_ms),
-            "request" => Ok(self.request(input, caller, now_ms)),
-            "requests" => match caller {
-                Caller::Human => Ok(json!({ "requests": self.requests })),
-                Caller::Agent { .. } => Err(error(ErrorCode::Denied, "only the Vault app can read requests")),
-            },
+            "use" => self.use_secrets(input, caller, now_ms, seed),
+            "request" => Ok(self.request(input, caller, now_ms, seed)),
             _ => return None,
         };
         Some(match response {
@@ -106,17 +112,23 @@ impl Daemon {
     }
 
     // grant를 만드는 것은 사람만 한다. 에이전트가 스스로 권한을 늘리지 못하게 승인으로 돌린다.
-    fn add_grant(
+    pub(crate) fn add_grant(
         &mut self,
         input: &Value,
         caller: &Caller,
         now_ms: u64,
         seed: [u8; 16],
     ) -> Result<Value, Response> {
+        let parsed: AddInput = parse(input)?;
         if let Caller::Agent { .. } = caller {
-            return Err(needs_approval("grant.add", "approve the grant in Vault".into()));
+            let id = self.ask(caller, Pending::Grant(input.clone()), object(input), now_ms, seed);
+            return Err(needs_approval(
+                "grant.add",
+                "approve the grant in Vault".into(),
+                id,
+            ));
         }
-        let input: AddInput = parse(input)?;
+        let input = parsed;
         let expires = grant::parse_duration(&input.duration)
             .ok_or_else(|| error(ErrorCode::Input, "--for takes 30d, 12h, 2w or until-revoked"))?
             .map(|ms| now_ms.saturating_add(ms));
@@ -127,11 +139,7 @@ impl Daemon {
             ));
         }
         let grant = Grant {
-            id: seed.iter().take(6).fold(String::new(), |mut id, b| {
-                use std::fmt::Write as _;
-                let _ = write!(id, "{b:02x}");
-                id
-            }),
+            id: hex_id(seed),
             project: input.project,
             agent: input.agent,
             secrets: input.secrets,
@@ -139,6 +147,7 @@ impl Daemon {
             commands: input.commands,
             created_ms: now_ms,
             expires_ms: expires,
+            once: false,
         };
         self.grants.retain(|g| g.is_active(now_ms));
         self.grants.push(grant.clone());
@@ -160,7 +169,13 @@ impl Daemon {
     }
 
     // `vault run`(exec)과 `get_secret`(read)이 값을 받는 길. 사람은 그대로, 에이전트는 grant 안에서만 받는다.
-    fn use_secrets(&mut self, input: &Value, caller: &Caller, now_ms: u64) -> Result<Value, Response> {
+    fn use_secrets(
+        &mut self,
+        input: &Value,
+        caller: &Caller,
+        now_ms: u64,
+        seed: [u8; 16],
+    ) -> Result<Value, Response> {
         let input: UseInput = parse(input)?;
         if let Caller::Agent { name } = caller {
             let outside: Vec<&str> = input
@@ -184,20 +199,26 @@ impl Daemon {
                 .collect();
             if !outside.is_empty() {
                 let names = outside.join(", ");
-                self.requests.push(json!({
-                    "kind": "access",
-                    "agent": name,
+                let secrets: Vec<String> = outside.iter().map(|s| (*s).to_owned()).collect();
+                let summary = object(&json!({
                     "project": input.project,
-                    "secrets": outside,
+                    "secrets": secrets,
                     "mode": input.mode,
                     "command": input.command,
-                    "at_ms": now_ms,
                 }));
+                let pending = Pending::Access {
+                    project: input.project.clone(),
+                    secrets,
+                    mode: input.mode,
+                    command: input.command.clone(),
+                };
+                let id = self.ask(caller, pending, summary, now_ms, seed);
                 return Err(needs_approval(
                     "use",
                     format!(
-                        "{names} is outside this agent's grant; approve it in Vault or run vault grant add"
+                        "{names} is outside this agent's grant; approve it in Vault, then wait with `vault approval wait {id}`"
                     ),
+                    id,
                 ));
             }
         }
@@ -213,6 +234,10 @@ impl Daemon {
             let value = self.lookup(&entry.reference)?;
             values.insert(entry.name.clone(), json!(value.expose()));
         }
+        if let Caller::Agent { name } = caller {
+            self.grants
+                .retain(|g| !(g.once && &g.agent == name && g.project == input.project));
+        }
         Ok(json!({ "values": values }))
     }
 
@@ -226,19 +251,30 @@ impl Daemon {
     }
 
     // 없는 시크릿이나 grant 밖 접근을 앱에 묻는다. 에이전트는 값이 아니라 요청이 남았다는 사실만 받는다.
-    fn request(&mut self, input: &Value, caller: &Caller, now_ms: u64) -> Value {
-        let mut request = input.clone();
-        if let Value::Object(map) = &mut request {
-            map.insert("at_ms".into(), json!(now_ms));
-            map.insert(
-                "agent".into(),
-                match caller {
-                    Caller::Agent { name } => json!(name),
-                    Caller::Human => Value::Null,
-                },
-            );
-        }
-        self.requests.push(request);
-        json!({ "requested": true, "pending": self.requests.len() })
+    fn request(&mut self, input: &Value, caller: &Caller, now_ms: u64, seed: [u8; 16]) -> Value {
+        let summary = object(input);
+        let pending = if input.get("kind").and_then(Value::as_str) == Some("access") {
+            Pending::Access {
+                project: input
+                    .get("project")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                secrets: input
+                    .get("secrets")
+                    .and_then(Value::as_array)
+                    .map_or_default(|s| s.iter().filter_map(Value::as_str).map(str::to_owned).collect()),
+                mode: input
+                    .get("mode")
+                    .cloned()
+                    .and_then(|m| serde_json::from_value(m).ok())
+                    .unwrap_or(AgentPolicy::Exec),
+                command: None,
+            }
+        } else {
+            Pending::Secret
+        };
+        let id = self.ask(caller, pending, summary, now_ms, seed);
+        json!({ "requested": true, "id": id })
     }
 }

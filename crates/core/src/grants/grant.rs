@@ -15,6 +15,9 @@ pub struct Grant {
     pub commands: Vec<String>,
     pub created_ms: u64,
     pub expires_ms: Option<u64>,
+    // 승인 창의 "이번만": 한 번 쓰면 데몬이 지운다.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub once: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +113,7 @@ mod tests {
             commands: vec!["pnpm *".into()],
             created_ms: 0,
             expires_ms: Some(30 * DAY_MS),
+            once: false,
         }
     }
 
