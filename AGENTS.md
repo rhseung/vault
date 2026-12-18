@@ -57,6 +57,7 @@ catalog/                        언어와 무관한 원본 데이터. 파일 하
 crates/                         Rust 워크스페이스
   core/                         vault-core. IO 없음
     src/model/                  레코드(Item, Secret), 효과(Effect), 상태(State)
+    src/crypto/                 암호문 형식, AEAD, 키. 난수는 호출자가 넘긴다
     src/registry/               레지스트리 틀: op, 필드 종류, 채울 종류, 아이템 타입, 주소, 정책, 승인
     src/wire/                   데몬 요청·응답
     src/<영역>/<동작>.rs         #[action]·#[query] 하나 = 파일 하나
@@ -83,6 +84,7 @@ extension/                      WXT + React
   src/platform/                 효과 해석기(브라우저 API, 네이티브 메시징)
   src/ui/                       React 컴포넌트
   src/generated/                cargo xtask gen 결과
+  public/                       확장 아이콘(assets/brand 로고에서 만든 PNG)
 scripts/                        셸 스크립트
 docs/                           설계 문서. 레지스트리 규칙은 docs/registries.md
 assets/                         로고 원본
@@ -92,7 +94,7 @@ assets/                         로고 원본
 
 의존성은 안쪽으로만 간다. 거꾸로 쓰면 빌드가 깨지도록 Cargo·SPM 타깃 의존성으로 막는다.
 
-- Rust: cli, daemon, native-host → core. wasm → autofill → core. core 안에서는 영역 → registry → model.
+- Rust: cli, daemon, native-host → core. wasm → autofill → core. core 안에서는 영역 → registry → model, crypto.
 - Swift: Apps → VaultFeatures → VaultUI, VaultKit → ffi → core. 기능 폴더끼리는 서로 import하지 않는다.
 - 확장: entrypoints → features → platform, ui, generated. 기능 폴더끼리는 서로 import하지 않는다.
 
@@ -134,6 +136,7 @@ core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`
 - 커밋과 PR 제목은 영어 Conventional 형식이다: `feat(core): derive master key`, `fix(extension): ...`, `docs: ...`, `chore: ...`. scope는 `area/*` 라벨 이름을 쓴다. PR 제목이 스쿼시 커밋 제목이 된다.
 - 커밋 작성자는 저장소 주인(`Hyunseung Ryu <ryu@rhseung.me>`)이다. AI 공동 작성자 줄(`Co-Authored-By`)이나 세션 링크를 넣지 않는다.
 - PR 본문은 한국어로 쓰고 `.github/pull_request_template.md`를 따른다. 이슈는 `Closes #N`으로 닫는다. 기능은 번호만 쓰지 않고 이름과 함께 쓴다("마스터 키 유도(#12)").
+- 화면이 바뀌는 PR은 본문 `## 화면` 절에 라이트와 다크 스크린샷을 붙인다. VaultUI는 CI `apple` 작업이 `vaultui-snapshots` 아티팩트와 작업 로그(`snapshot-begin` 줄 뒤 base64)로 뽑고, 확장은 Playwright로 찍는다. 이미지는 `pr-screenshots` 브랜치의 `<PR 번호>/`에 올려 raw 링크로 건다.
 - `## 패치 노트` 절에는 사용자에게 보이는 변화를 `- feat: ...`, `- fix: ...`, `- change: ...` 한 줄씩 쓴다. 없으면 `no-patch-notes` 라벨을 붙인다.
 
 ### main 룰셋

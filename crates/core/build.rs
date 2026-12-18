@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-const FRAME_MODULES: &[&str] = &["model", "registry", "wire"];
+const FRAME_MODULES: &[&str] = &["crypto", "model", "registry", "wire"];
 
 #[derive(Deserialize)]
 struct Text {
