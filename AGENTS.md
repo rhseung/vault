@@ -57,6 +57,7 @@ catalog/                        언어와 무관한 원본 데이터. 파일 하
 crates/                         Rust 워크스페이스
   core/                         vault-core. IO 없음
     src/model/                  레코드(Item, Secret), 효과(Effect), 상태(State)
+    src/crypto/                 암호문 형식, AEAD, 키. 난수는 호출자가 넘긴다
     src/registry/               레지스트리 틀: op, 필드 종류, 채울 종류, 아이템 타입, 주소, 정책, 승인
     src/wire/                   데몬 요청·응답
     src/<영역>/<동작>.rs         #[action]·#[query] 하나 = 파일 하나
@@ -92,7 +93,7 @@ assets/                         로고 원본
 
 의존성은 안쪽으로만 간다. 거꾸로 쓰면 빌드가 깨지도록 Cargo·SPM 타깃 의존성으로 막는다.
 
-- Rust: cli, daemon, native-host → core. wasm → autofill → core. core 안에서는 영역 → registry → model.
+- Rust: cli, daemon, native-host → core. wasm → autofill → core. core 안에서는 영역 → registry → model, crypto.
 - Swift: Apps → VaultFeatures → VaultUI, VaultKit → ffi → core. 기능 폴더끼리는 서로 import하지 않는다.
 - 확장: entrypoints → features → platform, ui, generated. 기능 폴더끼리는 서로 import하지 않는다.
 

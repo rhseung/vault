@@ -1,3 +1,4 @@
+pub mod crypto;
 pub mod model;
 pub mod registry;
 pub mod wire;
