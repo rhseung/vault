@@ -1,7 +1,5 @@
 use serde_json::Value;
-use vault_core::import::draft::Draft;
-use vault_core::items::cxf;
-use vault_core::model::ItemId;
+use vault_core::import::cxf;
 
 use crate::{Format, ImportError, Parsed, Skipped, Source};
 
@@ -24,47 +22,22 @@ fn detect(source: &Source<'_>) -> bool {
 
 fn parse(source: &Source<'_>) -> Result<Parsed, ImportError> {
     let value = json(source).ok_or(ImportError::NotThisFormat("CXF"))?;
-    let mut parsed = Parsed::default();
-    let items = value
+    let accounts = value
         .get("accounts")
         .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|account| account.get("items").and_then(Value::as_array))
-        .flatten();
-    for item in items {
-        let title = item
-            .get("title")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned();
-        match cxf::import(item, ItemId(String::new()), 0) {
-            Ok(imported) => {
-                let mut draft = Draft::from_item(&imported.item);
-                for leftover in imported.leftovers {
-                    draft.add(&leftover.label, leftover.value.expose(), true);
-                }
-                draft.tags = strings(item.get("tags"));
-                draft.modified_ms = item.get("modifiedAt").and_then(Value::as_u64).map(|s| s * 1000);
-                parsed.items.push(draft);
-            }
-            Err(error) => parsed.skipped.push(Skipped {
-                title,
-                reason: error.to_string(),
-            }),
-        }
-    }
-    Ok(parsed)
-}
-
-fn strings(value: Option<&Value>) -> Vec<String> {
-    value
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_owned)
-        .collect()
+        .cloned()
+        .unwrap_or_default();
+    let (items, skipped) = cxf::drafts(&accounts);
+    Ok(Parsed {
+        items,
+        skipped: skipped
+            .into_iter()
+            .map(|s| Skipped {
+                title: s.title,
+                reason: s.reason,
+            })
+            .collect(),
+    })
 }
 
 #[cfg(test)]

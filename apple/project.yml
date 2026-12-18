@@ -32,6 +32,7 @@ targets:
       properties:
         CFBundleDisplayName: Vault
         LSApplicationCategoryType: public.app-category.productivity
+        NSUserActivityTypes: [ASCredentialExchangeActivityType]
     entitlements:
       path: Apps/Mac/Vault.entitlements
       properties:
@@ -68,6 +69,7 @@ targets:
         CFBundleDisplayName: Vault
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
+        NSUserActivityTypes: [ASCredentialExchangeActivityType]
     entitlements:
       path: Apps/iOS/Vault.entitlements
       properties:
@@ -113,6 +115,8 @@ targets:
               ProvidesPasswords: true
               ProvidesPasskeys: true
               ProvidesOneTimeCodes: true
+              SupportsCredentialExchange: true
+              SupportedCredentialExchangeVersions: ["1.0"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.credential-provider

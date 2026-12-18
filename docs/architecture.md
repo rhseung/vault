@@ -373,6 +373,8 @@ Apple 플랫폼 동작([Export](https://developer.apple.com/documentation/authen
 
 구현: 확장 Info.plist에 `SupportsCredentialExchange`, `SupportedCredentialExchangeVersions = ["1.0"]`, 앱 Info.plist `NSUserActivityTypes`에 `ASCredentialExchangeActivityType`. 받은 데이터를 미리보기, 중복 처리 후 기기에서 암호화해 CloudKit으로 보낸다. iOS 26 초기에는 Apple 암호의 내보내기 목록에 서드파티 앱이 안 뜨는 버그가 있었고 26.4에서 고쳐졌다고 한다([포럼](https://developer.apple.com/forums/thread/819382)). Bitwarden이 iOS 26에서 구현해 참고할 수 있다([보도자료](https://www.businesswire.com/news/home/20250915119188/en)). Apple이 밝힌 CXP 범위는 비밀번호, 패스키, 인증 코드이고 Wi-Fi는 언급이 없다([9to5Mac](https://9to5mac.com/2025/06/13/ios-26-passkeys-password-transfer/)). macOS 26 암호 앱의 CXP 내보내기 여부는 확인하지 못했다.
 
+변환은 `vault-core`가 맡는다(`import::cxf`). 받을 때는 `ASExportedCredentialData.accounts`를 CXF JSON(날짜는 1970년 기준 초)으로 인코딩해 코어에 넘기면 가져오기 초안이 되고, 파일 가져오기와 같은 미리보기·중복 합치기(`import.preview`, `import.apply`)를 탄다. CXF 모음(collection)은 경로를 `/`로 이은 태그가 된다. 내보낼 때는 코어가 휴지통 밖 항목 전부를 CXF 계정 하나로 만들고 앱이 `ASImportableAccount`로 디코딩해 넘긴다. 받을 앱을 고른 뒤에야 값을 만든다.
+
 출처별 경로:
 
 | 출처        | 권장 경로                                           | 패스키               | 그 밖                                                            |
