@@ -110,5 +110,17 @@ jobs:
           name: vaultui-snapshots
           path: ${{ runner.temp }}/snapshots
           if-no-files-found: ignore
+      # 아티팩트 저장소 호스트는 매번 바뀌어 클라우드 에이전트가 받을 수 없다. 로그로도 남겨 거기서 꺼낸다.
+      - name: print snapshots
+        env:
+          SNAPSHOTS: ${{ runner.temp }}/snapshots
+        run: |
+          for file in "$SNAPSHOTS"/*.png; do
+            [ -e "$file" ] || continue
+            echo "snapshot-begin $(basename "$file")"
+            base64 -i "$file" | tr -d '\n'
+            echo
+            echo "snapshot-end"
+          done
       - run: swift test --package-path apple/Packages/VaultFeatures
       - run: brew install xcodegen && xcodegen generate --spec apple/project.yml
