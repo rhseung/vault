@@ -27,8 +27,12 @@ uniffi = "0.33"
 getrandom = { version = "0.4", features = ["std"] }
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
 rand_core = "0.10"
-hkdf = "0.13"
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8", "alloc"] }
+hmac = "0.13"
+sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
+data-encoding = "2"
+hkdf = "0.13"
 x25519-dalek = { version = "3", default-features = false, features = ["static_secrets", "zeroize"] }
 ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
 syn = { version = "3", features = ["full"] }
