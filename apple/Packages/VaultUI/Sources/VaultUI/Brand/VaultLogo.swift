@@ -6,7 +6,7 @@ public struct VaultLogo: View {
     public var body: some View {
         Image("VaultLogo", bundle: .module)
             .resizable()
-            .aspectRatio(contentMode: .fit)
+            .scaledToFit()
             .accessibilityLabel(Text(verbatim: "Vault"))
     }
 }

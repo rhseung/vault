@@ -13,7 +13,7 @@ enum PaperMono {
         return true
     }()
 
-    static func name(_ weight: Token.Font.Weight) -> String {
+    static func name(_ weight: Token.FontWeight) -> String {
         _ = registered
         switch weight {
         case .regular: return "PaperMono-Regular"
@@ -24,7 +24,7 @@ enum PaperMono {
     }
 }
 
-extension Token.Font.Weight {
+extension Token.FontWeight {
     var swiftUI: SwiftUI.Font.Weight {
         switch self {
         case .regular: .regular

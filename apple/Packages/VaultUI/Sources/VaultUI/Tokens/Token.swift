@@ -38,17 +38,17 @@ public enum Token {
         }
     }
 
-    public struct Font: Sendable, Equatable {
-        public enum Weight: Sendable, Equatable {
-            case regular, medium, semibold, bold
-        }
+    public enum FontWeight: Sendable, Equatable {
+        case regular, medium, semibold, bold
+    }
 
+    public struct Font: Sendable, Equatable {
         public let size: Double
-        public let weight: Weight
+        public let weight: FontWeight
         public let tabular: Bool
         public let mono: Bool
 
-        public init(size: Double, weight: Weight, tabular: Bool, mono: Bool) {
+        public init(size: Double, weight: FontWeight, tabular: Bool, mono: Bool) {
             self.size = size
             self.weight = weight
             self.tabular = tabular
