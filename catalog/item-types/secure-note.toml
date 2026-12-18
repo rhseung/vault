@@ -1,0 +1,10 @@
+id = "secure-note"
+icon = "note.text"
+name = { ko = "보안 메모", en = "Secure note" }
+cxf = ["note"]
+
+[[fields]]
+id = "notes"
+kind = "multiline"
+cxf = "note.content"
+label = { ko = "메모", en = "Note" }

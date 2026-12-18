@@ -1,0 +1,39 @@
+id = "resident-card"
+icon = "person.crop.rectangle"
+name = { ko = "주민등록증", en = "Resident registration card" }
+cxf = ["identity-document"]
+
+[[fields]]
+id = "name"
+kind = "text"
+cxf = "identity-document.fullName"
+label = { ko = "이름", en = "Name" }
+
+[[fields]]
+id = "rrn-front"
+kind = "text"
+fill = "rrn-front"
+label = { ko = "주민등록번호 앞자리", en = "Number (first part)" }
+
+[[fields]]
+id = "rrn-back"
+kind = "concealed"
+fill = "rrn-back"
+label = { ko = "주민등록번호 뒷자리", en = "Number (second part)" }
+
+[[fields]]
+id = "issue-date"
+kind = "date"
+cxf = "identity-document.issueDate"
+label = { ko = "발급일", en = "Issued" }
+
+[[fields]]
+id = "issuer"
+kind = "text"
+cxf = "identity-document.issuingAuthority"
+label = { ko = "발급 기관", en = "Issued by" }
+
+[[fields]]
+id = "photo"
+kind = "file"
+label = { ko = "사진", en = "Photo" }

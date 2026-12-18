@@ -1,0 +1,19 @@
+id = "env-bundle"
+icon = "terminal"
+name = { ko = "환경 변수 묶음", en = "Environment variables" }
+cxf = ["custom-fields"]
+
+[[fields]]
+id = "project"
+kind = "text"
+label = { ko = "프로젝트", en = "Project" }
+
+[[fields]]
+id = "profile"
+kind = "text"
+label = { ko = "환경 프로필", en = "Profile" }
+
+[[fields]]
+id = "variables"
+kind = "key-value"
+label = { ko = "변수", en = "Variables" }

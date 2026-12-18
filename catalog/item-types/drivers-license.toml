@@ -1,0 +1,56 @@
+id = "drivers-license"
+icon = "car"
+name = { ko = "운전면허증", en = "Driver's license" }
+cxf = ["drivers-license"]
+
+[[fields]]
+id = "name"
+kind = "text"
+cxf = "drivers-license.fullName"
+label = { ko = "이름", en = "Name" }
+
+[[fields]]
+id = "birthday"
+kind = "date"
+cxf = "drivers-license.birthDate"
+label = { ko = "생년월일", en = "Birthday" }
+
+[[fields]]
+id = "number"
+kind = "text"
+cxf = "drivers-license.licenseNumber"
+label = { ko = "면허 번호", en = "License number" }
+
+[[fields]]
+id = "class"
+kind = "text"
+cxf = "drivers-license.licenseClass"
+label = { ko = "종류", en = "Class" }
+
+[[fields]]
+id = "serial"
+kind = "concealed"
+label = { ko = "암호일련번호", en = "Serial code" }
+
+[[fields]]
+id = "issue-date"
+kind = "date"
+cxf = "drivers-license.issueDate"
+label = { ko = "발급일", en = "Issued" }
+
+[[fields]]
+id = "renewal-date"
+kind = "date"
+cxf = "drivers-license.expiryDate"
+label = { ko = "갱신일", en = "Renewal" }
+
+[[fields]]
+id = "issuer"
+kind = "text"
+cxf = "drivers-license.issuingAuthority"
+label = { ko = "발급 기관", en = "Issued by" }
+
+[[fields]]
+id = "photo"
+kind = "file"
+label = { ko = "사진", en = "Photo" }

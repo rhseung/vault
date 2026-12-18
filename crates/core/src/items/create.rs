@@ -32,13 +32,8 @@ pub fn run(_state: &State, input: Input, env: &Env) -> Result<Change<Output>, Op
         });
     }
     let id = ItemId(env.fresh_id());
-    let item = Item {
-        id: id.clone(),
-        item_type: spec.id.into(),
-        title: input.title,
-        fields: input.fields,
-        updated_ms: env.now_ms,
-    };
+    let mut item = Item::new(id.clone(), spec.id, input.title, env.now_ms);
+    item.fields = input.fields;
     Ok(Change {
         effects: vec![Effect::PutItem(item)],
         output: Output { id },
