@@ -10,11 +10,9 @@ import VaultUI
     guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let modes: [(String, NSAppearance.Name, ColorScheme)] = [
-        ("light", .aqua, .light),
-        ("dark", .darkAqua, .dark),
-    ]
-    for (name, appearance, scheme) in modes {
+    for scheme in [ColorScheme.light, .dark] {
+        let name = scheme == .dark ? "dark" : "light"
+        let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
         var data: Data?
         NSAppearance(named: appearance)?
             .performAsCurrentDrawingAppearance {
