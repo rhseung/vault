@@ -62,9 +62,6 @@ final class AppServices {
             },
             copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) }
         )
-        let approvals = self.approvals
-        // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
-        Task { await approvals.watch() }
         session = VaultSession(
             engine: engine,
             account: "default",
@@ -83,6 +80,9 @@ final class AppServices {
                 await started?.loadCache()
             }
         )
+        // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
+        let watcher = self.approvals
+        Task { await watcher.watch() }
     }
 }
 
