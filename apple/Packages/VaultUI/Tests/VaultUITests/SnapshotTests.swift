@@ -56,9 +56,12 @@ private struct Gallery: View {
                 FieldGroup("로그인") {
                     FieldRow("아이디") { Text("rhseung") }
                     FieldRow("비밀번호", text: "••••••••••••") {
-                        Button {} label: { Image(systemName: "eye") }
-                            .buttonStyle(.icon)
-                            .accessibilityLabel("보기")
+                        Button {
+                        } label: {
+                            Image(systemName: "eye")
+                        }
+                        .buttonStyle(.icon)
+                        .accessibilityLabel("보기")
                     }
                     FieldRow("일회용 코드") { Text("482 913") }
                 }
