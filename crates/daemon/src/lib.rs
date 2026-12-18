@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
@@ -10,13 +10,15 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use vault_core::crypto::{KeyBundle, RootKey};
 
+use vault_core::grants::grant::Grant;
 use vault_core::model::{Clock, Effect, ItemId, State};
-use vault_core::registry::{self, Env};
+use vault_core::registry::{self, Caller, Env};
 use vault_core::sync::receive::receive;
 use vault_core::sync::record::ItemRecord;
 use vault_core::wire::{ErrorCode, Request, Response};
 use zeroize::{Zeroize as _, Zeroizing};
 
+mod grants;
 mod peer;
 mod rng;
 
@@ -36,6 +38,9 @@ pub struct Daemon {
     deleted: BTreeSet<ItemId>,
     unlock_requested: bool,
     revision: u64,
+    grants: Vec<Grant>,
+    grants_file: Option<PathBuf>,
+    requests: Vec<Value>,
     last_used_ms: u64,
     idle_lock_ms: u64,
 }
@@ -52,6 +57,9 @@ impl Daemon {
             deleted: BTreeSet::new(),
             unlock_requested: false,
             revision: 0,
+            grants: Vec::new(),
+            grants_file: None,
+            requests: Vec::new(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
         }
@@ -78,7 +86,7 @@ impl Daemon {
 
     pub fn handle(&mut self, request: Request, now_ms: u64, seed: [u8; 16]) -> Response {
         if let Some(control) = request.op.strip_prefix("daemon.") {
-            return self.control(control, request.input, now_ms);
+            return self.control(control, request.input, &request.caller, now_ms, seed);
         }
         let Some(spec) = registry::op(&request.op) else {
             return Response::Error {
@@ -113,7 +121,13 @@ impl Daemon {
         }
     }
 
-    fn control(&mut self, op: &str, input: Value, now_ms: u64) -> Response {
+    fn control(&mut self, op: &str, input: Value, caller: &Caller, now_ms: u64, seed: [u8; 16]) -> Response {
+        if let Some(response) = self.grant_control(op, &input, caller, now_ms, seed) {
+            return response;
+        }
+        if matches!(caller, Caller::Agent { .. }) && matches!(op, "unlock" | "lock" | "changes") {
+            return error(ErrorCode::Denied, "only the Vault app and people can do this");
+        }
         match op {
             "status" => Response::Ok(json!({
                 "locked": !self.is_unlocked(),
@@ -272,6 +286,7 @@ impl Daemon {
                 .recursive(true)
                 .mode(0o700)
                 .create(dir)?;
+            self.load_grants(dir.join("grants.json"))?;
         }
         match std::fs::remove_file(socket) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),

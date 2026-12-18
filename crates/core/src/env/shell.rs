@@ -11,7 +11,12 @@ pub const STATE_VAR: &str = "__VAULT_STATE";
 pub const LOCKED_VAR: &str = "__VAULT_LOCKED_DIR";
 
 // 에이전트가 띄운 셸에서 자기를 알리는 환경 변수. 호출자 확인(데몬)과 함께 본다.
-pub const AGENT_VARS: &[&str] = &["CLAUDECODE", "CODEX_SANDBOX", "CURSOR_AGENT", "GEMINI_CLI"];
+pub const AGENT_VARS: &[(&str, &str)] = &[
+    ("CLAUDECODE", "claude-code"),
+    ("CODEX_SANDBOX", "codex"),
+    ("CURSOR_AGENT", "cursor"),
+    ("GEMINI_CLI", "gemini"),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shell {

@@ -15,7 +15,7 @@ use vault_core::registry::Caller;
 use vault_core::wire::{Request, Response};
 use zeroize::Zeroizing;
 
-use crate::client::{Socket, Transport};
+use crate::client::{self, Socket, Transport};
 use crate::{output, project};
 
 #[derive(Debug)]
@@ -27,6 +27,16 @@ pub enum Failure {
 }
 
 impl Failure {
+    pub fn message(&self) -> String {
+        match self {
+            Self::Daemon => "vaultd is not running".into(),
+            Self::Response(Response::Ok(_)) => "unexpected reply".into(),
+            Self::Response(Response::Error { message, .. } | Response::NeedsApproval { message, .. })
+            | Self::Usage(message) => message.clone(),
+            Self::Io(error) => error.to_string(),
+        }
+    }
+
     pub fn exit(self) -> ExitCode {
         match self {
             Self::Daemon => output::fail("daemon_unavailable", "vaultd is not running", 1),
@@ -41,7 +51,7 @@ pub fn resolve(transport: &mut impl Transport, reference: &str) -> Result<Secret
     let request = Request {
         op: "ref.read".into(),
         input: json!({ "ref": reference }),
-        caller: Caller::Human,
+        caller: client::caller(),
     };
     match transport.send(&request).map_err(|_| Failure::Daemon)? {
         Response::Ok(Value::Object(mut out)) => match out.remove("value") {
@@ -102,14 +112,41 @@ pub fn inject(input: Option<&str>, out: Option<&str>) -> Result<ExitCode, Failur
     Ok(ExitCode::SUCCESS)
 }
 
-pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result<ExitCode, Failure> {
-    let Some((program, args)) = command_line.split_first() else {
-        return Err(Failure::Usage("vault run -- <command>".into()));
-    };
-    let mut plain: BTreeMap<String, String> = BTreeMap::new();
-    let mut references: BTreeMap<String, String> = BTreeMap::new();
+#[derive(Debug, Default)]
+pub struct Prepared {
+    pub plain: BTreeMap<String, String>,
+    pub secrets: BTreeMap<String, Secret>,
+}
+
+impl Prepared {
+    pub fn apply(&self, command: &mut Command) {
+        for (name, value) in &self.plain {
+            if !self.secrets.contains_key(name) {
+                command.env(name, value);
+            }
+        }
+        for (name, value) in &self.secrets {
+            command.env(name, value.expose());
+        }
+    }
+
+    pub fn masker(&self) -> Masker {
+        Masker::new(self.secrets.values().map(Secret::expose))
+    }
+}
+
+// vault.toml과 환경 변수의 참조를 값으로 바꾼다. 에이전트가 부르면 데몬이 grant 안의 것만 내준다.
+pub fn prepare(
+    transport: &mut impl Transport,
+    caller: Caller,
+    command_line: &[String],
+    profile: Option<&str>,
+) -> Result<Prepared, Failure> {
+    let mut prepared = Prepared::default();
+    let mut entries: Vec<Value> = Vec::new();
     let cwd = std::env::current_dir().map_err(Failure::Io)?;
-    if let Some(found) = project::find(&cwd)? {
+    let found = project::find(&cwd)?;
+    if let Some(found) = &found {
         let manifest = &found.manifest;
         let missing = manifest
             .missing(profile)
@@ -127,10 +164,10 @@ pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result
         {
             match entry.source() {
                 Source::Reference(reference) => {
-                    references.insert(name.to_owned(), reference.to_owned());
+                    entries.push(json!({ "name": name, "ref": reference, "policy": entry.agent }));
                 }
                 Source::Value(value) => {
-                    plain.insert(name.to_owned(), value);
+                    prepared.plain.insert(name.to_owned(), value);
                 }
                 Source::Sealed(_) => {
                     return Err(Failure::Usage(format!(
@@ -141,30 +178,59 @@ pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result
             }
         }
     }
-    references.extend(std::env::vars().filter(|(_, value)| template::is_reference(value)));
-    let mut env = BTreeMap::new();
-    if !references.is_empty() {
-        let mut socket = Socket::from_env().map_err(|_| Failure::Daemon)?;
-        for (name, reference) in &references {
-            env.insert(name.clone(), resolve(&mut socket, reference)?);
-        }
+    for (name, reference) in std::env::vars().filter(|(_, value)| template::is_reference(value)) {
+        entries.retain(|e| e["name"] != name.as_str());
+        entries.push(json!({ "name": name, "ref": reference, "policy": "exec" }));
     }
+    if entries.is_empty() {
+        return Ok(prepared);
+    }
+    let request = Request {
+        op: "daemon.use".into(),
+        input: json!({
+            "project": project::root(found.as_ref(), &cwd),
+            "command": command_line.join(" "),
+            "mode": "exec",
+            "entries": entries,
+        }),
+        caller,
+    };
+    match transport.send(&request).map_err(|_| Failure::Daemon)? {
+        Response::Ok(Value::Object(mut out)) => {
+            if let Some(Value::Object(values)) = out.remove("values") {
+                for (name, value) in values {
+                    if let Value::String(value) = value {
+                        let value = Zeroizing::new(value);
+                        prepared.secrets.insert(name, Secret::new(value.as_str()));
+                    }
+                }
+            }
+            Ok(prepared)
+        }
+        other => Err(Failure::Response(other)),
+    }
+}
+
+pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result<ExitCode, Failure> {
+    let Some((program, args)) = command_line.split_first() else {
+        return Err(Failure::Usage("vault run -- <command>".into()));
+    };
+    let caller = client::caller();
+    // 에이전트는 가리기를 끌 수 없다.
+    let mask = mask || matches!(caller, Caller::Agent { .. });
+    let prepared = match Socket::from_env() {
+        Ok(mut socket) => prepare(&mut socket, caller, command_line, profile)?,
+        Err(_) => return Err(Failure::Daemon),
+    };
     let mut command = Command::new(program);
     command.args(args);
-    for (name, value) in &plain {
-        if !env.contains_key(name) {
-            command.env(name, value);
-        }
-    }
-    for (name, value) in &env {
-        command.env(name, value.expose());
-    }
+    prepared.apply(&mut command);
     let masker = Arc::new(if mask {
-        Masker::new(env.values().map(Secret::expose))
+        prepared.masker()
     } else {
         Masker::default()
     });
-    drop(env);
+    drop(prepared);
     if masker.is_empty() {
         let status = command.status().map_err(Failure::Io)?;
         return Ok(exit_code(status.code()));
@@ -186,6 +252,46 @@ pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result
         let _ = pipe.join();
     }
     Ok(exit_code(status.code()))
+}
+
+pub struct Captured {
+    pub code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+const CAPTURE_LIMIT: usize = 64 * 1024;
+
+// MCP `run`용. 출력은 가린 뒤에만 돌려주고, 너무 길면 뒤쪽만 남긴다.
+pub fn capture(
+    transport: &mut impl Transport,
+    caller: Caller,
+    command_line: &[String],
+    profile: Option<&str>,
+) -> Result<Captured, Failure> {
+    let Some((program, args)) = command_line.split_first() else {
+        return Err(Failure::Usage("run needs a command".into()));
+    };
+    let prepared = prepare(transport, caller, command_line, profile)?;
+    let mut command = Command::new(program);
+    command.args(args).stdin(Stdio::null());
+    prepared.apply(&mut command);
+    let masker = prepared.masker();
+    drop(prepared);
+    let output = command.output().map_err(Failure::Io)?;
+    let tail = |bytes: &[u8]| {
+        let text = masker.mask(&String::from_utf8_lossy(bytes));
+        let cut = text.len().saturating_sub(CAPTURE_LIMIT);
+        let cut = (cut..text.len())
+            .find(|i| text.is_char_boundary(*i))
+            .unwrap_or(text.len());
+        text[cut..].to_owned()
+    };
+    Ok(Captured {
+        code: output.status.code(),
+        stdout: tail(&output.stdout),
+        stderr: tail(&output.stderr),
+    })
 }
 
 fn relay(

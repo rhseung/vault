@@ -312,6 +312,15 @@ vault grant revoke <id>        # 즉시 효력, 진행 중인 프록시 세션�
 - 범위 안의 사용은 승인 없이 통과하고 감사 로그에만 남는다. 범위 밖 요청(다른 시크릿, `read`, 다른 폴더)만 맥이나 아이폰·워치로 승인을 묻는다. "이번만"과 "grant에 추가"를 고를 수 있다.
 - 맥 앱(개발자 탭, 메뉴 막대)에 활성 grant와 최근 사용이 보이고 바로 철회한다.
 
+구현 메모:
+
+- grant 규칙은 `vault-core`의 `grants::grant`에 있다. 시크릿과 명령 패턴은 `*`만 쓰는 glob이다. 요청 방식은 vault.toml 정책보다 넓을 수 없다(read ⊃ exec ⊃ proxy, deny는 없음). `--command`를 주면 `exec`는 그 패턴에 맞는 명령에서만 통한다.
+- grant는 데몬 소켓 폴더의 `grants.json`(0600)에 둔다. 값은 들어 있지 않다. `vault grant add`의 기본 기간은 30일이다.
+- 값이 나가는 길은 데몬의 `daemon.use` 하나다. `vault run`과 MCP `run`(exec), `get_secret`(read)이 이걸 쓴다. 사람은 그대로 통과하고, 에이전트는 grant 밖의 키가 하나라도 있으면 승인 요청이 남고 `approval_required`(종료 코드 4)를 받는다. 에이전트가 부른 `vault run`은 `--no-masking`이 무시된다.
+- 에이전트는 grant를 만들 수 없다(`daemon.grant.add`는 승인으로 돌린다). 잠금, 잠금 해제, 변경 가져가기, 요청 목록도 사람과 앱만 한다.
+- CLI는 `CLAUDECODE`, `CODEX_SANDBOX`, `CURSOR_AGENT`, `GEMINI_CLI`가 있으면 에이전트로 알린다. MCP는 `initialize`의 `clientInfo.name`을 에이전트 이름으로 쓴다. 5.5절의 코드 서명·부모 프로세스 확인이 붙으면 이 신고를 검증한다.
+- `get_secret`은 `vault mcp --allow-get-secret`으로 켤 때만 도구 목록에 나온다.
+
 ### 5.4 잠금 상태에서도 쓰는 방법
 
 Vault 전체를 풀려면 Touch ID가 필요하다. 그래서 grant마다 별도 키를 두고, grant에 든 시크릿만 그 키로 다시 암호화해 로컬에 캐시한다.
