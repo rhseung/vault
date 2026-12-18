@@ -15,7 +15,7 @@ Vault는 fnox가 하는 일(커밋 가능한 프로젝트 시크릿 파일, 실�
 - **승인은 사람 기기에서**: grant를 만들 때와 범위 밖 요청이 왔을 때만 맥이나 아이폰·워치에서 승인한다.
 - **저장소와 토큰 발급은 모듈**: provider와 lease를 같은 trait로 만들고 Lua 플러그인으로 넓힌다.
 
-시크릿 참조: `vault://<금고>/<아이템>/<필드>`(예: `vault://dev/openai/token`). 이름 대신 ID도 받는다. 참조는 비밀이 아니라서 `.env`, 설정 파일, 코드에 평문으로 커밋해도 된다. 1Password `op://`와 같은 발상이다.
+시크릿 참조: `vault://<금고>/<아이템>/<필드>`(예: `vault://dev/openai/token`). 이름 대신 ID도 받는다. 아이템은 ID를 먼저 찾고 없으면 제목을 대소문자 없이 찾으며, 같은 제목이 둘이면 오류다. 필드는 ID, 다음은 라벨로 찾고, 필드를 빼면 값이 있는 첫 숨김 필드다. `inject` 템플릿의 자리는 `{{ vault://... }}`다. `run`은 길이 4자 이상의 값과 그 base64, 16진수, URL 인코딩 꼴을 `<concealed by vault>`로 가린다. 참조는 비밀이 아니라서 `.env`, 설정 파일, 코드에 평문으로 커밋해도 된다. 1Password `op://`와 같은 발상이다.
 
 ## 2. 구성요소
 
@@ -54,13 +54,13 @@ rhseung = "age1..." # 내 age 개인키는 Vault 항목에 보관
 teammate = "ssh-ed25519 AAAA..." # SSH 공개키도 받음
 
 [env]
-DATABASE_URL = { ref = "vault://dev/folio/supabase#connection_string" }
-STRIPE_SECRET_KEY = { ref = "vault://dev/folio/stripe#secret_key", agent = "proxy" }
+DATABASE_URL = { ref = "vault://dev/supabase/connection_string" }
+STRIPE_SECRET_KEY = { ref = "vault://dev/stripe/secret_key", agent = "proxy" }
 SENTRY_DSN = { sealed = "-----BEGIN AGE ENCRYPTED FILE-----..." }
 NEXT_PUBLIC_SUPABASE_URL = { value = "https://xyz.supabase.co" }
 
 [profiles.production.env]
-DATABASE_URL = { ref = "vault://dev/folio/supabase-prod#connection_string" }
+DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 ```
 
 - 프로필(dev, staging, prod)과 프로필별 값. 항목별 타입(텍스트, 시크릿, 숫자, 불리언, URL, JSON, 파일)과 설명. 필수 값이 비어 있으면 실행 전에 알려 준다.
@@ -199,7 +199,7 @@ vault: +3 DATABASE_URL, SENTRY_DSN, NEXT_PUBLIC_SUPABASE_URL
 
 ```text
 vault: +2 DATABASE_URL, SENTRY_DSN
-vault: STRIPE_SECRET_KEY not found (vault://dev/folio/stripe/secret_key)
+vault: STRIPE_SECRET_KEY not found (vault://dev/stripe/secret_key)
 ```
 
 #### 출력 조절
