@@ -1,5 +1,7 @@
+mod agent;
 mod client;
 mod commands;
+mod config;
 mod env;
 mod grant;
 mod mcp;
@@ -50,6 +52,13 @@ fn main() -> ExitCode {
         Some(("activate", sub)) => env::activate(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("deactivate", sub)) => env::deactivate(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("hook-env", sub)) => env::hook_env(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
+        Some(("docs", _)) => agent::docs(),
+        Some(("agent", sub)) => match sub.subcommand() {
+            Some(("setup", setup)) => agent::setup(arg(setup, "agent"), !setup.get_flag("no-grant"))
+                .unwrap_or_else(refs::Failure::exit),
+            Some(("hook", _)) => agent::hook(),
+            _ => output::fail("usage", "unknown agent command", 2),
+        },
         Some(("grant", sub)) => grant::command(sub).unwrap_or_else(refs::Failure::exit),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),

@@ -148,6 +148,14 @@ SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제�
 - **문맥 파일**: `CLAUDE.md`나 `AGENTS.md`에 이 프로젝트의 시크릿 이름과 쓰는 법을 짧게 추가.
 - **grant 제안**: 마지막에 이 에이전트용 grant를 만들지 묻고, 여기서만 Touch ID를 쓴다.
 
+#### 구현 메모
+
+- 에이전트별 위치: Claude Code는 `.mcp.json`, `.claude/skills/vault/SKILL.md`, `.claude/settings.json` 훅, `CLAUDE.md`. Codex는 `.codex/config.toml`의 `[mcp_servers.vault]`, `.agents/skills/vault/SKILL.md`, `AGENTS.md`. Cursor는 `.cursor/mcp.json`, `.cursor/rules/vault.mdc`, `AGENTS.md`.
+- 문맥 파일에는 `<!-- vault:begin -->`와 `<!-- vault:end -->` 사이만 쓰고 다시 실행하면 그 사이만 바꾼다.
+- 훅은 `vault agent hook`이 `PreToolUse` 입력을 읽어 판단하고, 막을 때는 종료 코드 2와 이유를 stderr로 돌려준다. 막는 것: `.env*`(`.example`, `.sample` 제외)·키 파일·`~/.ssh`·`vault.local.toml` 읽기, `printenv`와 인자 없는 `env`·`export`·`set`, 명령줄에서 시크릿 변수 펼치기(`$NAME`), 시크릿 파일이 스테이징된 `git commit`.
+- `vault agent setup`은 에이전트 셸에서 부르면 거절한다. grant 제안은 터미널에서만 묻고, 아니면 만들 명령만 알려준다.
+- 셸 래퍼: `~/.config/vault/config.toml`의 `[shell] agents`에 에이전트 명령을 넣으면 `vault activate`가 그 명령을 감싸, 셸 훅이 올린 참조 시크릿(`__VAULT_SECRET_KEYS`)을 빼고 실행한다. setup이 이 목록에 에이전트를 더한다.
+
 출처: [cf 출시 글](https://blog.cloudflare.com/cloudflare-cf-cli-launch/), [cf 에이전트 문서](https://developers.cloudflare.com/cf/agents/)
 
 ### 4.4 셸 훅: `vault activate`

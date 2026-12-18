@@ -9,6 +9,7 @@ use crate::registry::AgentPolicy;
 pub const LOADED_VAR: &str = "__VAULT_LOADED";
 pub const STATE_VAR: &str = "__VAULT_STATE";
 pub const LOCKED_VAR: &str = "__VAULT_LOCKED_DIR";
+pub const SECRET_KEYS_VAR: &str = "__VAULT_SECRET_KEYS";
 
 // 에이전트가 띄운 셸에서 자기를 알리는 환경 변수. 호출자 확인(데몬)과 함께 본다.
 pub const AGENT_VARS: &[(&str, &str)] = &[
@@ -200,6 +201,18 @@ pub fn activate(shell: Shell) -> &'static str {
     match shell {
         Shell::Zsh => ZSH,
         Shell::Fish => FISH,
+    }
+}
+
+// vault agent setup으로 등록한 에이전트 명령은 셸에 올린 시크릿을 뺀 환경에서 띄운다.
+pub fn wrap_agent(shell: Shell, command: &str) -> String {
+    match shell {
+        Shell::Zsh => format!(
+            "{command}() {{\n  local -a _vault_unset\n  local _vault_key\n  for _vault_key in ${{(s:,:)__VAULT_SECRET_KEYS}}; do _vault_unset+=(-u \"$_vault_key\"); done\n  env \"${{_vault_unset[@]}}\" {command} \"$@\"\n}}\n"
+        ),
+        Shell::Fish => format!(
+            "function {command}\n    set -l _vault_unset\n    for _vault_key in (string split , -- $__VAULT_SECRET_KEYS)\n        test -n \"$_vault_key\"; and set -a _vault_unset -u $_vault_key\n    end\n    env $_vault_unset {command} $argv\nend\n"
+        ),
     }
 }
 
