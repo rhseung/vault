@@ -5,8 +5,8 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use serde_json::{Map, Value, json};
 
 use super::layout;
-use crate::model::{Field, Item, ItemId, Secret};
-use crate::registry::{self, FieldSpec, ItemTypeSpec};
+use crate::model::{Field, Item, ItemId, PersonName, PostalAddress, Script, Secret};
+use crate::registry::{self, FieldKind, FieldSpec, ItemTypeSpec};
 
 const EXTENSION: &str = "vault";
 const URLS: &str = "scope.urls";
@@ -75,12 +75,26 @@ pub fn export(item: &Item) -> Result<Value, CxfError> {
         list.push(json!({ "type": "custom-fields", "fields": custom }));
     }
 
+    // CXF에 영문 이름, 지번, 참고항목 자리가 없다. Vault끼리는 확장에 원래 값을 실어 그대로 돌아오게 한다.
+    let structured: Map<String, Value> = item
+        .fields
+        .iter()
+        .filter(|(id, _)| {
+            spec.field(id)
+                .is_some_and(|f| matches!(f.kind, FieldKind::Name | FieldKind::Address))
+        })
+        .map(|(id, f)| (id.clone(), Value::String(f.value.expose().to_owned())))
+        .collect();
+    let mut extension = json!({ "name": EXTENSION, "itemType": item.item_type });
+    if !structured.is_empty() {
+        extension["values"] = Value::Object(structured);
+    }
     let mut out = json!({
         "id": URL_SAFE_NO_PAD.encode(item.id.0.as_bytes()),
         "title": item.title,
         "modifiedAt": item.updated_ms / 1000,
         "credentials": list,
-        "extensions": [{ "name": EXTENSION, "itemType": item.item_type }],
+        "extensions": [extension],
     });
     if !urls.is_empty() {
         out["scope"] = json!({ "urls": urls, "androidApps": [] });
@@ -115,6 +129,49 @@ fn export_field(
                 return false;
             };
             credentials.insert("passkey", passkey);
+            return true;
+        }
+        ("person-name", "") => {
+            let Some(name) = PersonName::parse(value) else {
+                return false;
+            };
+            let entry = credentials.entry("person-name").or_default();
+            for (member, text) in [
+                ("given", name.given(Script::Hangul)),
+                ("surname", name.family(Script::Hangul)),
+            ] {
+                if !text.is_empty() {
+                    entry.insert(member.into(), json!({ "fieldType": "string", "value": text }));
+                }
+            }
+            return true;
+        }
+        ("address", "") => {
+            let Some(address) = PostalAddress::parse(value) else {
+                return false;
+            };
+            let parts = address.parts(Script::Hangul);
+            let street = if address.is_korean() {
+                address.street(Script::Hangul)
+            } else {
+                [parts.line1, parts.line2]
+                    .into_iter()
+                    .filter(|l| !l.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            let entry = credentials.entry("address").or_default();
+            for (member, field_type, text) in [
+                ("streetAddress", "string", street.as_str()),
+                ("postalCode", "string", address.postal_code.as_str()),
+                ("city", "string", parts.city),
+                ("territory", "subdivision-code", parts.region),
+                ("country", "country-code", address.country.as_str()),
+            ] {
+                if !text.is_empty() {
+                    entry.insert(member.into(), json!({ "fieldType": field_type, "value": text }));
+                }
+            }
             return true;
         }
         ("ssh-key", "privateKey") => match pem_to_der(value) {
@@ -167,6 +224,11 @@ pub fn import(cxf: &Value, id: ItemId, now_ms: u64) -> Result<Imported, CxfError
                 let uri = otpauth::build(credential).ok_or(CxfError::Malformed)?;
                 imported.place(spec, find(spec, |f| f.cxf == Some("totp")), "TOTP", &uri);
             }
+            "person-name" => {
+                let name = name_from(credential);
+                imported.place(spec, find(spec, |f| f.cxf == Some("person-name")), "name", &name);
+            }
+            "address" => imported.place_address(spec, credential),
             "passkey" => {
                 let mut passkey = credential.as_object().cloned().unwrap_or_default();
                 passkey.remove("type");
@@ -218,11 +280,26 @@ pub fn import(cxf: &Value, id: ItemId, now_ms: u64) -> Result<Imported, CxfError
             }
         }
     }
+    restore_values(cxf, spec, &mut imported.item);
     layout::materialize(&mut imported.item, spec);
     Ok(imported)
 }
 
 impl Imported {
+    fn place_address(&mut self, spec: &ItemTypeSpec, credential: &Value) {
+        let address = address_from(credential);
+        self.place(
+            spec,
+            find(spec, |f| f.cxf == Some("address")),
+            "address",
+            &address,
+        );
+        let tel = member(credential, "tel");
+        if !tel.is_empty() {
+            self.place(spec, find(spec, |f| f.cxf == Some("address.tel")), "tel", &tel);
+        }
+    }
+
     fn place(&mut self, spec: &ItemTypeSpec, field: Option<&FieldSpec>, label: &str, value: &str) {
         match field {
             Some(field) if !self.item.fields.contains_key(field.id) => {
@@ -242,6 +319,61 @@ impl Imported {
 
 fn find(spec: &ItemTypeSpec, matches: impl Fn(&FieldSpec) -> bool) -> Option<&'static FieldSpec> {
     spec.fields.iter().find(|f| matches(f))
+}
+
+// Vault가 내보낸 항목은 확장에 실린 원래 값(영문 이름, 지번 등)으로 CXF 표준 자리에서 읽은 값을 덮는다.
+fn restore_values(cxf: &Value, spec: &ItemTypeSpec, item: &mut Item) {
+    let values = cxf
+        .get("extensions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|e| e.get("name").and_then(Value::as_str) == Some(EXTENSION))
+        .filter_map(|e| e.get("values").and_then(Value::as_object))
+        .flatten();
+    for (id, value) in values {
+        if let (Some(field), Some(text)) = (spec.field(id), value.as_str()) {
+            item.fields.insert(field.id.into(), Field::new(text));
+        }
+    }
+}
+
+fn name_from(credential: &Value) -> String {
+    PersonName {
+        family: member(credential, "surname"),
+        given: member(credential, "given"),
+        ..PersonName::default()
+    }
+    .to_value()
+}
+
+fn address_from(credential: &Value) -> String {
+    let street = member(credential, "streetAddress");
+    let mut address = PostalAddress {
+        postal_code: member(credential, "postalCode"),
+        ..PostalAddress::default()
+    };
+    let country = member(credential, "country");
+    if !country.is_empty() {
+        address.country = country.to_ascii_uppercase();
+    }
+    if address.is_korean() {
+        address.road = street;
+    } else {
+        let (line1, line2) = street.split_once('\n').unwrap_or((street.as_str(), ""));
+        line1.trim().clone_into(&mut address.line1);
+        line2.trim().clone_into(&mut address.line2);
+        address.city = member(credential, "city");
+        address.region = member(credential, "territory");
+    }
+    address.to_value()
+}
+
+fn member(credential: &Value, name: &str) -> String {
+    match credential.get(name) {
+        Some(field) if field.is_object() => scalar(field.get("value")),
+        other => scalar(other),
+    }
 }
 
 fn scalar(value: Option<&Value>) -> String {
@@ -429,7 +561,7 @@ mod tests {
     use super::{CxfError, Leftover, export, import};
     use std::collections::BTreeMap;
 
-    use crate::model::{Field, Item, ItemId, Secret};
+    use crate::model::{Field, Item, ItemId, PersonName, PostalAddress, Script, Secret};
     use crate::registry::{self, FieldKind};
 
     const TOTP: &str = "otpauth://totp/GitHub:octo%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub&algorithm=SHA1&digits=6&period=30";
@@ -446,6 +578,10 @@ mod tests {
             FieldKind::Totp => TOTP.into(),
             FieldKind::Passkey => PASSKEY.into(),
             FieldKind::ConcealedMultiline => PRIVATE_KEY.into(),
+            FieldKind::Name => r#"{"family":"류","given":"현승","familyLatin":"Ryu","givenLatin":"Hyunseung"}"#.into(),
+            FieldKind::Address => {
+                r#"{"country":"KR","postalCode":"18280","road":"경기도 화성시 봉정로 45","detail":"101동","latin":"45, Bongjeong-ro, Hwaseong-si, Gyeonggi-do"}"#.into()
+            }
             _ => format!("value of {id}"),
         }
     }
@@ -592,6 +728,41 @@ mod tests {
         let custom = &cxf["credentials"][0];
         assert_eq!(custom["type"], "custom-fields");
         assert_eq!(custom["fields"][0]["value"], Value::String("not a uri".into()));
+        Ok(())
+    }
+
+    #[test]
+    fn reads_names_and_addresses_from_other_managers() -> Result<(), CxfError> {
+        let cxf = json!({
+            "id": "AAAA",
+            "title": "Me",
+            "credentials": [
+                { "type": "person-name", "given": { "fieldType": "string", "value": "Jane" }, "surname": { "fieldType": "string", "value": "Doe" } },
+                { "type": "address",
+                  "streetAddress": { "fieldType": "string", "value": "1 Infinite Loop\nSuite 2" },
+                  "city": { "fieldType": "string", "value": "Cupertino" },
+                  "territory": { "fieldType": "subdivision-code", "value": "CA" },
+                  "postalCode": { "fieldType": "string", "value": "95014" },
+                  "country": { "fieldType": "country-code", "value": "us" },
+                  "tel": { "fieldType": "string", "value": "+1 408 555 0100" } },
+            ],
+        });
+        let imported = import(&cxf, ItemId("me".into()), 0)?;
+        assert_eq!(imported.item.item_type, "identity");
+        let raw = |id: &str| {
+            imported
+                .item
+                .fields
+                .get(id)
+                .map_or_default(|f| f.value.expose().to_owned())
+        };
+        let name = PersonName::parse(&raw("name")).unwrap_or_default();
+        assert_eq!(name.full(Script::Hangul), "Jane Doe");
+        let address = PostalAddress::parse(&raw("address")).unwrap_or_default();
+        assert_eq!(address.country, "US");
+        assert_eq!(address.line2, "Suite 2");
+        assert_eq!(raw("phone"), "+1 408 555 0100");
+        assert_eq!(imported.leftovers, []);
         Ok(())
     }
 }

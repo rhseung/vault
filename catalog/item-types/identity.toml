@@ -3,33 +3,12 @@ icon = "person.text.rectangle"
 name = { ko = "신원", en = "Identity" }
 cxf = ["person-name", "address"]
 
-[[sections]]
-id = "address"
-label = { ko = "주소", en = "Address" }
-
 [[fields]]
-id = "family-name"
-kind = "text"
-fill = "family-name"
-cxf = "person-name.surname"
-label = { ko = "성", en = "Last name" }
-
-[[fields]]
-id = "given-name"
-kind = "text"
-fill = "given-name"
-cxf = "person-name.given"
-label = { ko = "이름", en = "First name" }
-
-[[fields]]
-id = "family-name-latin"
-kind = "text"
-label = { ko = "영문 성", en = "Last name in English" }
-
-[[fields]]
-id = "given-name-latin"
-kind = "text"
-label = { ko = "영문 이름", en = "First name in English" }
+id = "name"
+kind = "name"
+fill = "name"
+cxf = "person-name"
+label = { ko = "이름", en = "Name" }
 
 [[fields]]
 id = "birthday"
@@ -51,37 +30,8 @@ fill = "email"
 label = { ko = "이메일", en = "Email" }
 
 [[fields]]
-id = "postal-code"
-kind = "text"
-fill = "postal-code"
-cxf = "address.postalCode"
-section = "address"
-label = { ko = "우편번호", en = "Postal code" }
-
-[[fields]]
 id = "address"
-kind = "text"
+kind = "address"
 fill = "street-address"
-cxf = "address.streetAddress"
-section = "address"
+cxf = "address"
 label = { ko = "주소", en = "Address" }
-
-[[fields]]
-id = "address-detail"
-kind = "text"
-fill = "address-line2"
-section = "address"
-label = { ko = "상세주소", en = "Address line 2" }
-
-[[fields]]
-id = "address-latin"
-kind = "text"
-section = "address"
-label = { ko = "영문 주소", en = "Address in English" }
-
-[[fields]]
-id = "country"
-kind = "country"
-cxf = "address.country"
-section = "address"
-label = { ko = "국가", en = "Country" }
