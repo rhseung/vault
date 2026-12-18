@@ -134,7 +134,8 @@ public final class ItemsModel {
     }
 
     func addField() {
-        draft?.fields.append(FieldDraft(id: UUID().uuidString, label: "", value: "", original: "", section: nil, concealed: false, isNew: true))
+        let field = FieldDraft(id: UUID().uuidString, label: "", value: "", original: "", section: nil, concealed: false, isNew: true)
+        draft?.fields.append(field)
     }
 
     func removeField(_ id: String) {
