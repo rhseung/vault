@@ -20,6 +20,8 @@ schemars = "1"
 thiserror = "2"
 zeroize = { version = "1", features = ["serde"] }
 toml = "1"
+ciborium = "0.2"
+base64 = "0.23"
 clap = { version = "4", features = ["string"] }
 getrandom = { version = "0.4", features = ["std"] }
 syn = { version = "3", features = ["full"] }

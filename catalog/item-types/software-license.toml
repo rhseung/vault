@@ -1,0 +1,25 @@
+id = "software-license"
+icon = "app.badge"
+name = { ko = "소프트웨어 라이선스", en = "Software license" }
+cxf = ["custom-fields", "note"]
+
+[[fields]]
+id = "key"
+kind = "concealed"
+label = { ko = "라이선스 키", en = "License key" }
+
+[[fields]]
+id = "email"
+kind = "email"
+label = { ko = "등록 이메일", en = "Registered email" }
+
+[[fields]]
+id = "purchase-date"
+kind = "date"
+label = { ko = "구매일", en = "Purchased" }
+
+[[fields]]
+id = "notes"
+kind = "multiline"
+cxf = "note.content"
+label = { ko = "메모", en = "Notes" }

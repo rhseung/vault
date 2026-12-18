@@ -13,15 +13,24 @@ pub struct FieldSpec {
     pub id: &'static str,
     pub kind: FieldKind,
     pub fill: Option<&'static str>,
+    pub cxf: Option<&'static str>,
+    pub section: Option<&'static str>,
+    pub label: Text,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SectionSpec {
+    pub id: &'static str,
     pub label: Text,
 }
 
 #[derive(Debug, Serialize)]
 pub struct ItemTypeSpec {
     pub id: &'static str,
-    pub cxf: &'static str,
+    pub cxf: &'static [&'static str],
     pub icon: &'static str,
     pub name: Text,
+    pub sections: &'static [SectionSpec],
     pub fields: &'static [FieldSpec],
 }
 

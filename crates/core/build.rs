@@ -18,21 +18,52 @@ struct Text {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ItemType {
     id: String,
-    cxf: String,
+    cxf: Vec<String>,
     icon: String,
     name: Text,
+    #[serde(default)]
+    sections: Vec<Section>,
     fields: Vec<Field>,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Section {
+    id: String,
+    label: Text,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Field {
     id: String,
     kind: String,
     fill: Option<String>,
+    cxf: Option<String>,
+    section: Option<String>,
     label: Text,
 }
+
+// CXF 항목 유형 이름. 타입 파일의 cxf는 이 목록 안에서만 고른다.
+const CXF_TYPES: &[&str] = &[
+    "address",
+    "api-key",
+    "basic-auth",
+    "credit-card",
+    "custom-fields",
+    "drivers-license",
+    "identity-document",
+    "note",
+    "passkey",
+    "passport",
+    "person-name",
+    "ssh-key",
+    "totp",
+    "wifi",
+];
 
 #[derive(Deserialize)]
 struct Keywords {
@@ -125,9 +156,14 @@ fn write_item_types(
             return Err(format!("item type `{}` is declared twice", t.id).into());
         }
         writeln!(code, "    crate::registry::ItemTypeSpec {{")?;
+        for cxf in &t.cxf {
+            if !CXF_TYPES.contains(&cxf.as_str()) {
+                return Err(format!("item type `{}`: unknown CXF type `{cxf}`", t.id).into());
+            }
+        }
         writeln!(
             code,
-            "        id: {:?}, cxf: {:?}, icon: {:?},",
+            "        id: {:?}, cxf: &{:?}, icon: {:?},",
             t.id, t.cxf, t.icon
         )?;
         writeln!(
@@ -135,6 +171,19 @@ fn write_item_types(
             "        name: crate::registry::Text {{ ko: {:?}, en: {:?} }},",
             t.name.ko, t.name.en
         )?;
+        writeln!(code, "        sections: &[")?;
+        let mut section_ids = BTreeSet::new();
+        for section in &t.sections {
+            if !section_ids.insert(&section.id) {
+                return Err(format!("item type `{}` declares section `{}` twice", t.id, section.id).into());
+            }
+            writeln!(
+                code,
+                "            crate::registry::SectionSpec {{ id: {:?}, label: crate::registry::Text {{ ko: {:?}, en: {:?} }} }},",
+                section.id, section.label.ko, section.label.en
+            )?;
+        }
+        writeln!(code, "        ],")?;
         writeln!(code, "        fields: &[")?;
         let mut field_ids = BTreeSet::new();
         for f in &t.fields {
@@ -150,12 +199,33 @@ fn write_item_types(
                 )
                 .into());
             }
+            if let Some(section) = &f.section
+                && !section_ids.contains(section)
+            {
+                return Err(format!(
+                    "item type `{}` field `{}`: unknown section `{section}`",
+                    t.id, f.id
+                )
+                .into());
+            }
+            if let Some(cxf) = &f.cxf {
+                let credential = cxf.split('.').next().unwrap_or_default();
+                if credential != "scope" && !t.cxf.iter().any(|c| c == credential) {
+                    return Err(format!(
+                        "item type `{}` field `{}`: `{cxf}` is not one of the type's CXF types",
+                        t.id, f.id
+                    )
+                    .into());
+                }
+            }
             writeln!(
                 code,
-                "            crate::registry::FieldSpec {{ id: {:?}, kind: crate::registry::FieldKind::{}, fill: {:?}, label: crate::registry::Text {{ ko: {:?}, en: {:?} }} }},",
+                "            crate::registry::FieldSpec {{ id: {:?}, kind: crate::registry::FieldKind::{}, fill: {:?}, cxf: {:?}, section: {:?}, label: crate::registry::Text {{ ko: {:?}, en: {:?} }} }},",
                 f.id,
                 pascal(&f.kind),
                 f.fill,
+                f.cxf,
+                f.section,
                 f.label.ko,
                 f.label.en
             )?;
