@@ -4,9 +4,11 @@ mod mcp;
 mod output;
 mod refs;
 mod schema;
+mod session;
 
 use std::io;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use vault_core::registry::{self, Caller};
 use vault_core::wire::Request;
@@ -31,6 +33,11 @@ fn main() -> ExitCode {
             },
         },
         Some(("mcp", _)) => mcp(),
+        Some(("status", _)) => session::status(),
+        Some(("lock", _)) => session::lock(),
+        Some(("unlock", sub)) => session::unlock(Duration::from_secs(
+            sub.get_one::<u64>("timeout").copied().unwrap_or(60),
+        )),
         Some(("read", sub)) => {
             let reference = sub.get_one::<String>("ref").map_or("", String::as_str);
             refs::read(reference, sub.get_flag("json"), !sub.get_flag("no-newline"))

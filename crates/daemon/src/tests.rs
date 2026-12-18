@@ -1,0 +1,206 @@
+use std::collections::BTreeMap;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
+use vault_core::crypto::{AccountKeys, KeyBundle, RootKey, VaultKey};
+use vault_core::model::{Effect, Field, Item, ItemId};
+use vault_core::registry::Caller;
+use vault_core::sync::record::ItemRecord;
+use vault_core::wire::{ErrorCode, Request, Response};
+
+use super::{Daemon, OsRng};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn request(op: &str, input: Value) -> Request {
+    Request {
+        op: op.into(),
+        input,
+        caller: Caller::Human,
+    }
+}
+
+fn ok(response: Response) -> Value {
+    match response {
+        Response::Ok(value) => value,
+        other => unreachable!("expected ok, got {other:?}"),
+    }
+}
+
+struct Fixture {
+    root: RootKey,
+    bundle: Vec<u8>,
+    key: VaultKey,
+}
+
+impl Fixture {
+    fn new() -> Result<Self, Box<dyn std::error::Error>> {
+        let root = RootKey::generate(&mut OsRng)?;
+        let key = VaultKey::generate(&mut OsRng)?;
+        let keys = KeyBundle {
+            vaults: BTreeMap::from([("personal".to_owned(), key.clone())]),
+            account: AccountKeys::generate(&mut OsRng)?,
+        };
+        let bundle = keys.seal(&root, "acct", &mut OsRng)?;
+        Ok(Self { root, bundle, key })
+    }
+
+    fn unlock(&self, records: &[ItemRecord]) -> Request {
+        let records: Vec<Value> = records.iter().map(encode).collect();
+        request(
+            "daemon.unlock",
+            json!({
+                "root_key": STANDARD.encode(self.root.expose()),
+                "account": "acct",
+                "bundle": STANDARD.encode(&self.bundle),
+                "records": records,
+            }),
+        )
+    }
+}
+
+fn encode(record: &ItemRecord) -> Value {
+    json!({
+        "id": record.id.0,
+        "schema": record.schema,
+        "key": STANDARD.encode(&record.key),
+        "content": STANDARD.encode(&record.content),
+    })
+}
+
+fn decode(value: &Value) -> ItemRecord {
+    let bytes = |key: &str| {
+        STANDARD
+            .decode(value[key].as_str().unwrap_or_default())
+            .unwrap_or_default()
+    };
+    ItemRecord {
+        id: ItemId(value["id"].as_str().unwrap_or_default().to_owned()),
+        schema: 1,
+        key: bytes("key"),
+        content: bytes("content"),
+    }
+}
+
+#[test]
+fn starts_locked_and_refuses_ops() {
+    let mut daemon = Daemon::new("test");
+    let response = daemon.handle(request("item.get", json!({ "id": "i" })), 1, [0; 16]);
+    assert!(matches!(
+        response,
+        Response::Error {
+            code: ErrorCode::Locked,
+            ..
+        }
+    ));
+    let status = ok(daemon.handle(request("daemon.status", json!({})), 1, [0; 16]));
+    assert_eq!(status["locked"], true);
+}
+
+#[test]
+fn unlock_without_a_key_points_to_the_app() {
+    let mut daemon = Daemon::new("test");
+    let response = daemon.handle(request("daemon.unlock", json!({})), 1, [0; 16]);
+    assert!(matches!(
+        response,
+        Response::Error {
+            code: ErrorCode::Locked,
+            ..
+        }
+    ));
+    let status = ok(daemon.handle(request("daemon.status", json!({})), 1, [0; 16]));
+    assert_eq!(status["unlock_requested"], true);
+}
+
+#[test]
+fn unlock_rejects_a_wrong_root_key() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    let mut unlock = fixture.unlock(&[]);
+    unlock.input["root_key"] = json!(STANDARD.encode([9u8; 32]));
+    let response = daemon.handle(unlock, 1, [0; 16]);
+    assert!(matches!(
+        response,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    assert!(!daemon.is_unlocked());
+    Ok(())
+}
+
+#[test]
+fn unlocks_with_cached_records_and_serves_them() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut item = Item::new(ItemId("i".into()), "login", "GitHub", 1);
+    item.fields.insert("password".into(), Field::new("hunter2"));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+    let unlocked = ok(daemon.handle(fixture.unlock(&[record]), 10, [0; 16]));
+    assert_eq!(unlocked["items"], 1);
+    let again = ok(daemon.handle(request("daemon.unlock", json!({})), 10, [0; 16]));
+    assert_eq!(again["locked"], false);
+    let got = ok(daemon.handle(request("item.get", json!({ "id": "i" })), 11, [1; 16]));
+    assert_eq!(got["title"], "GitHub");
+    Ok(())
+}
+
+#[test]
+fn idle_lock_and_explicit_lock() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test").idle_lock_after(1_000);
+    let get = || request("item.get", json!({ "id": "missing" }));
+    let is_locked = |response: &Response| {
+        matches!(
+            response,
+            Response::Error {
+                code: ErrorCode::Locked,
+                ..
+            }
+        )
+    };
+    ok(daemon.handle(fixture.unlock(&[]), 0, [0; 16]));
+    assert!(!is_locked(&daemon.handle(get(), 900, [0; 16])));
+    assert!(!is_locked(&daemon.handle(get(), 1_800, [0; 16])));
+    assert!(is_locked(&daemon.handle(get(), 2_801, [0; 16])));
+
+    ok(daemon.handle(fixture.unlock(&[]), 3_000, [0; 16]));
+    ok(daemon.handle(request("daemon.lock", json!({})), 3_001, [0; 16]));
+    assert!(!daemon.is_unlocked());
+    Ok(())
+}
+
+#[test]
+fn hands_sealed_changes_to_the_app_even_across_a_lock() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let created = ok(daemon.handle(
+        request("item.create", json!({ "type": "login", "title": "GitHub" })),
+        2,
+        [7; 16],
+    ));
+    let id = created["id"].as_str().unwrap_or_default().to_owned();
+    ok(daemon.handle(request("daemon.lock", json!({})), 3, [0; 16]));
+
+    let changes = ok(daemon.handle(request("daemon.changes", json!({})), 4, [0; 16]));
+    let put = changes["put"].as_array().cloned().unwrap_or_default();
+    assert_eq!(put.len(), 1);
+    let record = decode(&put[0]);
+    assert_eq!(record.id.0, id);
+    assert_eq!(record.open("personal", &fixture.key)?.title, "GitHub");
+    assert!(!put[0].to_string().contains("GitHub"));
+
+    let again = ok(daemon.handle(request("daemon.changes", json!({})), 5, [0; 16]));
+    assert_eq!(again["put"], json!([]));
+
+    ok(daemon.handle(fixture.unlock(&[record]), 6, [0; 16]));
+    daemon.track(&Effect::DeleteItem {
+        id: ItemId(id.clone()),
+    });
+    let deleted = ok(daemon.handle(request("daemon.changes", json!({})), 8, [0; 16]));
+    assert_eq!(deleted["deleted"], json!([id]));
+    Ok(())
+}

@@ -1,17 +1,42 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufRead, BufReader, Write};
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use vault_core::model::{Clock, State};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
+use vault_core::crypto::{KeyBundle, RootKey};
+
+use vault_core::model::{Clock, Effect, ItemId, State};
 use vault_core::registry::{self, Env};
+use vault_core::sync::receive::receive;
+use vault_core::sync::record::ItemRecord;
 use vault_core::wire::{ErrorCode, Request, Response};
+use zeroize::{Zeroize as _, Zeroizing};
+
+mod peer;
+mod rng;
+
+use rng::OsRng;
+
+// 터미널에서 마지막으로 쓴 뒤 이만큼 지나면 다시 잠근다(developer-secrets.md 4절).
+pub const IDLE_LOCK_MS: u64 = 10 * 60 * 1000;
 
 #[derive(Debug)]
 pub struct Daemon {
     state: State,
     clock: Clock,
+    keys: Option<KeyBundle>,
+    records: BTreeMap<ItemId, ItemRecord>,
+    changed: BTreeSet<ItemId>,
+    pending: BTreeSet<ItemId>,
+    deleted: BTreeSet<ItemId>,
+    unlock_requested: bool,
+    last_used_ms: u64,
+    idle_lock_ms: u64,
 }
 
 impl Daemon {
@@ -19,16 +44,51 @@ impl Daemon {
         Self {
             state: State::default(),
             clock: Clock::new(device),
+            keys: None,
+            records: BTreeMap::new(),
+            changed: BTreeSet::new(),
+            pending: BTreeSet::new(),
+            deleted: BTreeSet::new(),
+            unlock_requested: false,
+            last_used_ms: 0,
+            idle_lock_ms: IDLE_LOCK_MS,
         }
     }
 
+    #[must_use]
+    pub fn idle_lock_after(mut self, ms: u64) -> Self {
+        self.idle_lock_ms = ms;
+        self
+    }
+
+    pub fn is_unlocked(&self) -> bool {
+        self.keys.is_some()
+    }
+
+    // 잠그면 키와 평문을 버린다. 아직 앱이 가져가지 않은 변경은 봉인해서 들고 있다가 다음 `daemon.changes`로 넘긴다.
+    pub fn lock(&mut self) {
+        self.seal_changes();
+        self.keys = None;
+        self.state = State::named(self.state.vault());
+    }
+
     pub fn handle(&mut self, request: Request, now_ms: u64, seed: [u8; 16]) -> Response {
+        if let Some(control) = request.op.strip_prefix("daemon.") {
+            return self.control(control, request.input, now_ms);
+        }
         let Some(spec) = registry::op(&request.op) else {
             return Response::Error {
                 code: ErrorCode::UnknownOp,
                 message: format!("no op `{}`", request.op),
             };
         };
+        if self.is_unlocked() && now_ms.saturating_sub(self.last_used_ms) > self.idle_lock_ms {
+            self.lock();
+        }
+        if !self.is_unlocked() {
+            return locked();
+        }
+        self.last_used_ms = now_ms;
         let env = Env {
             now_ms,
             device: self.clock.device().to_owned(),
@@ -40,12 +100,163 @@ impl Daemon {
         match spec.run(&self.state, request.input, &env) {
             Ok(outcome) => {
                 for effect in &outcome.effects {
+                    self.track(effect);
                     self.state.apply(effect);
                 }
                 Response::Ok(outcome.output)
             }
             Err(error) => Response::from_error(&error),
         }
+    }
+
+    fn control(&mut self, op: &str, input: Value, now_ms: u64) -> Response {
+        match op {
+            "status" => Response::Ok(json!({
+                "locked": !self.is_unlocked(),
+                "vault": self.state.vault(),
+                "items": self.state.items().count(),
+                "version": env!("CARGO_PKG_VERSION"),
+                "idle_lock_seconds": self.idle_lock_ms / 1000,
+                "unlock_requested": self.unlock_requested,
+            })),
+            "lock" => {
+                self.lock();
+                Response::Ok(json!({ "locked": true }))
+            }
+            "changes" => Response::Ok(self.changes()),
+            "unlock" => match self.unlock(input, now_ms) {
+                Ok(items) => Response::Ok(json!({ "locked": false, "items": items })),
+                Err(response) => response,
+            },
+            _ => Response::Error {
+                code: ErrorCode::UnknownOp,
+                message: format!("no op `daemon.{op}`"),
+            },
+        }
+    }
+
+    // 잠금 해제는 맥 앱이 Touch ID를 확인한 뒤 루트 키, 봉인한 키 묶음, 로컬 사본의 레코드를 넘겨서 한다.
+    // 데몬은 생체 인증을 직접 묻지 않는다.
+    fn unlock(&mut self, mut input: Value, now_ms: u64) -> Result<usize, Response> {
+        let Some(root) = take_bytes(&mut input, "root_key") else {
+            if self.is_unlocked() {
+                return Ok(self.state.items().count());
+            }
+            // 앱이 `unlock_requested`를 보고 Touch ID를 띄운다.
+            self.unlock_requested = true;
+            return Err(locked());
+        };
+        let root =
+            RootKey::from_slice(&root).map_err(|_| error(ErrorCode::Input, "root_key must be 32 bytes"))?;
+        let account = input
+            .get("account")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let bundle =
+            take_bytes(&mut input, "bundle").ok_or_else(|| error(ErrorCode::Input, "bundle is required"))?;
+        let keys = KeyBundle::open(&root, &account, &bundle)
+            .map_err(|_| error(ErrorCode::Denied, "the key bundle did not open"))?;
+        let vault = input
+            .get("vault")
+            .and_then(Value::as_str)
+            .map_or_else(|| self.state.vault().to_owned(), str::to_owned);
+        let mut state = State::named(vault);
+        let mut records = BTreeMap::new();
+        let incoming = input
+            .get_mut("records")
+            .and_then(Value::as_array_mut)
+            .map_or_default(std::mem::take);
+        for mut record in incoming {
+            let record = ItemRecord {
+                id: ItemId(
+                    record
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned(),
+                ),
+                schema: record
+                    .get("schema")
+                    .and_then(Value::as_u64)
+                    .and_then(|s| u32::try_from(s).ok())
+                    .unwrap_or(1),
+                key: take_bytes(&mut record, "key").map_or_default(|k| k.to_vec()),
+                content: take_bytes(&mut record, "content").map_or_default(|c| c.to_vec()),
+            };
+            if receive(&mut state, &keys, &record, Some(&mut self.clock))
+                .map_err(|e| error(ErrorCode::Input, &e.to_string()))?
+            {
+                self.changed.insert(record.id.clone());
+            }
+            records.insert(record.id.clone(), record);
+        }
+        // 앱이 아직 가져가지 않은 지난 변경은 앱 사본보다 새로우므로 다시 합친다.
+        for id in &self.pending {
+            if let Some(record) = self.records.get(id) {
+                receive(&mut state, &keys, record, Some(&mut self.clock))
+                    .map_err(|e| error(ErrorCode::Input, &e.to_string()))?;
+                records.insert(id.clone(), record.clone());
+            }
+        }
+        let count = state.items().count();
+        self.state = state;
+        self.records = records;
+        self.keys = Some(keys);
+        self.unlock_requested = false;
+        self.last_used_ms = now_ms;
+        Ok(count)
+    }
+
+    fn track(&mut self, effect: &Effect) {
+        match effect {
+            Effect::PutItem(item) => {
+                self.deleted.remove(&item.id);
+                self.changed.insert(item.id.clone());
+            }
+            Effect::DeleteItem { id } => {
+                self.changed.remove(id);
+                self.records.remove(id);
+                self.deleted.insert(id.clone());
+            }
+        }
+    }
+
+    fn seal_changes(&mut self) {
+        let Some(keys) = &self.keys else { return };
+        let vault = self.state.vault();
+        let Some(key) = keys.vaults.get(vault) else { return };
+        let mut sealed = BTreeSet::new();
+        for id in &self.changed {
+            let Some(item) = self.state.item(id) else { continue };
+            if let Ok(record) = ItemRecord::seal(vault, key, item, self.records.get(id), &mut OsRng) {
+                self.records.insert(id.clone(), record);
+                sealed.insert(id.clone());
+            }
+        }
+        self.pending.extend(sealed);
+        self.changed.retain(|id| !self.pending.contains(id));
+    }
+
+    // 맥 앱이 가져가 CloudKit에 올린다. 값은 봉인된 채로만 나간다.
+    fn changes(&mut self) -> Value {
+        self.seal_changes();
+        let put: Vec<Value> = std::mem::take(&mut self.pending)
+            .iter()
+            .filter_map(|id| self.records.get(id))
+            .map(|record| {
+                json!({
+                    "id": record.id.0,
+                    "schema": record.schema,
+                    "key": STANDARD.encode(&record.key),
+                    "content": STANDARD.encode(&record.content),
+                })
+            })
+            .collect();
+        let deleted: Vec<&str> = self.deleted.iter().map(|id| id.0.as_str()).collect();
+        let out = json!({ "put": put, "deleted": deleted });
+        self.deleted.clear();
+        out
     }
 
     pub fn serve(&mut self, socket: &Path) -> io::Result<()> {
@@ -60,27 +271,53 @@ impl Daemon {
             _ => {}
         }
         let listener = UnixListener::bind(socket)?;
+        std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600))?;
         for stream in listener.incoming() {
-            self.session(stream?)?;
+            let stream = stream?;
+            if !peer::same_user(&stream).unwrap_or(false) {
+                continue;
+            }
+            // 한 연결의 입출력 오류로 데몬이 멈추지 않게 세션 오류는 버린다.
+            let _ = self.session(stream);
         }
         Ok(())
     }
 
     fn session(&mut self, stream: UnixStream) -> io::Result<()> {
         let mut writer = stream.try_clone()?;
-        for line in BufReader::new(stream).lines() {
-            let response = match serde_json::from_str::<Request>(&line?) {
+        let mut reader = BufReader::new(stream);
+        let mut line = String::new();
+        while reader.read_line(&mut line)? > 0 {
+            let response = match serde_json::from_str::<Request>(&line) {
                 Ok(request) => self.handle(request, now_ms(), seed()?),
-                Err(_) => Response::Error {
-                    code: ErrorCode::Input,
-                    message: "malformed request".into(),
-                },
+                Err(_) => error(ErrorCode::Input, "malformed request"),
             };
+            line.zeroize();
             serde_json::to_writer(&mut writer, &response)?;
             writer.write_all(b"\n")?;
         }
         Ok(())
     }
+}
+
+fn locked() -> Response {
+    error(ErrorCode::Locked, "Vault is locked; unlock it in the app")
+}
+
+fn error(code: ErrorCode, message: &str) -> Response {
+    Response::Error {
+        code,
+        message: message.to_owned(),
+    }
+}
+
+fn take_bytes(value: &mut Value, key: &str) -> Option<Zeroizing<Vec<u8>>> {
+    let Value::String(mut encoded) = value.get_mut(key).map(Value::take)? else {
+        return None;
+    };
+    let decoded = STANDARD.decode(encoded.as_bytes()).ok().map(Zeroizing::new);
+    encoded.zeroize();
+    decoded
 }
 
 fn now_ms() -> u64 {
@@ -96,29 +333,4 @@ fn seed() -> io::Result<[u8; 16]> {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-    use vault_core::registry::Caller;
-    use vault_core::wire::{Request, Response};
-
-    use super::Daemon;
-
-    #[test]
-    fn applies_effects_between_requests() {
-        let mut daemon = Daemon::new("test");
-        let create = Request {
-            op: "item.create".into(),
-            input: json!({ "type": "login", "title": "GitHub" }),
-            caller: Caller::Human,
-        };
-        let Response::Ok(created) = daemon.handle(create, 1, [7; 16]) else {
-            unreachable!("create failed")
-        };
-        let get = Request {
-            op: "item.get".into(),
-            input: created,
-            caller: Caller::Human,
-        };
-        assert!(matches!(daemon.handle(get, 2, [8; 16]), Response::Ok(item) if item["title"] == "GitHub"));
-    }
-}
+mod tests;
