@@ -23,7 +23,7 @@ Vault는 fnox가 하는 일(커밋 가능한 프로젝트 시크릿 파일, 실�
 flowchart TB
   subgraph Mac["개발 맥"]
     A[에이전트<br/>Claude Code, Codex] -- MCP stdio --> CLI
-    T[내 터미널<br/>vault run, vault hook] --> CLI
+    T[내 터미널<br/>vault run, vault activate] --> CLI
     CLI["vault CLI · vault mcp · vault proxy run<br/>값을 갖지 않고 소켓으로 데몬에 요청만"]
     CLI -- Unix 소켓 --> D["vaultd 데몬 (Vault.app 안)<br/>잠금 해제된 키를 메모리에만<br/>정책 확인, 승인 시트, 주입 프록시, 감사 로그"]
   end
@@ -93,7 +93,7 @@ DATABASE_URL = { ref = "vault://dev/folio/supabase-prod#connection_string" }
 | `vault env seal` / `reseal` / `recipients add·rm`                         | 팀 공유용 age 암호문 관리                                                                   | 1        |
 | `vault env export --dotenv`                                               | 파일이 꼭 필요한 도구용, 디스크가 아닌 이름 있는 파이프로                                   | 2        |
 | `vault env mount`                                                         | `.env` 자리에 FIFO를 두고 읽힐 때만 값을 내줌. 데몬이 잠겨 있으면 아무것도 안 줌            | 3        |
-| `vault hook zsh` (fish)                                                   | `cd`하면 그 폴더 프로필을 올리고 나가면 내림. 에이전트 셸에는 가짜 값(5.6)                  | 1        |
+| `vault activate zsh` (fish) / `deactivate`                                | `cd`하면 그 폴더 프로필을 올리고 나가면 내림(4.4)                                           | 1        |
 | `vault request NAME`                                                      | 없는 시크릿을 사람에게 요청(MCP `request_secret`과 같음)                                    | 1        |
 | `vault mcp`                                                               | 에이전트용 MCP 서버(stdio)                                                                  | 1        |
 | `vault grant add / ls / revoke`                                           | 에이전트 사전 권한                                                                          | 1        |
@@ -145,6 +145,105 @@ SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제�
 - **grant 제안**: 마지막에 이 에이전트용 grant를 만들지 묻고, 여기서만 Touch ID를 쓴다.
 
 출처: [cf 출시 글](https://blog.cloudflare.com/cloudflare-cf-cli-launch/), [cf 에이전트 문서](https://developers.cloudflare.com/cf/agents/)
+
+### 4.4 셸 훅: `vault activate`
+
+`vault.toml`이 있는 폴더에 들어가면 그 프로필의 시크릿을 셸 환경에 올리고, 나가면 내린다. fnox의 셸 통합(`src/commands/hook_env.rs`, `src/shell/zsh.rs`)과 같은 구조다.
+
+```sh
+# ~/.zshrc
+eval "$(vault activate zsh)"
+```
+
+```sh
+# ~/.config/fish/config.fish
+vault activate fish | source
+```
+
+`vault activate`는 `precmd`와 `chpwd` 훅에 `vault hook-env`를 걸고, `vault`를 셸 함수로 감싼다. `vault hook-env`는 프롬프트마다 돌지만 아래 중 하나가 바뀌었을 때만 데몬에 묻는다. 바뀐 게 없으면 아무것도 하지 않고 바로 끝난다.
+
+- 현재 폴더부터 위로 찾은 `vault.toml`, `vault.local.toml`의 경로와 수정 시각
+- `VAULT_PROFILE` 같은 `VAULT_*` 환경 변수
+- 데몬의 항목 리비전(앱이나 다른 기기에서 값이 바뀐 경우)
+- 잠금 상태
+
+훅은 절대 프롬프트를 띄우지 않는다. Touch ID도 요청하지 않는다.
+
+#### 터미널에 찍히는 것
+
+출력은 stderr로 한 줄이다. 키 이름만 보여주고 값은 보여주지 않는다. 새로 올라간 것과 값이 바뀐 것은 `+`, 내려간 것은 `-`다.
+
+```text
+~/Developer $ cd folio
+vault: +3 DATABASE_URL, SENTRY_DSN, NEXT_PUBLIC_SUPABASE_URL
+~/Developer/folio $ cd ../vault
+vault: +1 -3 APPLE_TEAM_ID, DATABASE_URL, SENTRY_DSN, NEXT_PUBLIC_SUPABASE_URL
+~/Developer/vault $ cd ..
+vault: -1 APPLE_TEAM_ID
+```
+
+터미널 폭을 넘으면 들어가는 데까지 키를 쓰고 `...`로 줄인다. 아무것도 바뀌지 않은 프롬프트에서는 아무것도 찍지 않는다.
+
+잠겨 있어서 올리지 못하면 그 폴더에 들어갈 때 한 번만 찍는다. 같은 폴더에서 프롬프트가 다시 떠도 반복하지 않는다.
+
+```text
+~/Developer $ cd folio
+vault: locked, run vault unlock
+~/Developer/folio $ vault unlock
+vault: +3 DATABASE_URL, SENTRY_DSN, NEXT_PUBLIC_SUPABASE_URL
+```
+
+`vault unlock`은 셸 함수라서 잠금을 풀자마자 훅을 한 번 더 돌린다. 다음 프롬프트까지 기다리지 않는다.
+
+시크릿 하나를 못 가져오면(항목이 지워졌거나 참조가 틀림) 나머지는 올리고 그 키만 알린다. 다음 프롬프트에서 다시 시도한다.
+
+```text
+vault: +2 DATABASE_URL, SENTRY_DSN
+vault: STRIPE_SECRET_KEY not found (vault://dev/folio/stripe/secret_key)
+```
+
+#### 출력 조절
+
+```sh
+export VAULT_SHELL_OUTPUT=none    # 아무것도 안 찍음
+export VAULT_SHELL_OUTPUT=normal  # 위의 한 줄 요약(기본)
+export VAULT_SHELL_OUTPUT=debug   # 키마다 한 줄, 건너뛴 키와 이유까지
+```
+
+`~/.config/vault/config.toml`의 `[shell] output`으로도 정한다. 환경 변수가 이긴다.
+
+`debug`에서는 이렇게 찍는다.
+
+```text
+vault: hook-env in ~/Developer/folio (profile default)
+vault: loaded 3 secret(s):
+  + DATABASE_URL
+  + SENTRY_DSN
+  + NEXT_PUBLIC_SUPABASE_URL
+vault: skipped 1 secret(s):
+  ~ STRIPE_SECRET_KEY (agent = proxy)
+```
+
+#### 무엇이 셸에 올라가나
+
+셸 환경에 있는 값은 그 셸에서 띄운 모든 프로그램이 본다. 에이전트도 마찬가지다. 그래서 `agent` 정책(5.1)에 따라 올리는 범위를 나눈다.
+
+| 정책    | 사람의 셸 | 에이전트 셸                          |
+| ------- | --------- | ------------------------------------ |
+| `value` | 올림      | 올림                                 |
+| `read`  | 올림      | grant가 있을 때만 올림               |
+| `exec`  | 올림      | 안 올림. `vault run`으로만           |
+| `proxy` | 안 올림   | `vault proxy run` 아래에서만 가짜 값 |
+| `deny`  | 안 올림   | 안 올림                              |
+
+- `proxy`와 `deny`는 에이전트에게 값이 새면 안 된다고 표시한 것이라, 사람의 셸에도 올리지 않는다. 사람은 `vault run -- pnpm dev`로 쓴다. 터미널 세션이 살아 있는 동안은 Touch ID를 다시 묻지 않는다.
+- 항목마다 `shell = false`로 셸에서 뺄 수 있다. 프로젝트 전체는 `[shell] load = "plain"`으로 `value`만 올리게 한다.
+- 에이전트 셸은 `CLAUDECODE`처럼 에이전트가 설정하는 환경 변수와 데몬의 호출자 확인(5.5)으로 판단한다.
+- 사람의 셸에서 에이전트를 띄울 때도 막는다. `vault agent setup`으로 등록한 명령(`claude`, `codex`)은 `vault activate`가 셸 함수로 감싸서, 실행 직전에 셸에 올린 `exec`·`read` 키를 환경에서 뺀다.
+
+#### 끄기
+
+`vault deactivate`는 훅을 떼고 올렸던 키를 현재 셸에서 내린다. 셸을 닫을 때는 `zshexit` 훅이 같은 일을 한다.
 
 ## 5. 에이전트 계층
 
@@ -239,7 +338,7 @@ methods = ["GET", "POST"]
 
 ### 5.8 에이전트 셸 감지
 
-`vault hook zsh`는 부모가 에이전트(예: Claude Code가 설정하는 `CLAUDECODE` 환경 변수)인 셸에서는 가짜 값만 넣는다. 사람의 터미널은 진짜 값을 받는다.
+에이전트 셸은 `CLAUDECODE`처럼 에이전트가 설정하는 환경 변수와 호출자 확인(5.5)으로 판단한다. 셸 훅은 에이전트 셸에 `value`와 grant 받은 `read`만 올리고, `proxy`는 `vault proxy run` 아래에서만 가짜 값으로 넣는다(4.4).
 
 ### 5.9 그 밖의 에이전트 기능
 
@@ -274,7 +373,7 @@ env = "GH_TOKEN"
 전부 만든다. 순서는 의존 관계대로다. 체감 병목 기준으로는 실행 대행(`run`, `vault.toml`) → 시크릿 입력 창(`request_secret`) → 훅 순서로 먼저 쓸 수 있게 한다(추측: 가장 자주 막히는 순서, 실제 경험에 맞게 바꾼다).
 
 1. **데몬과 기본 읽기**: `vaultd` 소켓 프로토콜, Touch ID 잠금 해제, `vault read`, `run`, `inject`, `vault://` 참조 파서, 출력 가리기.
-2. **프로젝트 파일**: `vault.toml` 스키마, 프로필, `vault set`, `vault env init`, `.env` import, `env diff`, `vault hook zsh`.
+2. **프로젝트 파일**: `vault.toml` 스키마, 프로필, `vault set`, `vault env init`, `.env` import, `env diff`, `vault activate`(zsh, fish).
 3. **팀 공유**: age provider, recipients(GitHub SSH 키), `seal`·`reseal`, age 개인키를 Vault 항목에 보관, 공유 금고.
 4. **에이전트 MCP**: `vault mcp` 다섯 도구, grant와 호출자 확인, grant 키 캐시, 범위 밖 요청용 맥 승인 패널, 변형까지 지우는 마스킹, 감사 로그, `vault agent setup`, 훅·스킬.
 5. **프록시와 샌드박스**: MITM 프록시, 규칙 엔진, 응답 역치환, `sandbox-exec` 프로필, 에이전트 셸 감지.
@@ -290,7 +389,7 @@ env = "GH_TOKEN"
 - MCP: `exec` 출력 마스킹, `request_secret` 흐름
 - lease: 발급 장부와 종료 시 회수
 - 샌드박스: macOS `sandbox-exec` 프로필
-- 프로필과 셸 훅
+- 셸 훅: `src/commands/hook_env.rs`(바뀐 게 없으면 바로 끝내기, `+N -M` 요약, 터미널 폭 줄이기), `src/shell/zsh.rs`(훅 등록, 중첩 셸, 종료 시 정리)
 
 ## 9. 정할 것
 
@@ -299,6 +398,6 @@ env = "GH_TOKEN"
 
 ## 출처
 
-- [fnox README](https://docs.rs/crate/fnox/latest/source/README.md), [Lua provider](https://fnox.jdx.dev/providers/lua.html), [MCP](https://fnox.jdx.dev/guide/mcp.html), [프록시](https://fnox.jdx.dev/guide/proxy), [Bitwarden provider](https://fnox.jdx.dev/providers/bitwarden.html)
+- [fnox README](https://docs.rs/crate/fnox/latest/source/README.md), [fnox 셸 통합](https://fnox.jdx.dev/guide/shell-integration), [Lua provider](https://fnox.jdx.dev/providers/lua.html), [MCP](https://fnox.jdx.dev/guide/mcp.html), [프록시](https://fnox.jdx.dev/guide/proxy), [Bitwarden provider](https://fnox.jdx.dev/providers/bitwarden.html)
 - [1Password for Agents 발표](https://1password.com/press/2026/october/1password-for-agents-trust-layer-personal-ai-agents), [1Password for AI agents 블로그](https://1password.com/blog/1password-for-ai-agents), [1Password 로컬 .env](https://developer.1password.com/docs/environments/local-env-file)
 - [1Password 시크릿 참조](https://developer.1password.com/docs/cli/secret-references), [셸 플러그인](https://1password.com/blog/shell-plugins)
