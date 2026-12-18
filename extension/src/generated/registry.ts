@@ -3,15 +3,63 @@
 export const OPS = [
   {
     "access": "write",
+    "id": "item.add-field",
+    "kind": "action",
+    "summary": "Add a field to an item"
+  },
+  {
+    "access": "write",
+    "id": "item.add-section",
+    "kind": "action",
+    "summary": "Add a section to an item"
+  },
+  {
+    "access": "write",
     "id": "item.create",
     "kind": "action",
     "summary": "Create an item"
+  },
+  {
+    "access": "write",
+    "id": "item.edit-field",
+    "kind": "action",
+    "summary": "Change a field's value, label, kind or protection"
+  },
+  {
+    "access": "write",
+    "id": "item.edit-section",
+    "kind": "action",
+    "summary": "Rename a section"
   },
   {
     "access": "read",
     "id": "item.get",
     "kind": "query",
     "summary": "Show an item without its concealed values"
+  },
+  {
+    "access": "write",
+    "id": "item.move-field",
+    "kind": "action",
+    "summary": "Move a field within or between sections"
+  },
+  {
+    "access": "write",
+    "id": "item.move-section",
+    "kind": "action",
+    "summary": "Move a section"
+  },
+  {
+    "access": "write",
+    "id": "item.remove-field",
+    "kind": "action",
+    "summary": "Remove a field from an item"
+  },
+  {
+    "access": "write",
+    "id": "item.remove-section",
+    "kind": "action",
+    "summary": "Remove a section and the fields in it"
   }
 ] as const;
 

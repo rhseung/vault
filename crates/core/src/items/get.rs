@@ -2,8 +2,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vault_macros::query;
 
+use super::layout;
 use crate::model::{ItemId, State};
-use crate::registry::{self, Env, FieldKind, OpError};
+use crate::registry::{Env, FieldKind, OpError};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
@@ -16,7 +17,14 @@ pub struct Output {
     #[serde(rename = "type")]
     pub item_type: String,
     pub title: String,
+    pub sections: Vec<SectionView>,
     pub fields: Vec<FieldView>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SectionView {
+    pub id: String,
+    pub label: String,
 }
 
 // 숨김 필드는 사람에게도 값 없이 보낸다. 값은 reveal 권한이 있는 동작으로만 꺼낸다.
@@ -25,6 +33,11 @@ pub struct FieldView {
     pub id: String,
     #[schemars(with = "String")]
     pub kind: FieldKind,
+    pub label: String,
+    pub section: Option<String>,
+    pub concealed: bool,
+    pub reauth: bool,
+    pub custom: bool,
     pub value: Option<String>,
 }
 
@@ -37,24 +50,32 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let item = state
         .item(&input.id)
         .ok_or_else(|| OpError::NotFound(input.id.clone()))?;
-    let spec = registry::item_type(&item.item_type)
-        .ok_or_else(|| OpError::UnknownItemType(item.item_type.clone()))?;
-    let fields = spec
-        .fields
-        .iter()
-        .filter_map(|field| {
-            let value = item.fields.get(field.id)?;
-            Some(FieldView {
-                id: field.id.into(),
-                kind: field.kind,
-                value: (!field.kind.concealed()).then(|| value.expose().to_owned()),
-            })
+    let spec = layout::spec(item)?;
+    let sections = layout::section_order(item, spec)
+        .into_iter()
+        .map(|id| SectionView {
+            label: layout::section_label(spec, &id, item.sections.get(&id)),
+            id,
+        })
+        .collect();
+    let fields = layout::ordered(item, spec)
+        .into_iter()
+        .map(|field| FieldView {
+            id: field.id.to_owned(),
+            kind: field.kind,
+            label: field.label,
+            section: field.section.map(str::to_owned),
+            concealed: field.concealed,
+            reauth: field.field.reauth,
+            custom: field.template.is_none(),
+            value: (!field.concealed).then(|| field.field.value.expose().to_owned()),
         })
         .collect();
     Ok(Output {
         id: item.id.clone(),
         item_type: item.item_type.clone(),
         title: item.title.clone(),
+        sections,
         fields,
     })
 }
@@ -86,5 +107,21 @@ mod tests {
         let text = output.map_or_default(|v| v.to_string());
         assert!(text.contains("octo"));
         assert!(!text.contains("hunter2"));
+    }
+
+    #[test]
+    fn a_text_field_can_be_concealed() {
+        let (mut state, id) = crate::items::test_support::login();
+        let added = crate::items::test_support::apply(
+            &mut state,
+            &crate::items::add_field::SPEC,
+            json!({ "item": id, "kind": "text", "label": "Door", "value": "4321", "concealed": true }),
+        );
+        assert!(added.is_some());
+        let text = super::SPEC
+            .run(&state, json!({ "id": id }), &Env::fixed(Caller::Human))
+            .map_or_default(|o| o.output.to_string());
+        assert!(text.contains("Door"));
+        assert!(!text.contains("4321"));
     }
 }

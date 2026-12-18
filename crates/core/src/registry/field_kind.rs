@@ -1,6 +1,10 @@
-use serde::Serialize;
+use std::str::FromStr;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+use serde::de::IntoDeserializer;
+use serde::de::value::{Error as ValueError, StrDeserializer};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum FieldKind {
     Text,
@@ -31,6 +35,15 @@ pub enum FieldKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MergeRule {
     LastWriterWins,
+}
+
+impl FromStr for FieldKind {
+    type Err = ValueError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let de: StrDeserializer<'_, ValueError> = s.into_deserializer();
+        Self::deserialize(de)
+    }
 }
 
 impl FieldKind {

@@ -4,8 +4,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use serde_json::{Map, Value, json};
 
-use crate::model::{Item, ItemId, Secret};
-use crate::registry::{self, FieldKind, FieldSpec, ItemTypeSpec};
+use super::layout;
+use crate::model::{Field, Item, ItemId, Secret};
+use crate::registry::{self, FieldSpec, ItemTypeSpec};
 
 const EXTENSION: &str = "vault";
 const URLS: &str = "scope.urls";
@@ -41,14 +42,13 @@ pub fn export(item: &Item) -> Result<Value, CxfError> {
     let mut custom = Vec::new();
     let mut urls = Vec::new();
 
-    for (id, value) in &item.fields {
-        let field = spec.field(id);
-        let exported =
-            field.is_some_and(|field| export_field(field, value.expose(), &mut credentials, &mut urls));
+    for field in layout::ordered(item, spec) {
+        let value = field.field.value.expose();
+        let exported = field
+            .template
+            .is_some_and(|template| export_field(template, value, &mut credentials, &mut urls));
         if !exported {
-            let kind = field.map_or(FieldKind::Text, |f| f.kind);
-            let label = field.map_or(id.as_str(), |f| f.label.ko);
-            custom.push(json!({ "id": id, "fieldType": kind.cxf_field_type(), "value": value.expose(), "label": label }));
+            custom.push(json!({ "id": field.id, "fieldType": field.kind.cxf_field_type(), "value": value, "label": field.label }));
         }
     }
 
@@ -218,6 +218,7 @@ pub fn import(cxf: &Value, id: ItemId, now_ms: u64) -> Result<Imported, CxfError
             }
         }
     }
+    layout::materialize(&mut imported.item, spec);
     Ok(imported)
 }
 
@@ -225,7 +226,7 @@ impl Imported {
     fn place(&mut self, spec: &ItemTypeSpec, field: Option<&FieldSpec>, label: &str, value: &str) {
         match field {
             Some(field) if !self.item.fields.contains_key(field.id) => {
-                self.item.fields.insert(field.id.into(), Secret::new(value));
+                self.item.fields.insert(field.id.into(), Field::new(value));
             }
             _ => self.leftovers.push(Leftover {
                 label: if label.is_empty() {
@@ -426,7 +427,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{CxfError, Leftover, export, import};
-    use crate::model::{Item, ItemId, Secret};
+    use std::collections::BTreeMap;
+
+    use crate::model::{Field, Item, ItemId, Secret};
     use crate::registry::{self, FieldKind};
 
     const TOTP: &str = "otpauth://totp/GitHub:octo%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub&algorithm=SHA1&digits=6&period=30";
@@ -451,9 +454,16 @@ mod tests {
         let mut item = Item::new(ItemId("item-1".into()), item_type, "Sample", 1_000);
         for field in registry::item_type(item_type).map_or_default(|t| t.fields) {
             item.fields
-                .insert(field.id.into(), Secret::new(sample(field.kind, field.id)));
+                .insert(field.id.into(), Field::new(sample(field.kind, field.id)));
         }
         item
+    }
+
+    fn values(item: &Item) -> BTreeMap<&str, &str> {
+        item.fields
+            .iter()
+            .map(|(id, f)| (id.as_str(), f.value.expose()))
+            .collect()
     }
 
     #[test]
@@ -462,7 +472,7 @@ mod tests {
             let item = filled(spec.id);
             let back = import(&export(&item)?, item.id.clone(), item.updated_ms)?;
             assert_eq!(back.item.item_type, spec.id);
-            assert_eq!(back.item.fields, item.fields, "{}", spec.id);
+            assert_eq!(values(&back.item), values(&item), "{}", spec.id);
             assert!(back.leftovers.is_empty(), "{}: {:?}", spec.id, back.leftovers);
         }
         Ok(())
@@ -514,7 +524,7 @@ mod tests {
             ],
         });
         let imported = import(&cxf, ItemId("new".into()), 0)?;
-        let field = |id: &str| imported.item.fields.get(id).map(|v| v.expose().to_owned());
+        let field = |id: &str| imported.item.fields.get(id).map(|v| v.value.expose().to_owned());
         assert_eq!(imported.item.item_type, "login");
         assert_eq!(field("username").as_deref(), Some("me"));
         assert_eq!(field("website").as_deref(), Some("https://example.com"));
@@ -577,7 +587,7 @@ mod tests {
     #[test]
     fn unparseable_totp_falls_back_to_a_custom_field() -> Result<(), CxfError> {
         let mut item = Item::new(ItemId("i".into()), "login", "t", 0);
-        item.fields.insert("otp".into(), Secret::new("not a uri"));
+        item.fields.insert("otp".into(), Field::new("not a uri"));
         let cxf = export(&item)?;
         let custom = &cxf["credentials"][0];
         assert_eq!(custom["type"], "custom-fields");
