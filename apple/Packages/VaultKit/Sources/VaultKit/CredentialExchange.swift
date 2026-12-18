@@ -33,7 +33,9 @@ public enum CredentialExchange {
     public static func received(from data: ASExportedCredentialData) throws -> Received {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        let accounts = String(decoding: try encoder.encode(data.accounts), as: UTF8.self)
+        guard let accounts = String(bytes: try encoder.encode(data.accounts), encoding: .utf8) else {
+            throw VaultEngineError.encoding
+        }
         let converted = try cxfImportInput(accountsJson: accounts)
         return Received(input: converted.inputJson, skipped: converted.skipped.map(Skipped.init))
     }
@@ -47,7 +49,9 @@ public enum CredentialExchange {
             throw VaultEngineError.encoding
         }
         input["duplicates"] = duplicates.rawValue
-        let json = String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self)
+        guard let json = String(bytes: try JSONSerialization.data(withJSONObject: input), encoding: .utf8) else {
+            throw VaultEngineError.encoding
+        }
         return try engine.run("import.apply", json: json)
     }
 
