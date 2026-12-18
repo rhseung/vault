@@ -66,7 +66,7 @@ Secrets live in Vault, not in `.env` files. `vault.toml` lists them by name; you
 - To see which secrets this project has, read `vault.toml` or call the MCP tool `list_secrets`.
 - If a command exits with code 4 (`approval_required`), it needs the person's approval. Tell them what you need and why, run `vault approval wait <approval_id>` (MCP: `wait_for_approval`), then run the command again. Do not try another way to get the value.
 - Commands that delete or overwrite need `--force`; check them first with `--dry-run`.
-- Find a command with `vault cli search "<what you want>"`.
+- Find a command with `vault cli search <what you want>`.
 - If a secret the project needs is missing, call `request_secret` (MCP) with its name and what it is for. The person types it into Vault; you only learn that it was saved.
 - Never ask the person to paste a secret into the chat. Ask them to run `vault set NAME` instead.
 
