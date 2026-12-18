@@ -1,4 +1,5 @@
 mod agent;
+mod audit;
 mod client;
 mod commands;
 mod config;
@@ -73,6 +74,12 @@ fn main() -> ExitCode {
         Some(("hook-env", sub)) => env::hook_env(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("docs", sub)) => agent::docs(arg(sub, "topic")),
         Some((name @ ("cli" | "commands" | "approval" | "request"), sub)) => discovery(name, sub),
+        Some(("audit", sub)) => audit::run(&audit::Options {
+            since: sub.get_one::<String>("since").map(String::as_str),
+            agent: sub.get_one::<String>("agent").map(String::as_str),
+            op: sub.get_one::<String>("op").map(String::as_str),
+            limit: sub.get_one::<usize>("limit").copied().unwrap_or(100),
+        }),
         Some(("generate", sub)) => generate::run(&generate::Options {
             rules: sub.get_one::<String>("rules").map(String::as_str),
             length: sub.get_one::<usize>("length").copied(),
