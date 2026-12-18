@@ -44,8 +44,8 @@ public struct FieldRow<Value: View, Actions: View>: View {
 }
 
 extension FieldRow where Actions == EmptyView {
-    public init(_ label: String, @ViewBuilder value: () -> Value) {
-        self.init(label, value: value) { EmptyView() }
+    public init(_ label: String, highlighted: Bool = false, @ViewBuilder value: () -> Value) {
+        self.init(label, highlighted: highlighted, value: value) { EmptyView() }
     }
 }
 
