@@ -103,5 +103,12 @@ jobs:
       - run: swiftlint lint --quiet --strict
       - run: swift test --package-path apple/Packages/VaultKit
       - run: swift test --package-path apple/Packages/VaultUI
+        env:
+          VAULTUI_SNAPSHOTS: ${{ runner.temp }}/snapshots
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: vaultui-snapshots
+          path: ${{ runner.temp }}/snapshots
+          if-no-files-found: ignore
       - run: swift test --package-path apple/Packages/VaultFeatures
       - run: brew install xcodegen && xcodegen generate --spec apple/project.yml
