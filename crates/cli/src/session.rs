@@ -4,10 +4,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use vault_core::registry::Caller;
 use vault_core::wire::{ErrorCode, Request, Response};
 
-use crate::client::{Socket, Transport};
+use crate::client::{self, Socket, Transport};
 use crate::output;
 
 const POLL: Duration = Duration::from_millis(300);
@@ -16,7 +15,7 @@ fn send(op: &str) -> Result<Response, ExitCode> {
     let request = Request {
         op: format!("daemon.{op}"),
         input: json!({}),
-        caller: Caller::Human,
+        caller: client::caller(),
     };
     Socket::from_env()
         .and_then(|mut socket| socket.send(&request))

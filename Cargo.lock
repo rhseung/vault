@@ -1602,6 +1602,7 @@ dependencies = [
  "getrandom",
  "nix",
  "rand_core",
+ "serde",
  "serde_json",
  "vault-core",
  "zeroize",

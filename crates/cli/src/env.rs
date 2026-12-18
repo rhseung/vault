@@ -322,7 +322,9 @@ fn verbosity() -> Verbosity {
 }
 
 fn agent_shell() -> bool {
-    shell::AGENT_VARS.iter().any(|v| std::env::var_os(v).is_some())
+    shell::AGENT_VARS
+        .iter()
+        .any(|(v, _)| std::env::var_os(v).is_some())
 }
 
 fn stamp(file: &Path) -> String {

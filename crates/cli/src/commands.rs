@@ -17,7 +17,16 @@ pub fn command() -> Command {
                 .about("Print the input and output JSON Schema of one op, or every op")
                 .arg(Arg::new("op")),
         )
-        .subcommand(Command::new("mcp").about("Serve the ops as MCP tools over stdio"))
+        .subcommand(
+            Command::new("mcp")
+                .about("Serve the ops as MCP tools over stdio")
+                .arg(
+                    Arg::new("allow-get-secret")
+                        .long("allow-get-secret")
+                        .action(ArgAction::SetTrue),
+                ),
+        )
+        .subcommand(grant_command())
         .subcommand(
             Command::new("read")
                 .about("Print the value a vault:// reference points to")
@@ -209,6 +218,23 @@ fn env_commands() -> [Command; 4] {
             .arg(shell_flag()),
         Command::new("hook-env").hide(true).arg(shell_flag()),
     ]
+}
+
+fn grant_command() -> Command {
+    Command::new("grant")
+        .about("Let an agent use some secrets without asking each time")
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("add")
+                .arg(Arg::new("project").long("project").default_value("."))
+                .arg(Arg::new("agent").long("agent").required(true))
+                .arg(Arg::new("secrets").long("secrets").required(true))
+                .arg(Arg::new("mode").long("mode").default_value("exec"))
+                .arg(Arg::new("command").long("command").action(ArgAction::Append))
+                .arg(Arg::new("for").long("for").default_value("30d")),
+        )
+        .subcommand(Command::new("ls"))
+        .subcommand(Command::new("revoke").arg(Arg::new("id").required(true)))
 }
 
 #[cfg(test)]

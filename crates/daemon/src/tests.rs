@@ -204,3 +204,77 @@ fn hands_sealed_changes_to_the_app_even_across_a_lock() -> TestResult {
     assert_eq!(deleted["deleted"], json!([id]));
     Ok(())
 }
+
+fn as_agent(op: &str, input: Value) -> Request {
+    Request {
+        op: op.into(),
+        input,
+        caller: Caller::Agent {
+            name: "claude-code".into(),
+        },
+    }
+}
+
+#[test]
+fn agents_get_values_only_inside_a_grant() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut item = Item::new(ItemId("db".into()), "login", "Supabase", 1);
+    item.fields.insert("password".into(), Field::new("pg-secret"));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[record]), 1, [0; 16]));
+
+    let wanted = |name: &str| {
+        json!({
+            "project": "/p",
+            "command": "pnpm dev",
+            "mode": "exec",
+            "entries": [{ "name": name, "ref": "vault://personal/db/password", "policy": "exec" }],
+        })
+    };
+    let refused = daemon.handle(as_agent("daemon.use", wanted("DATABASE_URL")), 2, [0; 16]);
+    assert!(matches!(refused, Response::NeedsApproval { .. }));
+    let pending = ok(daemon.handle(request("daemon.requests", json!({})), 2, [0; 16]));
+    assert_eq!(pending["requests"][0]["secrets"], json!(["DATABASE_URL"]));
+
+    let self_grant = daemon.handle(
+        as_agent(
+            "daemon.grant.add",
+            json!({ "project": "/p", "agent": "claude-code", "secrets": ["*"], "modes": ["exec"], "for": "30d" }),
+        ),
+        3,
+        [0; 16],
+    );
+    assert!(matches!(self_grant, Response::NeedsApproval { .. }));
+
+    let grant = ok(daemon.handle(
+        request(
+            "daemon.grant.add",
+            json!({ "project": "/p", "agent": "claude-code", "secrets": ["DATABASE_*"], "modes": ["exec"], "commands": ["pnpm *"], "for": "30d" }),
+        ),
+        4,
+        [9; 16],
+    ));
+    let used = ok(daemon.handle(as_agent("daemon.use", wanted("DATABASE_URL")), 5, [0; 16]));
+    assert_eq!(used["values"]["DATABASE_URL"], "pg-secret");
+    let other = daemon.handle(as_agent("daemon.use", wanted("STRIPE_KEY")), 6, [0; 16]);
+    assert!(matches!(other, Response::NeedsApproval { .. }));
+
+    ok(daemon.handle(
+        request("daemon.grant.revoke", json!({ "id": grant["id"] })),
+        7,
+        [0; 16],
+    ));
+    let revoked = daemon.handle(as_agent("daemon.use", wanted("DATABASE_URL")), 8, [0; 16]);
+    assert!(matches!(revoked, Response::NeedsApproval { .. }));
+
+    let lock = daemon.handle(as_agent("daemon.lock", json!({})), 9, [0; 16]);
+    assert!(matches!(
+        lock,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    Ok(())
+}

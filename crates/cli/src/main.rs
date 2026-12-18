@@ -1,6 +1,7 @@
 mod client;
 mod commands;
 mod env;
+mod grant;
 mod mcp;
 mod output;
 mod project;
@@ -12,7 +13,7 @@ use std::io;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use vault_core::registry::{self, Caller};
+use vault_core::registry;
 use vault_core::wire::Request;
 
 use crate::client::{Socket, Transport};
@@ -34,7 +35,7 @@ fn main() -> ExitCode {
                 None => output::fail("usage", &format!("no op `{id}`"), 2),
             },
         },
-        Some(("mcp", _)) => mcp(),
+        Some(("mcp", sub)) => mcp(sub.get_flag("allow-get-secret")),
         Some(("set", sub)) => {
             let profile = project::profile(sub.get_one::<String>("profile").map(String::as_str));
             project::set(&project::SetOptions {
@@ -49,6 +50,7 @@ fn main() -> ExitCode {
         Some(("activate", sub)) => env::activate(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("deactivate", sub)) => env::deactivate(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("hook-env", sub)) => env::hook_env(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
+        Some(("grant", sub)) => grant::command(sub).unwrap_or_else(refs::Failure::exit),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(
@@ -106,11 +108,14 @@ fn env_command(matches: &clap::ArgMatches) -> Result<ExitCode, refs::Failure> {
     }
 }
 
-fn mcp() -> ExitCode {
+fn mcp(allow_get_secret: bool) -> ExitCode {
     let Ok(socket) = Socket::from_env() else {
         return output::fail("usage", "set VAULT_SOCKET or HOME", 2);
     };
-    match mcp::Server::new(socket).serve(io::stdin().lock(), io::stdout().lock()) {
+    match mcp::Server::new(socket)
+        .allow_get_secret(allow_get_secret)
+        .serve(io::stdin().lock(), io::stdout().lock())
+    {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => output::fail("io", &error.to_string(), 1),
     }
@@ -132,7 +137,7 @@ fn run(matches: &clap::ArgMatches) -> ExitCode {
     let request = Request {
         op: id,
         input,
-        caller: Caller::Human,
+        caller: client::caller(),
     };
     match Socket::from_env().and_then(|mut socket| socket.send(&request)) {
         Ok(response) => output::response(response),

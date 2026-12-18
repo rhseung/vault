@@ -6,28 +6,85 @@ use vault_core::wire::{Request, Response};
 
 use crate::client::Transport;
 
+mod tools;
+
 const PROTOCOL_VERSION: &str = "2025-06-18";
 
 pub fn tool_name(op: &str) -> String {
     op.replace('.', "_")
 }
 
-pub fn tools() -> Value {
-    let tools: Vec<Value> = registry::ops()
-        .iter()
-        .map(|spec| {
-            json!({
-                "name": tool_name(spec.id),
-                "description": spec.summary,
-                "inputSchema": (spec.input_schema)(),
-                "outputSchema": (spec.output_schema)(),
-                "annotations": {
-                    "readOnlyHint": spec.access == Access::Read,
-                    "destructiveHint": false,
+fn agent_tools(get_secret: bool) -> Vec<Value> {
+    let mut tools = vec![
+        json!({
+            "name": "list_secrets",
+            "description": "List this project's secrets from vault.toml: name, description, policy and whether your grant covers them. Never returns values.",
+            "inputSchema": { "type": "object", "properties": { "profile": { "type": "string" } } },
+            "annotations": { "readOnlyHint": true },
+        }),
+        json!({
+            "name": "run",
+            "description": "Run a command with this project's secrets injected as environment variables. Values are masked in the returned output.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "command": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+                    "profile": { "type": "string" },
                 },
-            })
+                "required": ["command"],
+            },
+        }),
+        json!({
+            "name": "request_secret",
+            "description": "Ask the person to add a missing secret. They type it into Vault; you only learn that it was saved.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "name": { "type": "string" }, "description": { "type": "string" } },
+                "required": ["name"],
+            },
+        }),
+        json!({
+            "name": "request_access",
+            "description": "Ask the person to let you use secrets outside your grant.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "secrets": { "type": "array", "items": { "type": "string" } },
+                    "mode": { "type": "string", "enum": ["exec", "proxy", "read"] },
+                    "reason": { "type": "string" },
+                },
+                "required": ["secrets"],
+            },
+        }),
+    ];
+    if get_secret {
+        tools.push(json!({
+            "name": "get_secret",
+            "description": "Return the value of a secret whose policy is read and that your grant covers in read mode.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "name": { "type": "string" }, "profile": { "type": "string" } },
+                "required": ["name"],
+            },
+        }));
+    }
+    tools
+}
+
+pub fn tools(get_secret: bool) -> Value {
+    let mut tools = agent_tools(get_secret);
+    tools.extend(registry::ops().iter().map(|spec| {
+        json!({
+            "name": tool_name(spec.id),
+            "description": spec.summary,
+            "inputSchema": (spec.input_schema)(),
+            "outputSchema": (spec.output_schema)(),
+            "annotations": {
+                "readOnlyHint": spec.access == Access::Read,
+                "destructiveHint": false,
+            },
         })
-        .collect();
+    }));
     json!({ "tools": tools })
 }
 
@@ -35,6 +92,7 @@ pub fn tools() -> Value {
 pub struct Server<T> {
     transport: T,
     client: String,
+    get_secret: bool,
 }
 
 impl<T: Transport> Server<T> {
@@ -42,6 +100,32 @@ impl<T: Transport> Server<T> {
         Self {
             transport,
             client: "mcp".into(),
+            get_secret: false,
+        }
+    }
+
+    #[must_use]
+    pub fn allow_get_secret(mut self, allow: bool) -> Self {
+        self.get_secret = allow;
+        self
+    }
+
+    fn caller(&self) -> Caller {
+        Caller::Agent {
+            name: self.client.clone(),
+        }
+    }
+
+    fn send(&mut self, op: &str, input: Value) -> Result<Value, String> {
+        let request = Request {
+            op: op.into(),
+            input,
+            caller: self.caller(),
+        };
+        match self.transport.send(&request) {
+            Ok(Response::Ok(value)) => Ok(value),
+            Ok(Response::NeedsApproval { message, .. } | Response::Error { message, .. }) => Err(message),
+            Err(_) => Err("vaultd is not running".into()),
         }
     }
 
@@ -65,7 +149,7 @@ impl<T: Transport> Server<T> {
         let result = match message.get("method").and_then(Value::as_str) {
             Some("initialize") => Ok(self.initialize(&params)),
             Some("ping") => Ok(json!({})),
-            Some("tools/list") => Ok(tools()),
+            Some("tools/list") => Ok(tools(self.get_secret)),
             Some("tools/call") => Ok(self.call(&params)),
             _ => Err(json!({ "code": -32601, "message": "method not found" })),
         };
@@ -92,6 +176,16 @@ impl<T: Transport> Server<T> {
 
     fn call(&mut self, params: &Value) -> Value {
         let name = params.get("name").and_then(Value::as_str).unwrap_or_default();
+        let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+        if let Some(result) = self.agent_tool(name, &arguments) {
+            return match result {
+                Ok(value) => json!({
+                    "content": [{ "type": "text", "text": value.to_string() }],
+                    "structuredContent": value,
+                }),
+                Err(message) => tool_error(&message),
+            };
+        }
         let Some(spec) = registry::ops().iter().find(|spec| tool_name(spec.id) == name) else {
             return tool_error(&format!("no tool `{name}`"));
         };
@@ -142,7 +236,7 @@ mod tests {
 
     #[test]
     fn lists_every_op_as_a_tool() {
-        let tools = super::tools();
+        let tools = super::tools(false);
         let names: Vec<&str> = tools["tools"]
             .as_array()
             .into_iter()
@@ -150,6 +244,23 @@ mod tests {
             .filter_map(|t| t["name"].as_str())
             .collect();
         assert!(names.contains(&"item_create") && names.contains(&"item_get"));
+        assert!(names.contains(&"run") && names.contains(&"list_secrets"));
+        assert!(!names.contains(&"get_secret"));
+        assert!(super::tools(true).to_string().contains("get_secret"));
+    }
+
+    #[test]
+    fn requests_go_to_the_daemon_as_the_agent() {
+        let mut server = Server::new(Recorder::default());
+        server.handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "clientInfo": { "name": "codex" } } }));
+        let reply = server.handle(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "request_access", "arguments": { "secrets": ["A"] } } }));
+        assert_eq!(
+            reply.map(|r| r["result"]["structuredContent"]["requested"].clone()),
+            Some(json!(true))
+        );
+        assert_eq!(server.transport.0, vec![Caller::Agent { name: "codex".into() }]);
+        let hidden = server.handle(&json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "get_secret", "arguments": { "name": "A" } } }));
+        assert_eq!(hidden.map(|r| r["result"]["isError"].clone()), Some(json!(true)));
     }
 
     #[test]

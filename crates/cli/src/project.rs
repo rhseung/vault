@@ -6,11 +6,10 @@ use std::process::ExitCode;
 use serde_json::{Value, json};
 use toml_edit::{DocumentMut, InlineTable, Item, Table};
 use vault_core::env::manifest::{self, Manifest, Source};
-use vault_core::registry::Caller;
 use vault_core::wire::{Request, Response};
 use zeroize::Zeroizing;
 
-use crate::client::{Socket, Transport};
+use crate::client::{self, Socket, Transport};
 use crate::output;
 use crate::refs::Failure;
 
@@ -39,6 +38,15 @@ pub fn find(start: &Path) -> Result<Option<Project>, Failure> {
 fn parse(file: &Path) -> Result<Manifest, Failure> {
     let text = fs::read_to_string(file).map_err(Failure::Io)?;
     Manifest::parse(&text).map_err(|e| Failure::Usage(format!("{}: {e}", file.display())))
+}
+
+// grant는 이 경로로 프로젝트를 가린다. vault.toml이 있는 폴더, 없으면 지금 폴더다.
+pub fn root(found: Option<&Project>, cwd: &Path) -> String {
+    let dir = found.and_then(|p| p.file.parent()).unwrap_or(cwd);
+    dir.canonicalize()
+        .unwrap_or_else(|_| dir.to_path_buf())
+        .display()
+        .to_string()
 }
 
 pub fn profile(flag: Option<&str>) -> Option<String> {
@@ -148,7 +156,7 @@ pub fn call(socket: &mut Socket, op: &str, input: Value) -> Result<Value, Failur
     let request = Request {
         op: op.into(),
         input,
-        caller: Caller::Human,
+        caller: client::caller(),
     };
     match socket.send(&request).map_err(|_| Failure::Daemon)? {
         Response::Ok(value) => Ok(value),
