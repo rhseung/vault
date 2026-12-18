@@ -1,0 +1,150 @@
+use std::collections::BTreeMap;
+use std::io::{self, IsTerminal, Read};
+
+use clap::{Arg, ArgAction, ArgMatches, Command};
+use serde_json::Value;
+use vault_core::registry::{self, OpSpec};
+
+use crate::schema::{self, Property, Shape};
+
+pub fn command() -> Command {
+    let mut root = Command::new("vault")
+        .about("Secrets for people and agents")
+        .version(env!("CARGO_PKG_VERSION"))
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("schema")
+                .about("Print the input and output JSON Schema of one op, or every op")
+                .arg(Arg::new("op")),
+        )
+        .subcommand(Command::new("mcp").about("Serve the ops as MCP tools over stdio"));
+
+    let mut groups: BTreeMap<&str, Vec<&'static OpSpec>> = BTreeMap::new();
+    for spec in registry::ops() {
+        if let Some((group, _)) = spec.id.split_once('.') {
+            groups.entry(group).or_default().push(spec);
+        }
+    }
+    for (group, specs) in groups {
+        let mut sub = Command::new(group.to_owned()).subcommand_required(true);
+        for spec in specs {
+            sub = sub.subcommand(op_command(spec));
+        }
+        root = root.subcommand(sub);
+    }
+    root
+}
+
+fn op_command(spec: &OpSpec) -> Command {
+    let name = spec.id.rsplit('.').next().unwrap_or(spec.id).to_owned();
+    let input = (spec.input_schema)().to_value();
+    let mut command = Command::new(name).about(spec.summary);
+    for prop in schema::properties(&input).into_iter().filter(|p| !p.secret) {
+        let arg = Arg::new(prop.name.clone()).long(prop.name.replace('_', "-"));
+        command = command.arg(match prop.shape {
+            Shape::Flag => arg.action(ArgAction::SetTrue),
+            Shape::Pairs => arg
+                .action(ArgAction::Append)
+                .value_name("KEY=VALUE")
+                .required(prop.required),
+            Shape::Text | Shape::Json => arg.required(prop.required),
+        });
+    }
+    command
+}
+
+pub fn op_id(matches: &ArgMatches) -> Option<(String, &ArgMatches)> {
+    let (group, sub) = matches.subcommand()?;
+    let (name, leaf) = sub.subcommand()?;
+    Some((format!("{group}.{name}"), leaf))
+}
+
+#[derive(Debug)]
+pub enum InputError {
+    Pair(String),
+    Json(String),
+    Stdin,
+}
+
+pub fn input(spec: &OpSpec, matches: &ArgMatches) -> Result<Value, InputError> {
+    let props = schema::properties(&(spec.input_schema)().to_value());
+    let mut entries = Vec::new();
+    for prop in props.iter().filter(|p| !p.secret) {
+        if let Some(value) = flag_value(prop, matches)? {
+            entries.push((prop.name.clone(), value));
+        }
+    }
+    if props.iter().any(|p| p.secret) && !io::stdin().is_terminal() {
+        entries.extend(secret_values(&props)?);
+    }
+    Ok(schema::object(entries))
+}
+
+fn flag_value(prop: &Property, matches: &ArgMatches) -> Result<Option<Value>, InputError> {
+    let id = prop.name.as_str();
+    Ok(match prop.shape {
+        Shape::Flag => matches.get_flag(id).then_some(Value::Bool(true)),
+        Shape::Text => matches.get_one::<String>(id).map(|v| Value::String(v.clone())),
+        Shape::Json => match matches.get_one::<String>(id) {
+            Some(raw) => Some(serde_json::from_str(raw).map_err(|_| InputError::Json(prop.name.clone()))?),
+            None => None,
+        },
+        Shape::Pairs => match matches.get_many::<String>(id) {
+            Some(pairs) => Some(schema::object(
+                pairs
+                    .map(|pair| match pair.split_once('=') {
+                        Some((k, v)) => Ok((k.to_owned(), Value::String(v.to_owned()))),
+                        None => Err(InputError::Pair(prop.name.clone())),
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
+            )),
+            None => None,
+        },
+    })
+}
+
+fn secret_values(props: &[Property]) -> Result<Vec<(String, Value)>, InputError> {
+    let mut raw = String::new();
+    io::stdin()
+        .read_to_string(&mut raw)
+        .map_err(|_| InputError::Stdin)?;
+    if raw.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let Value::Object(object) = serde_json::from_str(&raw).map_err(|_| InputError::Stdin)? else {
+        return Err(InputError::Stdin);
+    };
+    Ok(object
+        .into_iter()
+        .filter(|(key, _)| props.iter().any(|p| p.secret && &p.name == key))
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::command;
+
+    #[test]
+    fn generates_a_command_per_op() {
+        command().debug_assert();
+        let matches = command().try_get_matches_from(["vault", "item", "get", "--id", "abc"]);
+        let op = matches.as_ref().ok().and_then(super::op_id).map(|(id, _)| id);
+        assert_eq!(op.as_deref(), Some("item.get"));
+    }
+
+    #[test]
+    fn secret_fields_are_not_flags() {
+        let matches = command().try_get_matches_from([
+            "vault",
+            "item",
+            "create",
+            "--type",
+            "login",
+            "--title",
+            "x",
+            "--fields",
+            "password=hunter2",
+        ]);
+        assert!(matches.is_err());
+    }
+}

@@ -9,3 +9,7 @@ node_modules/
 xcuserdata/
 DerivedData/
 *.xcuserstate
+*.xcodeproj/
+apple/**/Info*.plist
+.output/
+.wxt/

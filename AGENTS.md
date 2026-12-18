@@ -48,18 +48,55 @@ UI를 만들 때는 [product.md 9절](docs/product.md#9-디자인)과 [디자인
 ### 폴더 구조
 
 ```text
-crates/      Rust 워크스페이스
-  core/      vault-core: 키 유도, 암호문, 동기화, 아이템 모델, TOTP, 패스키
-  daemon/    vaultd: 잠금 해제된 키를 들고 로컬 소켓으로 요청을 받는 데몬
-  cli/       vault CLI
-  ffi/       UniFFI 바인딩(Swift용)
-  wasm/      브라우저 확장용 WASM 빌드
-apple/       Swift. VaultKit 패키지와 앱(macOS, iOS, iPadOS, watchOS), 확장들
-extension/   브라우저 확장(TypeScript, WebExtension)
-scripts/     셸 스크립트(swift-format 실행, 패치 노트 검사)
-docs/        설계 문서
-assets/      로고 원본
+catalog/                        언어와 무관한 원본 데이터. 파일 하나 = 등록 하나
+  item-types/<타입>.toml         섹션, 필드, 필드 종류, 채울 종류, CXF 매핑, 아이콘
+  fill-kinds/                   채울 종류별 키워드(ko, en). 키는 HTML autocomplete 토큰
+  plugins/<도구>.toml            CLI 플러그인
+  password-rules/               Apple password-manager-resources 사본
+  design/tokens.toml            색, 간격, 모서리 → Swift와 CSS로 생성
+crates/                         Rust 워크스페이스
+  core/                         vault-core. IO 없음
+    src/model/                  레코드(Item, Secret), 효과(Effect), 상태(State)
+    src/registry/               레지스트리 틀: op, 필드 종류, 채울 종류, 아이템 타입, 주소, 정책, 승인
+    src/wire/                   데몬 요청·응답
+    src/<영역>/<동작>.rs         #[action]·#[query] 하나 = 파일 하나
+  macros/                       #[action], #[query]
+  autofill/                     IO 없음: 입력란 분류, 매칭, 비밀번호 정책, 생성기
+  import/src/formats/<형식>.rs   가져오기 형식 하나 = 파일 하나
+  daemon/                       vaultd: 효과 해석기, 소켓, grant, 감사 기록
+  cli/                          레지스트리에서 만든 vault 명령과 MCP 서버(vault mcp)
+  native-host/                  브라우저 네이티브 메시징 ↔ vaultd
+  ffi/                          UniFFI(Swift). unsafe는 여기만
+  wasm/                         확장용 autofill
+  xtask/                        생성기(cargo xtask gen): TS 레지스트리 타입, 디자인 토큰
+apple/
+  project.yml                   XcodeGen. .xcodeproj는 커밋하지 않는다
+  Packages/VaultKit/            UI 없음: 코어 바인딩, 효과 해석기(CloudKit, 키체인, 클립보드), 잠금
+  Packages/VaultUI/             디자인 시스템
+  Packages/VaultFeatures/Sources/<영역>/   기능 하나 = 폴더 하나
+  Apps/Mac/ Apps/iOS/ Apps/Watch/          기능을 조립만 하는 껍데기
+  Extensions/CredentialProvider/ Extensions/SafariWebExtension/
+  Helpers/AutofillHelper/       샌드박스 밖 유니버설 자동완성
+extension/                      WXT + React
+  src/entrypoints/              WXT 진입점. features를 모으기만 한다
+  src/features/<영역>/feature.ts  기능 하나 = 폴더 하나
+  src/platform/                 효과 해석기(브라우저 API, 네이티브 메시징)
+  src/ui/                       React 컴포넌트
+  src/generated/                cargo xtask gen 결과
+scripts/                        셸 스크립트
+docs/                           설계 문서. 레지스트리 규칙은 docs/registries.md
+assets/                         로고 원본
 ```
+
+영역 이름은 한 표를 쓴다. `crates/core/src/<영역>`, `VaultFeatures/Sources/<영역>`, `extension/src/features/<영역>`, `area/*` 라벨이 같은 이름이다.
+
+의존성은 안쪽으로만 간다. 거꾸로 쓰면 빌드가 깨지도록 Cargo·SPM 타깃 의존성으로 막는다.
+
+- Rust: cli, daemon, native-host → core. wasm → autofill → core. core 안에서는 영역 → registry → model.
+- Swift: Apps → VaultFeatures → VaultUI, VaultKit → ffi → core. 기능 폴더끼리는 서로 import하지 않는다.
+- 확장: entrypoints → features → platform, ui, generated. 기능 폴더끼리는 서로 import하지 않는다.
+
+core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`). 시각, 난수, 호출자는 `Env`로 받고, 효과는 daemon, VaultKit, 확장 platform이 실행한다.
 
 ### 도구와 명령
 
@@ -68,12 +105,13 @@ assets/      로고 원본
 | 명령             | 하는 일                                                                                 |
 | ---------------- | --------------------------------------------------------------------------------------- |
 | `mise run fmt`   | rustfmt, oxfmt(TS·JSON·Markdown·YAML·TOML), swift-format으로 고친다                     |
+| `mise run gen`   | `cargo xtask gen`: 레지스트리에서 TS 타입, 토큰에서 Swift·CSS를 만든다                  |
 | `mise run lint`  | 형식 검사, clippy(`-D warnings`), oxlint, tsc, swift-format lint, SwiftLint, shellcheck |
 | `mise run test`  | `cargo test`, `swift test`                                                              |
 | `mise run deny`  | cargo-deny로 GPL 의존성, 보안 권고, crates.io 밖 출처를 막는다                          |
 | `mise run check` | CI가 하는 것 전부                                                                       |
 
-- Rust: 워크스페이스 린트(`Cargo.toml`)는 clippy pedantic에 `unwrap`·`expect`·`panic`·`print!`을 경고로 둔다. `unsafe`는 `vault-ffi` 밖에서 금지다.
+- Rust: 워크스페이스 린트(`Cargo.toml`)는 clippy pedantic에 `unwrap`·`expect`·`panic`·`print!`을 경고로 둔다. `unsafe`는 `vault-ffi` 밖에서 금지다. 형식은 `cargo fmt` 대신 `scripts/rustfmt`로 맞춘다. build.rs가 `#[path]`로 붙이는 영역 파일을 `cargo fmt`가 찾지 못하기 때문이다.
 - TypeScript: oxlint(`.oxlintrc.json`) + oxfmt(`.oxfmtrc.json`). Cloudflare `agents`·`workers-sdk` 설정을 참고했다. oxfmt는 0.x라 판을 고정한다.
 - Swift: swift-format(`.swift-format`, 140열) + SwiftLint(`.swiftlint.yml`, 레이아웃 규칙은 끔). Folio와 같다.
 - lefthook이 커밋 전에 바뀐 언어의 포매터를 돌려 다시 스테이징하고 린터를 돌린다.
@@ -83,9 +121,9 @@ assets/      로고 원본
 
 `.github/workflows/ci.yml`의 작업은 `rust`, `web`, `apple` 셋이고, 이 셋과 `patch notes`가 main 룰셋의 필수 검사다. PR이 닿지 않는 작업은 `.github/check-paths.yml`로 건너뛰며 건너뛴 작업은 성공으로 친다. main push는 전부 돌린다. 작업 이름을 바꾸면 룰셋의 필수 검사도 같이 바꾼다.
 
-- `rust`: fmt, clippy, test, WASM 빌드, cargo-deny, shellcheck (Linux)
+- `rust`: fmt, 생성 파일 최신 여부, clippy, test, WASM 빌드, cargo-deny, shellcheck (Linux)
 - `web`: oxfmt, oxlint, tsc (Linux)
-- `apple`: swift-format, SwiftLint, `swift test` (`macos-26`)
+- `apple`: swift-format, SwiftLint, 패키지 셋의 `swift test`, `xcodegen generate` (`macos-26`)
 - `patch notes`: 코드(`crates/`, `apple/`, `extension/`)를 바꾼 PR은 패치 노트가 있거나 `no-patch-notes` 라벨이 있어야 한다
 - 리뷰 봇은 GitHub Copilot 자동 리뷰다. 리뷰 지침은 `.github/copilot-instructions.md`에 둔다. Copilot 리뷰는 승인으로 세지 않으므로 룰셋 승인 수는 0이다.
 

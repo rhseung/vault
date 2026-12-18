@@ -1,0 +1,33 @@
+# 키는 HTML autocomplete 토큰을 그대로 쓰고, 토큰이 없는 종류(학번 등)만 자체 이름을 붙인다.
+
+[username]
+ko = ["아이디", "사용자 이름", "이메일 또는 아이디"]
+en = ["username", "user id", "login"]
+
+[current-password]
+ko = ["비밀번호"]
+en = ["password", "passcode"]
+
+[new-password]
+ko = ["새 비밀번호", "비밀번호 확인"]
+en = ["new password", "confirm password"]
+
+[one-time-code]
+ko = ["인증 번호", "인증 코드", "일회용 비밀번호"]
+en = ["verification code", "one-time code", "otp"]
+
+[cc-number]
+ko = ["카드 번호"]
+en = ["card number"]
+
+[cc-name]
+ko = ["카드 소유자", "소유자 이름"]
+en = ["name on card", "cardholder"]
+
+[cc-exp]
+ko = ["유효 기간"]
+en = ["expiry", "expiration"]
+
+[cc-csc]
+ko = ["CVC", "보안 코드"]
+en = ["cvc", "cvv", "security code"]

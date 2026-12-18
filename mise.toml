@@ -13,12 +13,13 @@ run = ["mise install", "pnpm install", "lefthook install"]
 
 [tasks.fmt]
 description = "Format Rust, TypeScript, JSON, Markdown and Swift"
-run = ["cargo fmt --all", "pnpm exec oxfmt", "scripts/swift-format format"]
+run = ["scripts/rustfmt", "pnpm exec oxfmt", "scripts/swift-format format"]
 
 [tasks.lint]
 description = "Check formatting and run clippy, oxlint, SwiftLint and shellcheck"
 run = [
-  "cargo fmt --all --check",
+  "scripts/rustfmt --check",
+  "cargo xtask gen --check",
   "cargo clippy --workspace --all-targets -- -D warnings",
   "pnpm exec oxfmt --check",
   "pnpm exec oxlint --deny-warnings",
@@ -28,13 +29,22 @@ run = [
   "shellcheck scripts/*",
 ]
 
+[tasks.gen]
+description = "Regenerate TypeScript registry types and design tokens"
+run = "cargo xtask gen"
+
 [tasks.deny]
 description = "Check Rust dependency licenses (no GPL), advisories and sources"
 run = "cargo deny check"
 
 [tasks.test]
 description = "Run Rust and Swift tests"
-run = ["cargo test --workspace", "swift test --package-path apple/VaultKit"]
+run = [
+  "cargo test --workspace",
+  "swift test --package-path apple/Packages/VaultKit",
+  "swift test --package-path apple/Packages/VaultUI",
+  "swift test --package-path apple/Packages/VaultFeatures",
+]
 
 [tasks.check]
 description = "Everything CI runs"

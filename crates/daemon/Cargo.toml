@@ -1,6 +1,6 @@
 [package]
 name = "vault-daemon"
-description = "vaultd: holds the unlocked keys and answers the CLI, MCP and extensions over a local socket"
+description = "vaultd: interprets effects and answers the CLI, MCP and browser over a local socket"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,11 @@ publish.workspace = true
 [[bin]]
 name = "vaultd"
 path = "src/main.rs"
+
+[dependencies]
+vault-core.workspace = true
+serde_json.workspace = true
+getrandom.workspace = true
 
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 [package]
 name = "vault-cli"
-description = "The vault command line: secret references, vault run, vault.toml, grants and the MCP server"
+description = "The vault command line and MCP server, generated from the vault-core registry"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,11 @@ publish.workspace = true
 [[bin]]
 name = "vault"
 path = "src/main.rs"
+
+[dependencies]
+vault-core.workspace = true
+serde_json.workspace = true
+clap.workspace = true
 
 [lints]
 workspace = true

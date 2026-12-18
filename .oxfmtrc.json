@@ -13,8 +13,18 @@
   "overrides": [
     {
       "files": ["**/*.md"],
-      "options": { "proseWrap": "preserve" }
+      "options": {
+        "proseWrap": "preserve"
+      }
     }
   ],
-  "ignorePatterns": ["pnpm-lock.yaml", "Cargo.lock", "**/generated/**", "target", ".build"]
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "Cargo.lock",
+    "**/generated/**",
+    "target",
+    ".build",
+    ".output",
+    ".wxt"
+  ]
 }
