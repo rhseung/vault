@@ -1,27 +1,55 @@
 id = "login"
-cxf = "basic-auth"
 icon = "key"
 name = { ko = "로그인", en = "Login" }
+cxf = ["basic-auth", "totp", "passkey", "note"]
+
+[[sections]]
+id = "two-factor"
+label = { ko = "2단계 인증", en = "Two-factor authentication" }
 
 [[fields]]
 id = "username"
 kind = "username"
 fill = "username"
+cxf = "basic-auth.username"
 label = { ko = "아이디", en = "Username" }
 
 [[fields]]
 id = "password"
-kind = "concealed"
+kind = "password"
 fill = "current-password"
+cxf = "basic-auth.password"
 label = { ko = "비밀번호", en = "Password" }
 
 [[fields]]
 id = "website"
 kind = "url"
+cxf = "scope.urls"
 label = { ko = "웹사이트", en = "Website" }
 
 [[fields]]
 id = "otp"
 kind = "totp"
 fill = "one-time-code"
+cxf = "totp"
+section = "two-factor"
 label = { ko = "일회용 코드", en = "One-time code" }
+
+[[fields]]
+id = "recovery-codes"
+kind = "recovery-codes"
+section = "two-factor"
+label = { ko = "복구 코드", en = "Recovery codes" }
+
+[[fields]]
+id = "passkey"
+kind = "passkey"
+cxf = "passkey"
+section = "two-factor"
+label = { ko = "패스키", en = "Passkey" }
+
+[[fields]]
+id = "notes"
+kind = "multiline"
+cxf = "note.content"
+label = { ko = "메모", en = "Notes" }

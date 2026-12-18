@@ -1,0 +1,63 @@
+id = "passport"
+icon = "globe"
+name = { ko = "여권", en = "Passport" }
+cxf = ["passport"]
+
+[[fields]]
+id = "number"
+kind = "text"
+cxf = "passport.passportNumber"
+label = { ko = "여권 번호", en = "Passport number" }
+
+[[fields]]
+id = "name-latin"
+kind = "text"
+cxf = "passport.fullName"
+label = { ko = "영문 이름", en = "Name" }
+
+[[fields]]
+id = "nationality"
+kind = "text"
+cxf = "passport.nationality"
+label = { ko = "국적", en = "Nationality" }
+
+[[fields]]
+id = "issuing-country"
+kind = "country"
+cxf = "passport.issuingCountry"
+label = { ko = "발행국", en = "Issuing country" }
+
+[[fields]]
+id = "birthday"
+kind = "date"
+cxf = "passport.birthDate"
+label = { ko = "생년월일", en = "Birthday" }
+
+[[fields]]
+id = "sex"
+kind = "text"
+cxf = "passport.sex"
+label = { ko = "성별", en = "Sex" }
+
+[[fields]]
+id = "issue-date"
+kind = "date"
+cxf = "passport.issueDate"
+label = { ko = "발급일", en = "Issued" }
+
+[[fields]]
+id = "expiry-date"
+kind = "date"
+cxf = "passport.expiryDate"
+label = { ko = "만료일", en = "Expires" }
+
+[[fields]]
+id = "issuer"
+kind = "text"
+cxf = "passport.issuingAuthority"
+label = { ko = "발급 기관", en = "Issued by" }
+
+[[fields]]
+id = "photo"
+kind = "file"
+label = { ko = "사진", en = "Photo" }
