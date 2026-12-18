@@ -33,6 +33,19 @@ impl Env {
         }
     }
 
+    // 한 동작이 아이템을 여럿 만들 때 쓴다. 같은 씨앗에서 번호마다 다른 ID가 나온다.
+    pub fn derived_id(&self, n: u64) -> String {
+        use sha2::Digest as _;
+        let digest = sha2::Sha256::new()
+            .chain_update(self.seed)
+            .chain_update(n.to_le_bytes())
+            .finalize();
+        digest[..16].iter().fold(String::with_capacity(32), |mut hex, b| {
+            let _ = write!(hex, "{b:02x}");
+            hex
+        })
+    }
+
     pub fn fresh_id(&self) -> String {
         self.seed.iter().fold(String::with_capacity(32), |mut hex, b| {
             let _ = write!(hex, "{b:02x}");

@@ -12,6 +12,7 @@ pub struct Input {
     pub item_type: Option<String>,
     // 제목과 숨기지 않은 필드 값에서 찾는다. 대소문자는 가리지 않는다.
     pub query: Option<String>,
+    pub tag: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -25,6 +26,7 @@ pub struct Summary {
     #[serde(rename = "type")]
     pub item_type: String,
     pub title: String,
+    pub tags: Vec<String>,
     pub updated_ms: u64,
 }
 
@@ -38,6 +40,12 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let mut items: Vec<Summary> = state
         .items()
         .filter(|item| input.item_type.as_ref().is_none_or(|t| &item.item_type == t))
+        .filter(|item| {
+            input
+                .tag
+                .as_ref()
+                .is_none_or(|tag| item.tags.iter().any(|t| t.eq_ignore_ascii_case(tag)))
+        })
         .filter(|item| {
             query.as_ref().is_none_or(|q| {
                 item.title.to_lowercase().contains(q)
@@ -55,6 +63,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             id: item.id.clone(),
             item_type: item.item_type.clone(),
             title: item.title.clone(),
+            tags: item.tags.clone(),
             updated_ms: item.updated_ms,
         })
         .collect();

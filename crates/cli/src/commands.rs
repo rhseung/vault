@@ -101,6 +101,9 @@ pub fn command() -> Command {
     }
     for (group, specs) in groups {
         let mut sub = Command::new(group.to_owned()).subcommand_required(true);
+        if group == "import" {
+            sub = sub.subcommands(import_commands());
+        }
         for spec in specs {
             sub = sub.subcommand(op_command(spec));
         }
@@ -216,6 +219,28 @@ fn secret_values(props: &[Property]) -> Result<Vec<(String, Value)>, InputError>
         .into_iter()
         .filter(|(key, _)| props.iter().any(|p| p.secret && &p.name == key))
         .collect())
+}
+
+fn import_commands() -> [Command; 2] {
+    [
+        Command::new("file")
+            .about("Import an export file: preview, merge duplicates, then report")
+            .arg(Arg::new("path").required(true))
+            .arg(
+                Arg::new("format")
+                    .long("format")
+                    .help("see `vault import formats`; detected when left out"),
+            )
+            .arg(
+                Arg::new("duplicates")
+                    .long("duplicates")
+                    .value_parser(["merge", "skip", "keep"])
+                    .default_value("merge"),
+            )
+            .arg(Arg::new(DRY_RUN).long(DRY_RUN).action(ArgAction::SetTrue))
+            .arg(Arg::new("yes").short('y').long("yes").action(ArgAction::SetTrue)),
+        Command::new("formats").about("List the export files Vault can read and how to make them"),
+    ]
 }
 
 fn discovery_commands() -> [Command; 6] {

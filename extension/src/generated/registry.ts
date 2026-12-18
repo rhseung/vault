@@ -3,6 +3,18 @@
 export const OPS = [
   {
     "access": "write",
+    "id": "import.apply",
+    "kind": "action",
+    "summary": "Import items, merging or skipping duplicates"
+  },
+  {
+    "access": "read",
+    "id": "import.preview",
+    "kind": "query",
+    "summary": "Count what an import would bring in and find duplicates, without values"
+  },
+  {
+    "access": "write",
     "id": "item.add-field",
     "kind": "action",
     "summary": "Add a field to an item"

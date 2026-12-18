@@ -460,3 +460,24 @@ fn sealed_values_open_with_the_age_key_in_vault() -> TestResult {
     ));
     Ok(())
 }
+
+#[test]
+fn imports_many_items_in_one_call_and_logs_no_values() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let items = json!([
+        { "type": "login", "title": "GitHub", "fields": { "username": "octo", "password": "gh-secret" }, "urls": ["https://github.com"] },
+        { "type": "login", "title": "GitHub again", "fields": { "username": "octo", "password": "other" }, "urls": ["https://www.github.com/x"] },
+        { "type": "secure-note", "title": "Note", "fields": { "notes": "hello" } }
+    ]);
+    let preview = ok(daemon.handle(request("import.preview", json!({ "items": items })), 2, [1; 16]));
+    assert_eq!(preview["duplicates"][0]["index"], 1);
+    let applied = ok(daemon.handle(request("import.apply", json!({ "items": items })), 3, [2; 16]));
+    assert_eq!(applied["created"].as_array().map(Vec::len), Some(2));
+    let status = ok(daemon.handle(request("daemon.status", json!({})), 4, [0; 16]));
+    assert_eq!(status["items"], 2);
+    let log = ok(daemon.handle(request("daemon.audit", json!({})), 5, [0; 16]));
+    assert!(!log.to_string().contains("gh-secret"));
+    Ok(())
+}
