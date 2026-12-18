@@ -33,6 +33,7 @@ targets:
         CFBundleDisplayName: Vault
         LSApplicationCategoryType: public.app-category.productivity
         NSUserActivityTypes: [ASCredentialExchangeActivityType]
+        NSLocationUsageDescription: 저장된 Wi-Fi 이름을 읽으려면 위치 접근이 필요합니다.
     entitlements:
       path: Apps/Mac/Vault.entitlements
       properties:
@@ -76,6 +77,7 @@ targets:
         com.apple.developer.icloud-container-identifiers: [iCloud.me.rhseung.vault]
         com.apple.developer.icloud-services: [CloudKit]
         aps-environment: development
+        com.apple.developer.networking.HotspotConfiguration: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault
