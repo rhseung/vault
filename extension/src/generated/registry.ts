@@ -122,10 +122,40 @@ export const OPS = [
     "summary": "Move a section"
   },
   {
+    "access": "reveal",
+    "id": "item.otp-code",
+    "kind": "query",
+    "summary": "Show a login's current one-time code"
+  },
+  {
+    "access": "read",
+    "id": "item.otp-match",
+    "kind": "query",
+    "summary": "Suggest which login a scanned 2FA QR code belongs to"
+  },
+  {
+    "access": "write",
+    "id": "item.otp-set",
+    "kind": "action",
+    "summary": "Add a one-time code from a QR code or otpauth link to a login"
+  },
+  {
     "access": "destroy",
     "id": "item.purge",
     "kind": "action",
     "summary": "Delete an item for good on every device"
+  },
+  {
+    "access": "write",
+    "id": "item.recovery-code-use",
+    "kind": "action",
+    "summary": "Mark a 2FA recovery code as used"
+  },
+  {
+    "access": "write",
+    "id": "item.recovery-codes-set",
+    "kind": "action",
+    "summary": "Save a site's 2FA recovery codes from pasted or recognized text"
   },
   {
     "access": "destroy",

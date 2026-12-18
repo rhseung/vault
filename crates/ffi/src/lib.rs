@@ -10,6 +10,7 @@ mod backup;
 mod cxp;
 mod recovery;
 mod sync;
+mod two_factor;
 
 uniffi::setup_scaffolding!();
 
