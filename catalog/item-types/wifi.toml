@@ -1,0 +1,39 @@
+id = "wifi"
+icon = "wifi"
+name = { ko = "Wi-Fi", en = "Wi-Fi" }
+cxf = ["wifi", "note"]
+
+[[fields]]
+id = "ssid"
+kind = "text"
+cxf = "wifi.ssid"
+label = { ko = "SSID", en = "SSID" }
+
+[[fields]]
+id = "password"
+kind = "concealed"
+cxf = "wifi.passphrase"
+label = { ko = "비밀번호", en = "Password" }
+
+[[fields]]
+id = "security"
+kind = "choice"
+cxf = "wifi.networkSecurityType"
+label = { ko = "보안 방식", en = "Security" }
+
+[[fields]]
+id = "hidden"
+kind = "boolean"
+cxf = "wifi.hidden"
+label = { ko = "숨겨진 네트워크", en = "Hidden network" }
+
+[[fields]]
+id = "place"
+kind = "text"
+label = { ko = "장소", en = "Place" }
+
+[[fields]]
+id = "notes"
+kind = "multiline"
+cxf = "note.content"
+label = { ko = "메모", en = "Notes" }

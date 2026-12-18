@@ -1,0 +1,43 @@
+id = "ssh-key"
+icon = "key.horizontal"
+name = { ko = "SSH 키", en = "SSH key" }
+cxf = ["ssh-key", "note"]
+
+[[fields]]
+id = "private-key"
+kind = "concealed-multiline"
+cxf = "ssh-key.privateKey"
+label = { ko = "개인키", en = "Private key" }
+
+[[fields]]
+id = "public-key"
+kind = "multiline"
+label = { ko = "공개키", en = "Public key" }
+
+[[fields]]
+id = "key-type"
+kind = "text"
+cxf = "ssh-key.keyType"
+label = { ko = "종류", en = "Key type" }
+
+[[fields]]
+id = "fingerprint"
+kind = "text"
+label = { ko = "지문", en = "Fingerprint" }
+
+[[fields]]
+id = "comment"
+kind = "text"
+cxf = "ssh-key.keyComment"
+label = { ko = "설명", en = "Comment" }
+
+[[fields]]
+id = "allowed-hosts"
+kind = "multiline"
+label = { ko = "허용 호스트", en = "Allowed hosts" }
+
+[[fields]]
+id = "notes"
+kind = "multiline"
+cxf = "note.content"
+label = { ko = "메모", en = "Notes" }

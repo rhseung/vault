@@ -1,0 +1,5 @@
+id = "blank"
+icon = "square.dashed"
+name = { ko = "빈 아이템", en = "Blank" }
+cxf = ["custom-fields"]
+fields = []
