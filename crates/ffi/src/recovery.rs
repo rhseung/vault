@@ -75,10 +75,11 @@ mod tests {
         assert!(open_recovery_slot(&first.text, "acct", &second.slot).is_err());
         assert!(open_recovery_slot(&second.text, "other", &second.slot).is_err());
 
-        let mut typo = second.text.clone();
-        let last = typo.pop().map_or('0', |c| if c == '0' { '1' } else { '0' });
-        typo.push(last);
-        assert_ne!(check_recovery_key(&typo), RecoveryKeyCheck::Valid);
+        // 체크섬은 4비트라 무작위 키로 오타 판정을 시험하면 16번에 한 번 통과한다. 오타 판정은 코어 테스트가 고정 키로 본다.
+        assert_eq!(
+            check_recovery_key(&second.text.replace('-', "-U")),
+            RecoveryKeyCheck::Character
+        );
         assert_eq!(check_recovery_key("ABCD"), RecoveryKeyCheck::Length);
         Ok(())
     }
