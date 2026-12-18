@@ -1,7 +1,7 @@
 use rand_core::{TryCryptoRng, TryRng};
 use vault_core::crypto::{AccountKeys, KeyBundle, RootKey, VaultKey};
 use vault_core::model::{Effect, Item, ItemId};
-use vault_core::sync::merge::merge;
+use vault_core::sync::receive::{ReceiveError, receive};
 use vault_core::sync::record::ItemRecord;
 
 use crate::{Core, CoreError};
@@ -105,21 +105,14 @@ impl Core {
             key: record.key,
             content: record.content,
         };
-        let remote = self.with_vault_key(state.vault(), |vault, key| {
-            record.open(vault, key).map_err(|e| CoreError::Op(e.to_string()))
+        let keys = self.keys.lock().map_err(|_| CoreError::Poisoned)?;
+        let bundle = keys.as_ref().ok_or(CoreError::Locked)?;
+        let mut clock = self.clock.lock().map_err(|_| CoreError::Poisoned)?;
+        let needs_upload = receive(&mut state, bundle, &record, clock.as_mut()).map_err(|e| match e {
+            ReceiveError::NoVaultKey(_) => CoreError::Locked,
+            ReceiveError::Record(e) => CoreError::Op(e.to_string()),
         })?;
-        if let Some(clock) = self.clock.lock().map_err(|_| CoreError::Poisoned)?.as_mut() {
-            for at in remote.observed() {
-                clock.observe(at);
-            }
-        }
-        let merged = match state.item(&remote.id) {
-            Some(local) => merge(local, &remote),
-            None => remote.clone(),
-        };
-        let needs_upload = merged != remote;
-        let id = merged.id.0.clone();
-        state.apply(&Effect::PutItem(Box::new(merged)));
+        let id = record.id.0;
         Ok(Received { id, needs_upload })
     }
 
