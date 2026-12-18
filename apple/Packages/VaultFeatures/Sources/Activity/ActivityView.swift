@@ -48,7 +48,7 @@ public struct ActivityView: View {
                 }
             }
             ForEach(model.days) { day in
-                FieldGroup(day.id.formatted(.dateTime.month().day().weekday())) {
+                FieldGroup(day.id.formatted(.dateTime.month().day().weekday().locale(Locale(identifier: "ko_KR")))) {
                     ForEach(day.entries) { entry in
                         ActivityRow(entry: entry)
                     }
