@@ -14,7 +14,7 @@ use vault_core::grants::grant::Grant;
 use vault_core::model::{Clock, Effect, ItemId, State};
 use vault_core::registry::{self, Caller, Env, OpError};
 use vault_core::sync::receive::receive;
-use vault_core::sync::record::ItemRecord;
+use vault_core::sync::record::{DeviceRecord, ItemRecord};
 use vault_core::wire::{ErrorCode, Request, Response};
 use zeroize::{Zeroize as _, Zeroizing};
 
@@ -39,6 +39,8 @@ pub struct Daemon {
     changed: BTreeSet<ItemId>,
     pending: BTreeSet<ItemId>,
     deleted: BTreeSet<ItemId>,
+    changed_devices: BTreeSet<String>,
+    removed_devices: BTreeSet<String>,
     unlock_requested: bool,
     revision: u64,
     grants: Vec<Grant>,
@@ -59,6 +61,8 @@ impl Daemon {
             changed: BTreeSet::new(),
             pending: BTreeSet::new(),
             deleted: BTreeSet::new(),
+            changed_devices: BTreeSet::new(),
+            removed_devices: BTreeSet::new(),
             unlock_requested: false,
             revision: 0,
             grants: Vec::new(),
@@ -192,7 +196,13 @@ impl Daemon {
                             "id": item.id.0,
                             "title": item.title,
                         }),
-                        Effect::DeleteItem { id } => json!({ "change": "delete", "id": id.0 }),
+                        Effect::DeleteItem { id, .. } => json!({ "change": "delete", "id": id.0 }),
+                        Effect::PutDevice(device) => json!({
+                            "change": if self.state.device(&device.id).is_some() { "update-device" } else { "add-device" },
+                            "id": device.id,
+                            "name": device.name,
+                        }),
+                        Effect::RemoveDevice { id } => json!({ "change": "remove-device", "id": id }),
                     })
                     .collect();
                 Response::Ok(json!({ "dry_run": true, "op": op, "changes": changes }))
@@ -332,10 +342,19 @@ impl Daemon {
                 self.deleted.remove(&item.id);
                 self.changed.insert(item.id.clone());
             }
-            Effect::DeleteItem { id } => {
+            Effect::DeleteItem { id, .. } => {
                 self.changed.remove(id);
+                self.pending.remove(id);
                 self.records.remove(id);
                 self.deleted.insert(id.clone());
+            }
+            Effect::PutDevice(device) => {
+                self.removed_devices.remove(&device.id);
+                self.changed_devices.insert(device.id.clone());
+            }
+            Effect::RemoveDevice { id } => {
+                self.changed_devices.remove(id);
+                self.removed_devices.insert(id.clone());
             }
         }
     }
@@ -371,9 +390,35 @@ impl Daemon {
                 })
             })
             .collect();
+        let devices = self.sealed_devices();
         let deleted: Vec<&str> = self.deleted.iter().map(|id| id.0.as_str()).collect();
-        let out = json!({ "put": put, "deleted": deleted });
+        let removed: Vec<&str> = self.removed_devices.iter().map(String::as_str).collect();
+        let out = json!({ "put": put, "deleted": deleted, "devices": devices, "removed_devices": removed });
         self.deleted.clear();
+        self.removed_devices.clear();
+        out
+    }
+
+    fn sealed_devices(&mut self) -> Vec<Value> {
+        let changed = std::mem::take(&mut self.changed_devices);
+        let Some(keys) = &self.keys else { return Vec::new() };
+        let vault = self.state.vault();
+        let Some(key) = keys.vaults.get(vault) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for id in changed {
+            let Some(device) = self.state.device(&id) else {
+                continue;
+            };
+            if let Ok(record) = DeviceRecord::seal(vault, key, device, &mut OsRng) {
+                out.push(json!({
+                    "id": record.id,
+                    "layout": record.layout,
+                    "sealed": STANDARD.encode(&record.sealed),
+                }));
+            }
+        }
         out
     }
 

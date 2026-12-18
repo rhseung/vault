@@ -18,6 +18,7 @@ pub struct Output {
     pub item_type: String,
     pub title: String,
     pub tags: Vec<String>,
+    pub trashed_ms: Option<u64>,
     pub sections: Vec<SectionView>,
     pub fields: Vec<FieldView>,
 }
@@ -84,6 +85,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         item_type: item.item_type.clone(),
         title: item.title.clone(),
         tags: item.tags.clone(),
+        trashed_ms: item.trashed_ms,
         sections,
         fields,
     })

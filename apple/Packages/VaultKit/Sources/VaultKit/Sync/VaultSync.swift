@@ -15,6 +15,8 @@ public actor VaultSync: CKSyncEngineDelegate {
     private let database: CKDatabase
     private let zoneID: CKRecordZone.ID
     private var engine: CKSyncEngine?
+    // 기기 레코드는 작아서 캐시에 두지 않는다. 덮어쓸 때 변경 태그가 맞도록 받은 레코드만 들고 있는다.
+    private var deviceRecords: [String: CKRecord] = [:]
 
     public init(engine: VaultEngine, cache: RecordCache, queue: PendingQueue?, container: CKContainer) throws {
         handle = CoreHandle(core: engine.core)
@@ -71,6 +73,11 @@ public actor VaultSync: CKSyncEngineDelegate {
                 engine?.state.add(pendingRecordZoneChanges: [
                     .deleteRecord(recordID(id)), .saveRecord(recordID(Self.tombstonePrefix + id)),
                 ])
+            case "put-device":
+                engine?.state.add(pendingRecordZoneChanges: [.saveRecord(recordID(Self.devicePrefix + id))])
+            case "remove-device":
+                deviceRecords[Self.devicePrefix + id] = nil
+                engine?.state.add(pendingRecordZoneChanges: [.deleteRecord(recordID(Self.devicePrefix + id))])
             default: continue
             }
         }
@@ -78,6 +85,7 @@ public actor VaultSync: CKSyncEngineDelegate {
 
     public func syncNow() async throws {
         try await engine?.fetchChanges()
+        pruneTombstones()
         try await engine?.sendChanges()
     }
 
@@ -109,8 +117,14 @@ public actor VaultSync: CKSyncEngineDelegate {
             receive(modification.record)
         }
         for deletion in changes.deletions {
-            cache.remove(deletion.recordID.recordName)
-            try? handle.core.forgetItem(id: deletion.recordID.recordName)
+            let name = deletion.recordID.recordName
+            if name.hasPrefix(Self.devicePrefix) {
+                deviceRecords[name] = nil
+                try? handle.core.forgetDevice(id: String(name.dropFirst(Self.devicePrefix.count)))
+                continue
+            }
+            cache.remove(name)
+            try? handle.core.forgetItem(id: name)
         }
     }
 
@@ -136,6 +150,7 @@ public actor VaultSync: CKSyncEngineDelegate {
     // MARK: Records
 
     private static let tombstonePrefix = "tomb-"
+    private static let devicePrefix = "device-"
 
     private func recordID(_ name: String) -> CKRecord.ID {
         CKRecord.ID(recordName: name, zoneID: zoneID)
@@ -147,6 +162,9 @@ public actor VaultSync: CKSyncEngineDelegate {
             let record = CKRecord(recordType: CloudKitSchema.RecordType.tombstone.rawValue, recordID: id)
             record["deletedAt"] = Date.now
             return record
+        }
+        if name.hasPrefix(Self.devicePrefix) {
+            return outgoingDevice(id)
         }
         let previous = cache.entry(name)
         guard let sealed = try? handle.core.sealItem(id: name, previousKey: previous?.key) else {
@@ -170,7 +188,12 @@ public actor VaultSync: CKSyncEngineDelegate {
         if record.recordType == CloudKitSchema.RecordType.tombstone.rawValue {
             let id = String(name.dropFirst(Self.tombstonePrefix.count))
             cache.remove(id)
-            try? handle.core.forgetItem(id: id)
+            let deletedAt = (record["deletedAt"] as? Date) ?? record.creationDate ?? .distantPast
+            try? handle.core.receiveTombstone(id: id, deletedMs: UInt64(max(0, deletedAt.timeIntervalSince1970 * 1000)))
+            return
+        }
+        if record.recordType == CloudKitSchema.RecordType.device.rawValue {
+            receiveDevice(record)
             return
         }
         guard record.recordType == CloudKitSchema.RecordType.item.rawValue,
@@ -231,6 +254,39 @@ public actor VaultSync: CKSyncEngineDelegate {
             try? handle.core.lock()
         @unknown default:
             break
+        }
+    }
+}
+
+// MARK: Devices and tombstones
+
+extension VaultSync {
+    // 30일 지난 묘비는 레코드째 지운다. 그보다 오래 꺼져 있던 기기의 수정은 다시 살아날 수 있다.
+    private func pruneTombstones() {
+        let now = UInt64(Date.now.timeIntervalSince1970 * 1000)
+        guard let expired = try? handle.core.pruneTombstones(nowMs: now), !expired.isEmpty else { return }
+        let deletions = expired.map { CKSyncEngine.PendingRecordZoneChange.deleteRecord(recordID(Self.tombstonePrefix + $0)) }
+        engine?.state.add(pendingRecordZoneChanges: deletions)
+    }
+
+    private func outgoingDevice(_ id: CKRecord.ID) -> CKRecord? {
+        let name = id.recordName
+        guard let sealed = try? handle.core.sealDevice(id: String(name.dropFirst(Self.devicePrefix.count))) else {
+            engine?.state.remove(pendingRecordZoneChanges: [.saveRecord(id)])
+            return nil
+        }
+        let record = deviceRecords[name] ?? CKRecord(recordType: CloudKitSchema.RecordType.device.rawValue, recordID: id)
+        record["layout"] = Int64(1)
+        record["sealed"] = sealed
+        deviceRecords[name] = record
+        return record
+    }
+
+    private func receiveDevice(_ record: CKRecord) {
+        let name = record.recordID.recordName
+        deviceRecords[name] = record
+        if let sealed = record["sealed"] as? Data {
+            try? handle.core.receiveDevice(id: String(name.dropFirst(Self.devicePrefix.count)), sealed: sealed)
         }
     }
 }
