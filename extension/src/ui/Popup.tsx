@@ -1,6 +1,6 @@
-import "./generated/tokens.css";
+import "./base.css";
 import "./popup.css";
 
 export function Popup() {
-  return <main className="popup" />;
+  return <main className="vault-root popup" />;
 }

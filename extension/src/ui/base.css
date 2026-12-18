@@ -1,0 +1,290 @@
+@import "./generated/tokens.css";
+
+@font-face {
+  font-family: "Paper Mono";
+  src: url("./fonts/PaperMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Paper Mono";
+  src: url("./fonts/PaperMono-Medium.woff2") format("woff2");
+  font-weight: 500 700;
+  font-display: swap;
+}
+
+.vault-root {
+  font-family: var(--font-sans);
+  font-size: var(--font-body-size);
+  color: var(--color-text);
+  background: var(--color-background);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 버튼 초기화가 컴포넌트 클래스보다 약하도록 :where로 우선순위를 없앤다. */
+:where(.vault-root) button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.card {
+  background: var(--color-card);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group-gap);
+}
+
+.field-group > h3 {
+  margin: 0;
+  padding: 0 var(--space-grid);
+  font-size: var(--font-group-size);
+  font-weight: var(--font-group-weight);
+  color: var(--color-text-secondary);
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-row-trailing);
+  min-height: var(--space-row);
+  box-sizing: border-box;
+  padding: var(--space-row-vertical) var(--space-row-trailing) var(--space-row-vertical)
+    var(--space-row-leading);
+}
+
+.field-row + .field-row {
+  border-top: 1px solid var(--color-separator);
+}
+
+.field-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-row-label-gap);
+}
+
+.field-row__label {
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  color: var(--color-text-tertiary);
+}
+
+.field-row__value {
+  font-size: var(--font-body-size);
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.field-row__actions {
+  display: flex;
+  gap: var(--space-row-action-gap);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-list-gap);
+  padding: var(--space-list-padding);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-list-item-horizontal) + 2px);
+  padding: var(--space-list-item-vertical) var(--space-list-item-horizontal);
+  border-radius: var(--radius-list-item);
+  text-align: left;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.list-row[aria-selected="true"] {
+  background: var(--color-accent-soft);
+}
+
+.list-row__icon {
+  width: var(--size-list-icon);
+  height: var(--size-list-icon);
+  border-radius: var(--radius-list-icon);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: var(--font-secondary-size);
+  font-weight: var(--font-body-strong-weight);
+}
+
+.list-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-row__title,
+.list-row__subtitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-row__title {
+  font-size: var(--font-body-strong-size);
+  font-weight: var(--font-body-strong-weight);
+}
+
+.list-row[aria-selected="true"] .list-row__title {
+  color: var(--color-accent-text);
+}
+
+.list-row__subtitle {
+  font-size: var(--font-secondary-size);
+  color: var(--color-text-secondary);
+}
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-list-item-horizontal);
+  height: var(--size-sidebar-row);
+  padding: 0 var(--space-list-item-horizontal);
+  border-radius: var(--radius-menu-item);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.menu-row:hover,
+.menu-row:focus-visible {
+  background: var(--color-selection);
+  outline: none;
+}
+
+.menu-row__title {
+  flex: 1;
+  text-align: left;
+}
+
+.menu-row__trailing {
+  font-size: var(--font-secondary-size);
+  color: var(--color-text-tertiary);
+}
+
+.button {
+  height: var(--size-control);
+  padding: 0 calc(var(--space-grid) * 3);
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-group-gap);
+  flex: none;
+}
+
+.button--primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--font-body-strong-weight);
+}
+
+.button--secondary {
+  background: var(--color-fill);
+}
+
+.button--plain {
+  color: var(--color-accent);
+}
+
+.button--destructive {
+  color: var(--color-danger);
+}
+
+.icon-button {
+  width: var(--size-control);
+  height: var(--size-control);
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.tag {
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  height: var(--size-tag);
+  padding: 0 var(--space-list-item-horizontal);
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+}
+
+.tag--neutral {
+  background: var(--color-fill);
+  color: var(--color-text-secondary);
+}
+
+.tag--accent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.tag--warning {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.tag--danger {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.tag--success {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-list-item-horizontal) + 2px);
+  height: var(--size-toast);
+  padding: 0 var(--space-row-leading);
+  border-radius: 999px;
+  background: var(--color-toast);
+  border: 1px solid var(--color-sidebar-edge);
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 14%),
+    0 1px 2px rgb(0 0 0 / 6%);
+  white-space: nowrap;
+}
+
+.toast__trailing {
+  color: var(--color-text-secondary);
+}
+
+.glyph {
+  color: var(--color-accent);
+  flex: none;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--font-code-size);
+}
