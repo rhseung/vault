@@ -29,6 +29,8 @@ pub struct Summary {
     #[serde(rename = "type")]
     pub item_type: String,
     pub title: String,
+    // 목록 두 번째 줄. 숨기지 않은 필드 중 처음으로 값이 있는 것.
+    pub subtitle: Option<String>,
     pub tags: Vec<String>,
     pub trashed_ms: Option<u64>,
     pub updated_ms: u64,
@@ -68,6 +70,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             id: item.id.clone(),
             item_type: item.item_type.clone(),
             title: item.title.clone(),
+            subtitle: subtitle(item),
             tags: item.tags.clone(),
             trashed_ms: item.trashed_ms,
             updated_ms: item.updated_ms,
@@ -80,6 +83,21 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             .then_with(|| a.id.0.cmp(&b.id.0))
     });
     Ok(Output { items })
+}
+
+fn subtitle(item: &crate::model::Item) -> Option<String> {
+    let spec = layout::spec(item).ok()?;
+    layout::ordered(item, spec)
+        .into_iter()
+        .filter(|f| !f.concealed)
+        .map(|f| {
+            let raw = f.field.value.expose();
+            fill::display(f.kind, raw)
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| fill::visible(f.kind, raw))
+        })
+        .find(|text| !text.trim().is_empty())
 }
 
 #[cfg(test)]
@@ -112,5 +130,9 @@ mod tests {
         assert_eq!(list("git"), 1);
         assert_eq!(list("octo"), 2);
         assert_eq!(list("hunter2"), 0);
+        let subtitle = super::SPEC
+            .run(&state, json!({ "query": "git" }), &env)
+            .map_or_default(|o| o.output["items"][0]["subtitle"].clone());
+        assert_eq!(subtitle, json!("octo"));
     }
 }

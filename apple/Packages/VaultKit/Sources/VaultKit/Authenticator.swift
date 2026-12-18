@@ -11,5 +11,16 @@ public enum Authenticator {
             return false
         }
     }
+
+    #if os(macOS)
+    public static func confirmWithWatch(_ reason: String) async -> Bool {
+        let context = LAContext()
+        do {
+            return try await context.evaluatePolicy(.deviceOwnerAuthenticationWithWatch, localizedReason: reason)
+        } catch {
+            return false
+        }
+    }
+    #endif
 }
 #endif

@@ -1,6 +1,110 @@
-import Items
+import Foundation
 import Testing
+import VaultKit
+
+@testable import Items
 
 @Test @MainActor func itemsViewBuilds() {
     _ = ItemsView().body
+}
+
+private struct Create: Encodable {
+    let type: String
+    let title: String
+    let fields: [String: String]
+}
+
+@MainActor
+func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in }) throws -> ItemsModel {
+    let engine = VaultEngine(device: "test")
+    let seeds = [
+        Create(
+            type: "login",
+            title: "GitHub",
+            fields: ["username": "rhseung", "password": "fake-password-1", "website": "https://github.com"]
+        ),
+        Create(type: "login", title: "AWS", fields: ["username": "root", "password": "fake-password-2"]),
+        Create(type: "login", title: "카카오", fields: ["username": "test@example.com", "password": "fake-password-3"]),
+        Create(type: "database", title: "Supabase", fields: ["host": "db.example.test", "user": "postgres", "password": "fake"]),
+        Create(type: "wifi", title: "GIST-5G", fields: ["ssid": "GIST-5G", "password": "fake-wifi", "security": "wpa3-personal"]),
+        Create(type: "secure-note", title: "메모", fields: ["notes": "가짜 메모"]),
+    ]
+    for seed in seeds {
+        _ = try engine.run("item.create", input: seed)
+    }
+    let model = ItemsModel(engine: engine, copier: copied)
+    model.reload()
+    return model
+}
+
+@Test @MainActor func listsAndFiltersItems() throws {
+    let model = try seededModel()
+    #expect(model.allCount == 6)
+    #expect(model.items.first?.title == "AWS")
+    #expect(model.items.first { $0.title == "GitHub" }?.subtitle == "rhseung")
+    #expect(model.categoryCounts[.login] == 3)
+    model.filter = .category(.wifi)
+    #expect(model.items.map(\.title) == ["GIST-5G"])
+    model.filter = .all
+    model.query = "git"
+    #expect(model.items.map(\.title) == ["GitHub"])
+    #expect(model.selection == model.items.first?.id)
+    #expect(model.detail?.website == "github.com")
+}
+
+@MainActor
+final class Copies {
+    var texts: [String] = []
+    var concealed: [Bool] = []
+}
+
+@Test @MainActor func copiesConcealedValuesOnlyOnRequest() throws {
+    let copies = Copies()
+    let model = try seededModel { text, concealed in
+        copies.texts.append(text)
+        copies.concealed.append(concealed)
+    }
+    model.query = "GitHub"
+    let password = try #require(model.detail?.fields.first { $0.id == "password" })
+    #expect(password.value == nil)
+    model.copy(password)
+    #expect(copies.texts == ["fake-password-1"])
+    #expect(copies.concealed == [true])
+    model.toggleReveal(password)
+    #expect(model.revealed["password"] == "fake-password-1")
+    model.selection = nil
+    #expect(model.revealed.isEmpty)
+}
+
+@Test @MainActor func editsTitleAndFields() throws {
+    let model = try seededModel()
+    model.query = "AWS"
+    model.beginEditing()
+    model.draft?.title = "AWS 콘솔"
+    if let index = model.draft?.fields.firstIndex(where: { $0.id == "username" }) {
+        model.draft?.fields[index].value = "admin"
+    }
+    model.addField()
+    if let last = model.draft?.fields.indices.last {
+        model.draft?.fields[last].label = "계정 번호"
+        model.draft?.fields[last].value = "123456789012"
+    }
+    model.saveEditing()
+    #expect(!model.isEditing)
+    model.query = "AWS"
+    #expect(model.detail?.title == "AWS 콘솔")
+    #expect(model.detail?.fields.first { $0.id == "username" }?.value == "admin")
+    #expect(model.detail?.fields.contains { $0.label == "계정 번호" && $0.value == "123456789012" } == true)
+}
+
+@Test @MainActor func trashesAndRestores() throws {
+    let model = try seededModel()
+    model.query = "카카오"
+    model.trash()
+    #expect(model.trashCount == 1)
+    model.query = ""
+    model.filter = .trash
+    #expect(model.items.map(\.title) == ["카카오"])
+    model.restore()
+    #expect(model.trashCount == 0)
 }

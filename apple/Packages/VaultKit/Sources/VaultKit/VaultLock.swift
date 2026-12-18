@@ -62,6 +62,7 @@ public final class VaultLock {
 
     #if os(macOS)
     public func observeSystem() {
+        guard observers.isEmpty else { return }
         let workspace = NSWorkspace.shared.notificationCenter
         observers.append(
             workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
