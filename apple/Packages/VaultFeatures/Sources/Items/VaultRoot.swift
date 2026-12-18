@@ -7,22 +7,28 @@ import VaultUI
 // 잠겨 있으면 잠금 화면, 열려 있으면 본체 창. 자동 잠금 시계도 여기서 돌린다.
 public struct VaultRoot: View {
     private let model: ItemsModel
-    private let lock: VaultLock
+    private let session: VaultSession
     @State private var password = ""
 
-    public init(model: ItemsModel, lock: VaultLock) {
+    public init(model: ItemsModel, session: VaultSession) {
         self.model = model
-        self.lock = lock
+        self.session = session
     }
+
+    private var lock: VaultLock { session.lock }
 
     public var body: some View {
         Group {
             if lock.isLocked {
                 LockedView(password: $password, unlock: unlock) {
-                    Button {
-                        unlockWithWatch()
-                    } label: {
-                        Label("Apple Watch로 열기", systemImage: "applewatch")
+                    if session.needsAccount {
+                        Button("새 금고 만들기") { createAccount() }
+                    } else {
+                        Button {
+                            unlockWithWatch()
+                        } label: {
+                            Label("Apple Watch로 열기", systemImage: "applewatch")
+                        }
                     }
                 }
             } else {
@@ -33,6 +39,7 @@ public struct VaultRoot: View {
         .onChange(of: lock.isLocked) { _, locked in
             if locked {
                 model.lockDown()
+                try? session.engine.lock()
             } else {
                 model.reload()
             }
@@ -46,20 +53,22 @@ public struct VaultRoot: View {
         }
     }
 
+    // 암호 칸은 기기 암호를 받는 시스템 창으로 이어진다. 입력한 글자는 쓰지 않고 지운다.
     private func unlock() {
+        password = ""
         Task { @MainActor in
-            if await Authenticator.confirm("금고 열기") {
-                password = ""
-                lock.unlocked()
-            }
+            try? await session.unlock(reason: "금고 열기")
         }
     }
 
+    // 맥의 사본은 userPresence로 감싸 Touch ID, Apple Watch, 기기 암호 중 무엇으로든 열린다.
     private func unlockWithWatch() {
+        unlock()
+    }
+
+    private func createAccount() {
         Task { @MainActor in
-            if await Authenticator.confirmWithWatch("금고 열기") {
-                lock.unlocked()
-            }
+            try? await session.createAccount()
         }
     }
 }
