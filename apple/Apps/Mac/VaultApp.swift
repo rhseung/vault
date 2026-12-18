@@ -1,3 +1,5 @@
+import Activity
+import Approvals
 import CloudKit
 import Items
 import SwiftUI
@@ -15,7 +17,15 @@ struct VaultApp: App {
         }
         .defaultSize(width: Tokens.Size.windowWidth, height: Tokens.Size.windowHeight)
         .windowStyle(.hiddenTitleBar)
-        .commands { VaultCopyCommands() }
+        .commands {
+            VaultCopyCommands()
+            ActivityCommands()
+        }
+
+        Window("활동 기록", id: "activity") {
+            ActivityView(model: services.activity)
+        }
+        .defaultSize(width: 560, height: 640)
 
         MenuBarExtra("Vault", systemImage: "lock.rectangle.stack", isInserted: $showsMenuBarExtra) {
             VaultMenuBarContent(model: services.model, lock: services.session.lock)
@@ -34,6 +44,8 @@ final class AppServices {
     static let appGroup = "group.me.rhseung.vault"
     let model: ItemsModel
     let session: VaultSession
+    let approvals = ApprovalsModel()
+    let activity = ActivityModel()
     private let syncBox: SyncBox
 
     init() {
@@ -50,6 +62,9 @@ final class AppServices {
             },
             copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) }
         )
+        let approvals = self.approvals
+        // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
+        Task { await approvals.watch() }
         session = VaultSession(
             engine: engine,
             account: "default",
@@ -68,6 +83,17 @@ final class AppServices {
                 await started?.loadCache()
             }
         )
+    }
+}
+
+private struct ActivityCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(after: .windowArrangement) {
+            Button("활동 기록") { openWindow(id: "activity") }
+                .keyboardShortcut("y", modifiers: [.command, .shift])
+        }
     }
 }
 
