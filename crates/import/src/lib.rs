@@ -18,6 +18,8 @@ pub struct Format {
 pub struct Source<'a> {
     pub name: &'a str,
     pub bytes: &'a [u8],
+    // 암호로 잠긴 내보내기 파일의 암호.
+    pub password: Option<&'a str>,
 }
 
 impl Source<'_> {
@@ -54,6 +56,10 @@ pub enum ImportError {
     Malformed(String),
     #[error("this export is encrypted; {0}")]
     Encrypted(&'static str),
+    #[error("this export is protected by a password")]
+    NeedsPassword,
+    #[error("the password does not open this export")]
+    WrongPassword,
 }
 
 include!(concat!(env!("OUT_DIR"), "/formats.rs"));
@@ -64,4 +70,10 @@ pub fn detect(source: &Source<'_>) -> Option<&'static Format> {
 
 pub fn format(id: &str) -> Option<&'static Format> {
     FORMATS.iter().copied().find(|format| format.id == id)
+}
+
+// 제목이 없는 로그인은 사이트 이름을 제목으로 쓴다.
+pub fn host_title(url: &str) -> String {
+    let host = vault_core::import::draft::host(url);
+    if host.is_empty() { url.to_owned() } else { host }
 }

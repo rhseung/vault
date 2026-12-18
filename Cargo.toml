@@ -46,6 +46,10 @@ age = { version = "0.13", features = ["ssh", "armor"] }
 ureq = "3"
 signal-hook = "0.3"
 percent-encoding = "2"
+aes = "0.9"
+cbc = { version = "0.2", features = ["alloc"] }
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 proptest = { version = "1", default-features = false, features = ["std"] }
 

@@ -238,7 +238,13 @@ fn import_commands() -> [Command; 2] {
                     .default_value("merge"),
             )
             .arg(Arg::new(DRY_RUN).long(DRY_RUN).action(ArgAction::SetTrue))
-            .arg(Arg::new("yes").short('y').long("yes").action(ArgAction::SetTrue)),
+            .arg(Arg::new("yes").short('y').long("yes").action(ArgAction::SetTrue))
+            .arg(
+                Arg::new("password-stdin")
+                    .long("password-stdin")
+                    .help("read the export file's password from stdin")
+                    .action(ArgAction::SetTrue),
+            ),
         Command::new("formats").about("List the export files Vault can read and how to make them"),
     ]
 }
