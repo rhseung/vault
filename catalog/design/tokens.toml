@@ -1,3 +1,55 @@
+# 라이트 값은 디자인 캔버스(설계 기준, 구성 요소, macOS 창)에서 옮겼다.
+# 캔버스에는 다크 시안이 없어 다크 값은 같은 따뜻한 회색 계열로 맞춘 제안값이다. 대비는 본문 4.5:1 이상으로 골랐다.
+# 색은 #RRGGBB 또는 투명도까지 #RRGGBBAA로 쓴다.
+
+[color.background]
+light = "#F4F3F0"
+dark = "#1A1917"
+
+[color.card]
+light = "#FFFFFF"
+dark = "#242321"
+
+[color.fill]
+light = "#EEECE7"
+dark = "#2F2D2A"
+
+[color.separator]
+light = "#E3E0D9"
+dark = "#383632"
+
+[color.outline]
+light = "#D6D2CA"
+dark = "#4A4741"
+
+[color.selection]
+light = "#28262212"
+dark = "#FFFFFF14"
+
+[color.sidebar]
+light = "#ECEAE5EB"
+dark = "#2A2826EB"
+
+[color.sidebar-edge]
+light = "#28262214"
+dark = "#FFFFFF14"
+
+[color.toast]
+light = "#FAF9F7F7"
+dark = "#2F2D2AF7"
+
+[color.text]
+light = "#1F1E1C"
+dark = "#F2F0EC"
+
+[color.text-secondary]
+light = "#5E5A54"
+dark = "#B5AFA6"
+
+[color.text-tertiary]
+light = "#736E66"
+dark = "#938D84"
+
 [color.accent]
 light = "#1F7A63"
 dark = "#3FC49A"
@@ -6,11 +58,117 @@ dark = "#3FC49A"
 light = "#1F8A6B"
 dark = "#3FC49A"
 
+[color.accent-text]
+light = "#165C4A"
+dark = "#6FD8B2"
+
+[color.accent-soft]
+light = "#1F7A631A"
+dark = "#3FC49A24"
+
+[color.on-accent]
+light = "#FFFFFF"
+dark = "#0B2E22"
+
+[color.warning]
+light = "#8A4B00"
+dark = "#F0A85A"
+
+[color.warning-soft]
+light = "#FBEBD6"
+dark = "#F0A85A24"
+
+[color.danger]
+light = "#A3341A"
+dark = "#F28C70"
+
+[color.danger-soft]
+light = "#FBE4DD"
+dark = "#F28C7024"
+
+[color.success]
+light = "#1E7D4F"
+dark = "#5CCB91"
+
+[color.success-soft]
+light = "#E1F2E9"
+dark = "#5CCB9124"
+
+# weight는 regular, medium, semibold, bold. 숫자는 SF Pro 고정 폭 숫자, 고정폭 글꼴(Paper Mono)은 env 키와 명령어에만.
+
+[font.title]
+size = 22
+weight = "bold"
+
+[font.item-title]
+size = 20
+weight = "bold"
+
+[font.group]
+size = 12
+weight = "semibold"
+
+[font.body]
+size = 13
+weight = "regular"
+
+[font.body-strong]
+size = 13
+weight = "semibold"
+
+[font.secondary]
+size = 12
+weight = "regular"
+
+[font.label]
+size = 11
+weight = "semibold"
+
+[font.number]
+size = 17
+weight = "regular"
+tabular = true
+
+[font.code]
+size = 12
+weight = "regular"
+mono = true
+
 [space]
+grid = 4
 row = 52
+row-leading = 14
+row-trailing = 8
+row-vertical = 8
+row-label-gap = 2
+row-action-gap = 2
 list-padding = 4
 list-gap = 4
+list-item-horizontal = 8
+list-item-vertical = 6
+group-gap = 6
+section-gap = 18
+toolbar = 44
+
+[size]
+control = 28
+toast = 36
+lock-field = 36
+list-icon = 28
+tag = 20
+sidebar = 184
+sidebar-row = 28
+window-width = 960
+window-height = 620
+window-min-width = 720
+window-min-height = 480
 
 [radius]
-row = 10
+menu-item = 6
+list-item = 8
+list-icon = 7
+field = 8
+sidebar = 10
+card = 12
 panel = 14
+window = 18

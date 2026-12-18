@@ -4,3 +4,42 @@ import VaultUI
 @Test func accentIsJade() {
     #expect(Tokens.Colors.accent == Token.Color(light: "#1F7A63", dark: "#3FC49A"))
 }
+
+@Test func parsesOpaqueHex() {
+    #expect(Token.RGBA(hex: "#FF8000") == Token.RGBA(red: 1, green: 128.0 / 255, blue: 0, alpha: 1))
+}
+
+@Test func parsesHexWithAlpha() {
+    #expect(Token.RGBA(hex: "#00000080")?.alpha == 128.0 / 255)
+}
+
+@Test(arguments: ["", "1F7A63", "#1F7A6", "#GGGGGG", "#1F7A63000"])
+func rejectsMalformedHex(_ hex: String) {
+    #expect(Token.RGBA(hex: hex) == nil)
+}
+
+@Test func everyColorTokenParses() {
+    let colors = [
+        Tokens.Colors.accent, Tokens.Colors.accentIcon, Tokens.Colors.accentSoft, Tokens.Colors.accentText,
+        Tokens.Colors.background, Tokens.Colors.card, Tokens.Colors.danger, Tokens.Colors.dangerSoft, Tokens.Colors.fill,
+        Tokens.Colors.onAccent, Tokens.Colors.outline, Tokens.Colors.selection, Tokens.Colors.separator, Tokens.Colors.sidebar,
+        Tokens.Colors.sidebarEdge, Tokens.Colors.success, Tokens.Colors.successSoft, Tokens.Colors.text,
+        Tokens.Colors.textSecondary, Tokens.Colors.textTertiary, Tokens.Colors.toast, Tokens.Colors.warning,
+        Tokens.Colors.warningSoft,
+    ]
+    for color in colors {
+        #expect(Token.RGBA(hex: color.light) != nil)
+        #expect(Token.RGBA(hex: color.dark) != nil)
+    }
+}
+
+@Test func codeIsMonoAndNumbersAreTabular() {
+    #expect(Tokens.Fonts.code.mono)
+    #expect(Tokens.Fonts.number.tabular)
+    #expect(!Tokens.Fonts.number.mono)
+}
+
+@Test func fieldRowIsFiftyTwoHigh() {
+    #expect(Tokens.Space.row == 52)
+    #expect(Tokens.Space.listPadding == Tokens.Space.listGap)
+}
