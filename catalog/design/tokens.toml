@@ -66,6 +66,10 @@ dark = "#6FD8B2"
 light = "#1F7A631A"
 dark = "#3FC49A24"
 
+[color.sidebar-selection]
+light = "#1F7A6326"
+dark = "#3FC49A26"
+
 [color.on-accent]
 light = "#FFFFFF"
 dark = "#0B2E22"
@@ -163,7 +167,9 @@ lock-field = 36
 list-icon = 28
 tag = 20
 large-type-cell = 40
-sidebar = 184
+sidebar = 196
+title-row = 48
+panel-inset = 4
 sidebar-row = 28
 window-width = 960
 window-height = 620
