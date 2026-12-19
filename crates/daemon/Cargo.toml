@@ -25,3 +25,6 @@ rand_core.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+ssh-key.workspace = true

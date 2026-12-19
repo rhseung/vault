@@ -483,3 +483,61 @@ fn imports_many_items_in_one_call_and_logs_no_values() -> TestResult {
     assert!(!log.to_string().contains("gh-secret"));
     Ok(())
 }
+
+#[test]
+fn ssh_signatures_wait_for_the_person() -> TestResult {
+    use ssh_key::private::{Ed25519Keypair, KeypairData};
+
+    let fixture = Fixture::new()?;
+    let private = ssh_key::PrivateKey::new(KeypairData::Ed25519(Ed25519Keypair::from_seed(&[3; 32])), "me")?
+        .to_openssh(ssh_key::LineEnding::LF)?;
+    let mut item = Item::new(ItemId("gh".into()), "ssh-key", "GitHub", 1);
+    item.fields
+        .insert("private-key".into(), Field::new(private.as_str().to_owned()));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+
+    let locked = daemon.handle(request("daemon.ssh.keys", json!({})), 1, [0; 16]);
+    assert!(matches!(
+        locked,
+        Response::Error {
+            code: ErrorCode::Locked,
+            ..
+        }
+    ));
+    ok(daemon.handle(fixture.unlock(std::slice::from_ref(&record)), 2, [0; 16]));
+    let keys = ok(daemon.handle(request("daemon.ssh.keys", json!({})), 3, [0; 16]));
+    assert_eq!(keys["keys"][0]["title"], "GitHub");
+    assert!(!keys.to_string().contains("PRIVATE KEY"));
+
+    let sign = json!({ "key": keys["keys"][0]["key"], "data": STANDARD.encode(b"hash"), "flags": 0 });
+    let asked = daemon.handle(request("daemon.ssh.sign", sign.clone()), 4, [1; 16]);
+    let id = approval_id(&asked);
+    let decided = ok(daemon.handle(
+        request("daemon.decide", json!({ "id": id, "approve": true })),
+        5,
+        [0; 16],
+    ));
+    assert!(decided["result"]["signature"].is_string());
+    let answer = ok(daemon.handle(request("daemon.approval", json!({ "id": id })), 6, [0; 16]));
+    assert_eq!(answer["result"], decided["result"]);
+
+    let again = daemon.handle(request("daemon.ssh.sign", sign.clone()), 7, [2; 16]);
+    let id = approval_id(&again);
+    ok(daemon.handle(
+        request(
+            "daemon.decide",
+            json!({ "id": id, "approve": true, "scope": "grant", "for": "1h" }),
+        ),
+        8,
+        [0; 16],
+    ));
+    let direct = ok(daemon.handle(request("daemon.ssh.sign", sign.clone()), 9, [0; 16]));
+    assert!(direct["signature"].is_string());
+
+    daemon.lock();
+    ok(daemon.handle(fixture.unlock(&[record]), 10, [0; 16]));
+    let after_lock = daemon.handle(request("daemon.ssh.sign", sign), 11, [3; 16]);
+    assert!(matches!(after_lock, Response::NeedsApproval { .. }));
+    Ok(())
+}

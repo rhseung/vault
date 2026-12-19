@@ -71,3 +71,7 @@ impl Response {
 pub fn default_socket(home: &Path) -> PathBuf {
     home.join(".vault").join("vaultd.sock")
 }
+
+pub fn default_ssh_socket(home: &Path) -> PathBuf {
+    home.join(".vault").join("ssh-agent.sock")
+}

@@ -33,6 +33,7 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(grant_command())
+        .subcommand(ssh_command())
         .subcommand(browser_command())
         .subcommand(
             Command::new("docs")
@@ -485,6 +486,29 @@ fn browser_command() -> Command {
                 .arg(browsers()),
         )
         .subcommand(Command::new("status").about("Show which browsers can reach the Vault app"))
+}
+
+fn ssh_command() -> Command {
+    Command::new("ssh")
+        .about("Serve SSH keys from Vault and sign Git commits with them")
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("agent")
+                .about("Run the SSH agent; each signature asks for Touch ID in Vault")
+                .arg(Arg::new("socket").long("socket").value_name("PATH")),
+        )
+        .subcommand(Command::new("list").about("List SSH key items and their public keys"))
+        .subcommand(
+            Command::new("git-setup")
+                .about("Make Git sign commits and tags with an SSH key item through the agent")
+                .arg(Arg::new("item").required(true).value_name("ITEM"))
+                .arg(
+                    Arg::new("local")
+                        .long("local")
+                        .help("Only this repository instead of the global Git config")
+                        .action(ArgAction::SetTrue),
+                ),
+        )
 }
 
 fn grant_command() -> Command {

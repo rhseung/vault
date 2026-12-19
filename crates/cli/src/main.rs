@@ -17,6 +17,7 @@ mod refs;
 mod schema;
 mod sealed;
 mod session;
+mod ssh;
 
 use std::io::{self, IsTerminal};
 use std::process::ExitCode;
@@ -97,6 +98,7 @@ fn main() -> ExitCode {
         },
         Some(("browser", sub)) => browser_command(sub),
         Some(("grant", sub)) => grant::command(sub).unwrap_or_else(refs::Failure::exit),
+        Some(("ssh", sub)) => ssh_command(sub),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(
@@ -125,6 +127,16 @@ fn main() -> ExitCode {
         .unwrap_or_else(refs::Failure::exit),
         _ => run(&matches),
     }
+}
+
+fn ssh_command(matches: &clap::ArgMatches) -> ExitCode {
+    match matches.subcommand() {
+        Some(("agent", sub)) => ssh::agent(sub.get_one::<String>("socket").map(String::as_str)),
+        Some(("list", _)) => ssh::list(),
+        Some(("git-setup", sub)) => ssh::git_setup(arg(sub, "item"), sub.get_flag("local")),
+        _ => return output::fail("usage", "unknown ssh command", 2),
+    }
+    .unwrap_or_else(refs::Failure::exit)
 }
 
 fn arg<'a>(matches: &'a clap::ArgMatches, name: &str) -> &'a str {

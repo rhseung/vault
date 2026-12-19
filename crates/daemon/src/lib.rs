@@ -24,6 +24,7 @@ mod grants;
 mod peer;
 mod rng;
 mod sealed;
+mod ssh;
 
 use rng::OsRng;
 
@@ -49,6 +50,8 @@ pub struct Daemon {
     audit: audit::Audit,
     last_used_ms: u64,
     idle_lock_ms: u64,
+    // 사람이 "한동안 묻지 않기"로 허락한 SSH 키 항목과 그 끝 시각.
+    ssh_allowed: BTreeMap<String, u64>,
 }
 
 impl Daemon {
@@ -71,6 +74,7 @@ impl Daemon {
             audit: audit::Audit::default(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
+            ssh_allowed: BTreeMap::new(),
         }
     }
 
@@ -87,6 +91,7 @@ impl Daemon {
     // 잠그면 키와 평문을 버린다. 아직 앱이 가져가지 않은 변경은 봉인해서 들고 있다가 다음 `daemon.changes`로 넘긴다.
     pub fn lock(&mut self) {
         self.seal_changes();
+        self.ssh_allowed.clear();
         if self.keys.take().is_some() {
             self.revision += 1;
         }
@@ -219,6 +224,9 @@ impl Daemon {
             return response;
         }
         if let Some(response) = self.approval_control(op, &input, caller, now_ms, seed) {
+            return response;
+        }
+        if let Some(response) = self.ssh_control(op, &input, caller, now_ms, seed) {
             return response;
         }
         if matches!(caller, Caller::Agent { .. }) && matches!(op, "unlock" | "lock" | "changes") {

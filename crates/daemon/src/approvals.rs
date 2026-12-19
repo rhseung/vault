@@ -36,6 +36,12 @@ pub(crate) enum Pending {
         command: Option<String>,
     },
     Secret,
+    // SSH 서명은 매번 사람이 확인한다. 서명할 데이터는 세션 해시라 비밀이 아니다.
+    Sign {
+        item: String,
+        data: Vec<u8>,
+        flags: u32,
+    },
 }
 
 #[derive(Debug)]
@@ -57,6 +63,7 @@ impl Approval {
             Pending::Grant(_) => "grant",
             Pending::Access { .. } => "access",
             Pending::Secret => "secret",
+            Pending::Sign { .. } => "ssh-sign",
         }
     }
 
@@ -251,7 +258,13 @@ impl Daemon {
                 grant::parse_duration(decision.duration.as_deref().unwrap_or("30d"))
                     .ok_or_else(|| error(ErrorCode::Input, "for takes 30d, 12h, 2w or until-revoked"))?
             }
-            (Pending::Op { .. }, _) if decision.approve && !self.is_unlocked() => return Err(locked()),
+            (Pending::Op { .. } | Pending::Sign { .. }, _) if decision.approve && !self.is_unlocked() => {
+                return Err(locked());
+            }
+            (Pending::Sign { .. }, Scope::Grant) => {
+                grant::parse_duration(decision.duration.as_deref().unwrap_or("1h"))
+                    .ok_or_else(|| error(ErrorCode::Input, "for takes 30d, 12h, 2w or until-revoked"))?
+            }
             _ => None,
         };
         let pending = std::mem::replace(&mut self.approvals[index].pending, Pending::Secret);
@@ -339,6 +352,15 @@ impl Daemon {
                     return Some(json!({ "error": e.to_string() }));
                 }
                 Some(json!({ "grant": id, "once": once }))
+            }
+            Pending::Sign { item, data, flags } => {
+                if scope == Scope::Grant {
+                    self.ssh_allowed.insert(
+                        item.clone(),
+                        duration.map_or(u64::MAX, |ms| now_ms.saturating_add(ms)),
+                    );
+                }
+                Some(self.ssh_signature(&item, &data, flags))
             }
             Pending::Secret => None,
         }
