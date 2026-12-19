@@ -6,18 +6,21 @@ cxf = ["passport"]
 [[fields]]
 id = "number"
 kind = "text"
+fill = "passport-number"
 cxf = "passport.passportNumber"
 label = { ko = "여권 번호", en = "Passport number" }
 
 [[fields]]
 id = "name-latin"
 kind = "text"
+fill = "name-latin"
 cxf = "passport.fullName"
 label = { ko = "영문 이름", en = "Name" }
 
 [[fields]]
 id = "nationality"
 kind = "text"
+fill = "nationality"
 cxf = "passport.nationality"
 label = { ko = "국적", en = "Nationality" }
 
@@ -30,24 +33,28 @@ label = { ko = "발행국", en = "Issuing country" }
 [[fields]]
 id = "birthday"
 kind = "date"
+fill = "bday"
 cxf = "passport.birthDate"
 label = { ko = "생년월일", en = "Birthday" }
 
 [[fields]]
 id = "sex"
 kind = "text"
+fill = "sex"
 cxf = "passport.sex"
 label = { ko = "성별", en = "Sex" }
 
 [[fields]]
 id = "issue-date"
 kind = "date"
+fill = "id-issue-date"
 cxf = "passport.issueDate"
 label = { ko = "발급일", en = "Issued" }
 
 [[fields]]
 id = "expiry-date"
 kind = "date"
+fill = "id-expiry"
 cxf = "passport.expiryDate"
 label = { ko = "만료일", en = "Expires" }
 

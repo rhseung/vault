@@ -1,0 +1,69 @@
+# 운전면허번호 앞 두 자리. 예전 면허는 지역 이름으로, 요즘 면허는 숫자로 적혀 있어 사이트 드롭다운도 둘 중 하나다.
+
+[[regions]]
+code = "11"
+names = ["서울"]
+
+[[regions]]
+code = "12"
+names = ["부산"]
+
+[[regions]]
+code = "13"
+names = ["경기", "경기남부"]
+
+[[regions]]
+code = "14"
+names = ["강원"]
+
+[[regions]]
+code = "15"
+names = ["충북"]
+
+[[regions]]
+code = "16"
+names = ["충남"]
+
+[[regions]]
+code = "17"
+names = ["전북"]
+
+[[regions]]
+code = "18"
+names = ["전남"]
+
+[[regions]]
+code = "19"
+names = ["경북"]
+
+[[regions]]
+code = "20"
+names = ["경남"]
+
+[[regions]]
+code = "21"
+names = ["제주"]
+
+[[regions]]
+code = "22"
+names = ["대구"]
+
+[[regions]]
+code = "23"
+names = ["인천"]
+
+[[regions]]
+code = "24"
+names = ["광주"]
+
+[[regions]]
+code = "25"
+names = ["대전"]
+
+[[regions]]
+code = "26"
+names = ["울산"]
+
+[[regions]]
+code = "28"
+names = ["경기북부"]

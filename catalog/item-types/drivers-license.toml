@@ -6,18 +6,21 @@ cxf = ["drivers-license"]
 [[fields]]
 id = "name"
 kind = "text"
+fill = "name"
 cxf = "drivers-license.fullName"
 label = { ko = "이름", en = "Name" }
 
 [[fields]]
 id = "birthday"
 kind = "date"
+fill = "bday"
 cxf = "drivers-license.birthDate"
 label = { ko = "생년월일", en = "Birthday" }
 
 [[fields]]
 id = "number"
 kind = "text"
+fill = "license-number"
 cxf = "drivers-license.licenseNumber"
 label = { ko = "면허 번호", en = "License number" }
 
@@ -30,17 +33,20 @@ label = { ko = "종류", en = "Class" }
 [[fields]]
 id = "serial"
 kind = "concealed"
+fill = "license-serial"
 label = { ko = "암호일련번호", en = "Serial code" }
 
 [[fields]]
 id = "issue-date"
 kind = "date"
+fill = "id-issue-date"
 cxf = "drivers-license.issueDate"
 label = { ko = "발급일", en = "Issued" }
 
 [[fields]]
 id = "renewal-date"
 kind = "date"
+fill = "id-expiry"
 cxf = "drivers-license.expiryDate"
 label = { ko = "갱신일", en = "Renewal" }
 

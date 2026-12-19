@@ -53,6 +53,7 @@ catalog/                        언어와 무관한 원본 데이터. 파일 하
   fill-kinds/                   채울 종류별 키워드(ko, en). 키는 HTML autocomplete 토큰
   plugins/<도구>.toml            CLI 플러그인
   password-rules/               Apple password-manager-resources 사본
+  korea/                        은행 기관 코드, 면허 지역 코드
   design/tokens.toml            색, 간격, 모서리 → Swift와 CSS로 생성
 crates/                         Rust 워크스페이스
   core/                         vault-core. IO 없음
