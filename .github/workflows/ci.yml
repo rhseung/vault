@@ -151,4 +151,4 @@ jobs:
       - name: build Mac app
         run: xcodebuild -project apple/Vault.xcodeproj -scheme Vault -destination 'generic/platform=macOS' -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
       - name: build iOS app
-        run: xcodebuild -project apple/Vault.xcodeproj -scheme Vault-iOS -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
+        run: xcodebuild -project apple/Vault.xcodeproj -scheme Vault-iOS -destination 'generic/platform=iOS Simulator' -configuration Debug ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build -quiet
