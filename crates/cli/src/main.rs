@@ -1,5 +1,6 @@
 mod agent;
 mod audit;
+mod browser;
 mod client;
 mod commands;
 mod config;
@@ -94,6 +95,7 @@ fn main() -> ExitCode {
             Some(("hook", _)) => agent::hook(),
             _ => output::fail("usage", "unknown agent command", 2),
         },
+        Some(("browser", sub)) => browser_command(sub),
         Some(("grant", sub)) => grant::command(sub).unwrap_or_else(refs::Failure::exit),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
@@ -150,6 +152,23 @@ fn discovery(name: &str, matches: &clap::ArgMatches) -> ExitCode {
             Duration::from_secs(wait.get_one::<u64>("timeout").copied().unwrap_or(120)),
         ),
         _ => output::fail("usage", "unknown command", 2),
+    }
+}
+
+fn browser_names(sub: &clap::ArgMatches) -> Vec<&str> {
+    sub.get_many::<String>("browser")
+        .map_or_default(|values| values.map(String::as_str).collect())
+}
+
+fn browser_command(matches: &clap::ArgMatches) -> ExitCode {
+    match matches.subcommand() {
+        Some(("install", sub)) => browser::install(&browser::Options {
+            browsers: browser_names(sub),
+            host: sub.get_one::<String>("host").map(String::as_str),
+            extension_id: sub.get_one::<String>("extension-id").map(String::as_str),
+        }),
+        Some(("uninstall", sub)) => browser::uninstall(&browser_names(sub)),
+        _ => browser::status(),
     }
 }
 

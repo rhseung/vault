@@ -7,6 +7,7 @@ use vault_core::registry::{self, Caller, Env, FieldSpec, ItemTypeSpec, OpError, 
 use vault_core::sync::record::RecordType;
 
 mod backup;
+mod browser;
 mod cxp;
 mod recovery;
 mod sync;

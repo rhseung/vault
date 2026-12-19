@@ -39,6 +39,10 @@ public struct DaemonClient: Sendable {
         throw DaemonError.malformed
     }
 
+    public func relay(_ line: Data) throws -> Data {
+        try exchange(line)
+    }
+
     private func exchange(_ line: Data) throws -> Data {
         let socket = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard socket >= 0 else { throw DaemonError.unavailable }

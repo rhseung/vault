@@ -1,0 +1,82 @@
+use serde_json::{Value, json};
+
+use super::Request;
+use crate::registry::Caller;
+
+// 확장이 부를 수 있는 동작. 값을 돌려주는 동작은 맥 앱이 Touch ID로 확인하는 경로가 생기면 더한다.
+pub const ALLOWED: &[&str] = &[
+    "daemon.status",
+    "daemon.unlock",
+    "daemon.lock",
+    "item.list",
+    "autofill.rules",
+    "autofill.learn",
+    "autofill.ignore",
+    "autofill.forget",
+];
+
+#[derive(Debug)]
+pub enum Route {
+    Reply(Value),
+    Daemon(Request),
+}
+
+#[must_use]
+pub fn error(code: &str, message: &str) -> Value {
+    json!({ "error": { "code": code, "message": message } })
+}
+
+#[must_use]
+pub fn route(message: &Value) -> Route {
+    let op = message.get("op").and_then(Value::as_str).unwrap_or_default();
+    if op == "host.ping" {
+        return Route::Reply(json!({ "ok": { "host": env!("CARGO_PKG_VERSION") } }));
+    }
+    if !ALLOWED.contains(&op) {
+        return Route::Reply(error(
+            "denied",
+            &format!("`{op}` is not available to the extension"),
+        ));
+    }
+    // 잠금 해제는 앱에 Touch ID를 띄워 달라는 요청만 보낸다. 키는 확장을 거치지 않는다.
+    let input = if op == "daemon.unlock" {
+        json!({})
+    } else {
+        message.get("input").cloned().unwrap_or(Value::Null)
+    };
+    // 호출자는 확장이 정하지 않는다. 확장을 거친 요청은 사람의 요청으로만 보낸다.
+    Route::Daemon(Request {
+        op: op.to_owned(),
+        input,
+        caller: Caller::Human,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{Route, route};
+    use crate::registry::Caller;
+
+    #[test]
+    fn answers_ping_without_the_app() {
+        assert!(
+            matches!(route(&json!({ "op": "host.ping" })), Route::Reply(r) if r["ok"]["host"].is_string())
+        );
+    }
+
+    #[test]
+    fn refuses_ops_outside_the_list() {
+        let routed = route(&json!({ "op": "item.reveal", "input": { "id": "a" } }));
+        assert!(matches!(routed, Route::Reply(reply) if reply["error"]["code"] == "denied"));
+    }
+
+    #[test]
+    fn unlock_never_carries_keys() {
+        let routed = route(&json!({ "op": "daemon.unlock", "input": { "root_key": "AAAA" } }));
+        assert!(
+            matches!(routed, Route::Daemon(request) if request.input == json!({}) && request.caller == Caller::Human)
+        );
+    }
+}
