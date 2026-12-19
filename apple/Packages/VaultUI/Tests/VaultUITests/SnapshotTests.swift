@@ -86,7 +86,7 @@ private struct Gallery: View {
                 }
             }
             .frame(width: 320)
-            FloatingSidebar {
+            SidebarColumn {
                 SidebarSection("금고")
                 SidebarRow("전체", systemImage: "tray.full", count: 128, selected: true)
                 SidebarRow("로그인", systemImage: "person.badge.key", count: 96)

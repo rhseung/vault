@@ -23,9 +23,9 @@ func rejectsMalformedHex(_ hex: String) {
         Tokens.Colors.accent, Tokens.Colors.accentIcon, Tokens.Colors.accentSoft, Tokens.Colors.accentText,
         Tokens.Colors.background, Tokens.Colors.card, Tokens.Colors.danger, Tokens.Colors.dangerSoft, Tokens.Colors.fill,
         Tokens.Colors.onAccent, Tokens.Colors.outline, Tokens.Colors.selection, Tokens.Colors.separator, Tokens.Colors.sidebar,
-        Tokens.Colors.sidebarEdge, Tokens.Colors.success, Tokens.Colors.successSoft, Tokens.Colors.text,
+        Tokens.Colors.sidebarEdge, Tokens.Colors.sidebarSelection, Tokens.Colors.success, Tokens.Colors.successSoft, Tokens.Colors.text,
         Tokens.Colors.textSecondary, Tokens.Colors.textTertiary, Tokens.Colors.toast, Tokens.Colors.warning,
-        Tokens.Colors.warningSoft,
+        Tokens.Colors.warningSoft, Tokens.Colors.sidebarCard, Tokens.Colors.sidebarCardEdge,
     ]
     for color in colors {
         #expect(Token.RGBA(hex: color.light) != nil)

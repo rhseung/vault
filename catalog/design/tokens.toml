@@ -66,6 +66,18 @@ dark = "#6FD8B2"
 light = "#1F7A631A"
 dark = "#3FC49A24"
 
+[color.sidebar-selection]
+light = "#1F7A6326"
+dark = "#3FC49A26"
+
+[color.sidebar-card]
+light = "#FFFFFF9E"
+dark = "#FFFFFF12"
+
+[color.sidebar-card-edge]
+light = "#2826220F"
+dark = "#FFFFFF0F"
+
 [color.on-accent]
 light = "#FFFFFF"
 dark = "#0B2E22"
@@ -103,6 +115,11 @@ weight = "bold"
 [font.item-title]
 size = 20
 weight = "bold"
+
+[font.card-count]
+size = 20
+weight = "bold"
+tabular = true
 
 [font.group]
 size = 12
@@ -163,8 +180,10 @@ lock-field = 36
 list-icon = 28
 tag = 20
 large-type-cell = 40
-sidebar = 184
-sidebar-row = 28
+sidebar = 224
+title-row = 48
+panel-inset = 6
+sidebar-row = 30
 window-width = 960
 window-height = 620
 window-min-width = 720
@@ -179,3 +198,5 @@ sidebar = 10
 card = 12
 panel = 14
 window = 18
+# 창 모서리와 동심원: window − panel-inset. 콘텐츠 판과 사이드바 선택 줄이 함께 쓴다
+window-inner = 12
