@@ -105,15 +105,16 @@ core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`
 
 도구 판은 `mise.toml`(Rust는 `rust-toolchain.toml`)에 고정한다. 처음에는 `mise run setup`으로 도구, JS 의존성, git 훅을 깐다.
 
-| 명령                 | 하는 일                                                                                  |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| `mise run fmt`       | rustfmt, oxfmt(TS·JSON·Markdown·YAML·TOML), swift-format으로 고친다                      |
-| `mise run gen`       | `cargo xtask gen`: 레지스트리에서 TS 타입, 토큰에서 Swift·CSS를 만든다                   |
-| `mise run vaultcore` | `scripts/build-vaultcore`: `vault-ffi`를 XCFramework와 Swift 바인딩으로 만든다(맥에서만) |
-| `mise run lint`      | 형식 검사, clippy(`-D warnings`), oxlint, tsc, swift-format lint, SwiftLint, shellcheck  |
-| `mise run test`      | `cargo test`, `swift test`                                                               |
-| `mise run deny`      | cargo-deny로 GPL 의존성, 보안 권고, crates.io 밖 출처를 막는다                           |
-| `mise run check`     | CI가 하는 것 전부                                                                        |
+| 명령                 | 하는 일                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `mise run fmt`       | rustfmt, oxfmt(TS·JSON·Markdown·YAML·TOML), swift-format으로 고친다                            |
+| `mise run gen`       | `cargo xtask gen`: 레지스트리에서 TS 타입, 토큰에서 Swift·CSS를 만든다                         |
+| `mise run vaultcore` | `scripts/build-vaultcore`: `vault-ffi`를 XCFramework와 Swift 바인딩으로 만든다(맥에서만)       |
+| `mise run safari`    | 맥 앱이 담는 Safari 확장 묶음(`extension/.output/safari-mv3`)을 만든다. 맥 앱 빌드 전에 돌린다 |
+| `mise run lint`      | 형식 검사, clippy(`-D warnings`), oxlint, tsc, swift-format lint, SwiftLint, shellcheck        |
+| `mise run test`      | `cargo test`, `swift test`                                                                     |
+| `mise run deny`      | cargo-deny로 GPL 의존성, 보안 권고, crates.io 밖 출처를 막는다                                 |
+| `mise run check`     | CI가 하는 것 전부                                                                              |
 
 - Rust: 워크스페이스 린트(`Cargo.toml`)는 clippy pedantic에 `unwrap`·`expect`·`panic`·`print!`을 경고로 둔다. `unsafe`는 `vault-ffi` 밖에서 금지다. 형식은 `cargo fmt` 대신 `scripts/rustfmt`로 맞춘다. build.rs가 `#[path]`로 붙이는 영역 파일을 `cargo fmt`가 찾지 못하기 때문이다.
 - TypeScript: oxlint(`.oxlintrc.json`) + oxfmt(`.oxfmtrc.json`). Cloudflare `agents`·`workers-sdk` 설정을 참고했다. oxfmt는 0.x라 판을 고정한다.

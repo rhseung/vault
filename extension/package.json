@@ -6,7 +6,7 @@
     "dev": "wxt",
     "build": "wxt build",
     "build:firefox": "wxt build -b firefox",
-    "build:safari": "wxt build -b safari",
+    "build:safari": "wxt build -b safari --mv3",
     "postinstall": "wxt prepare",
     "typecheck": "wxt prepare && tsc --noEmit"
   },

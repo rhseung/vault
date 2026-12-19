@@ -13,8 +13,10 @@ struct ItemListToolbar: View {
             searchField
             if staticRendering {
                 Image(systemName: "plus")
-                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
-                    .frame(width: Tokens.Size.control, height: Tokens.Size.control)
+                    .font(.system(size: 15))
+                    .foregroundStyle(.token(Tokens.Colors.text))
+                    .frame(width: ToolbarMetrics.button)
+                    .toolbarGroup()
                     .accessibilityHidden(true)
             } else {
                 NewItemMenu(model: model)
@@ -26,11 +28,11 @@ struct ItemListToolbar: View {
     private var searchField: some View {
         HStack(spacing: Tokens.Space.groupGap) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                .foregroundStyle(.token(Tokens.Colors.textSecondary))
                 .accessibilityHidden(true)
             if staticRendering {
                 Text("검색")
-                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 TextField("검색", text: $model.query)
@@ -43,9 +45,7 @@ struct ItemListToolbar: View {
                 .accessibilityHidden(true)
         }
         .tokenFont(Tokens.Fonts.body)
-        .padding(.horizontal, Tokens.Space.grid * 2.5)
-        .frame(height: Tokens.Size.control)
-        .background(.token(Tokens.Colors.fill), in: Capsule())
+        .toolbarField()
         .background {
             Button("검색") { searching = true }
                 .keyboardShortcut("f", modifiers: .command)
@@ -109,8 +109,9 @@ struct NewItemMenu: View {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(IconButtonStyle(filled: true))
+        .buttonStyle(.toolbar)
         .fixedSize()
+        .toolbarGroup()
     }
 }
 #endif
