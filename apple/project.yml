@@ -53,6 +53,10 @@ targets:
     dependencies:
       - package: VaultFeatures
         product: Items
+      - package: VaultFeatures
+        product: Approvals
+      - package: VaultFeatures
+        product: Activity
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_macOS
