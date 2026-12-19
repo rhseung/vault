@@ -33,6 +33,12 @@ struct ItemDetailColumn: View {
         }
     }
 
+    private var favoriteStyle: AnyShapeStyle {
+        model.isFavorite
+            ? AnyShapeStyle(SwiftUI.Color(Token.Color(light: "#F2A516", dark: "#F2A516")))
+            : AnyShapeStyle(.token(Tokens.Colors.textSecondary))
+    }
+
     @ViewBuilder private var toolbar: some View {
         HStack(spacing: Tokens.Space.grid * 2) {
             Spacer()
@@ -45,6 +51,14 @@ struct ItemDetailColumn: View {
                     .keyboardShortcut("s", modifiers: .command)
             } else if let detail = model.detail {
                 if detail.trashedMs == nil {
+                    Button {
+                        model.toggleFavorite()
+                    } label: {
+                        Image(systemName: model.isFavorite ? "star.fill" : "star")
+                            .foregroundStyle(favoriteStyle)
+                    }
+                    .buttonStyle(.capsule())
+                    .accessibilityLabel(model.isFavorite ? "즐겨찾기 해제" : "즐겨찾기")
                     Button("편집") { model.beginEditing() }
                         .buttonStyle(.capsule())
                         .keyboardShortcut("e", modifiers: .command)

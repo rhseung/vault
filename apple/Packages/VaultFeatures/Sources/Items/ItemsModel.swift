@@ -23,6 +23,9 @@ public final class ItemsModel {
     public private(set) var detail: ItemDetail?
     public private(set) var tags: [String] = []
     public private(set) var allCount = 0
+    public private(set) var favoriteCount = 0
+    public private(set) var twoFactorCount = 0
+    public private(set) var atRiskCount = 0
     public private(set) var trashCount = 0
     public private(set) var categoryCounts: [ItemCategory: Int] = [:]
     public private(set) var failure: String?
@@ -55,6 +58,9 @@ public final class ItemsModel {
             let active = try list(trashed: false)
             let trashed = try list(trashed: true)
             allCount = active.count
+            favoriteCount = active.count(where: \.favorite)
+            twoFactorCount = active.count(where: \.twoFactor)
+            atRiskCount = active.count(where: \.atRisk)
             trashCount = trashed.count
             tags = Array(Set(active.flatMap(\.tags))).sorted()
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
@@ -159,6 +165,16 @@ public final class ItemsModel {
         perform { try run("item.trash", id: id) }
     }
 
+    public var isFavorite: Bool {
+        items.first { $0.id == selection }?.favorite ?? false
+    }
+
+    func toggleFavorite() {
+        guard let id = selection else { return }
+        let favorite = !isFavorite
+        perform { record(try engine.run("item.edit", input: FavoriteInput(id: id, favorite: favorite)).effects) }
+    }
+
     func restore() {
         guard let id = selection else { return }
         perform { try run("item.restore", id: id) }
@@ -192,6 +208,9 @@ public final class ItemsModel {
     private func filtered(_ items: [ItemSummary]) -> [ItemSummary] {
         switch filter {
         case .all, .trash: items
+        case .favorites: items.filter(\.favorite)
+        case .twoFactor: items.filter(\.twoFactor)
+        case .atRisk: items.filter(\.atRisk)
         case .category(let category): items.filter { category.types.contains($0.type) }
         case .tag(let tag): items.filter { $0.tags.contains(tag) }
         }
@@ -222,6 +241,11 @@ public final class ItemsModel {
 
 private struct IdInput: Codable {
     let id: String
+}
+
+private struct FavoriteInput: Encodable {
+    let id: String
+    let favorite: Bool
 }
 
 private struct CreateInput: Encodable {

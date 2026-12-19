@@ -70,6 +70,14 @@ dark = "#3FC49A24"
 light = "#1F7A6326"
 dark = "#3FC49A26"
 
+[color.sidebar-card]
+light = "#FFFFFF9E"
+dark = "#FFFFFF12"
+
+[color.sidebar-card-edge]
+light = "#2826220F"
+dark = "#FFFFFF0F"
+
 [color.on-accent]
 light = "#FFFFFF"
 dark = "#0B2E22"
@@ -108,9 +116,10 @@ weight = "bold"
 size = 20
 weight = "bold"
 
-[font.brand]
-size = 15
+[font.card-count]
+size = 20
 weight = "bold"
+tabular = true
 
 [font.group]
 size = 12
@@ -171,7 +180,7 @@ lock-field = 36
 list-icon = 28
 tag = 20
 large-type-cell = 40
-sidebar = 196
+sidebar = 224
 title-row = 48
 panel-inset = 6
 sidebar-row = 30
