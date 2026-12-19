@@ -113,6 +113,26 @@ private enum WindowFrame {
     static let opaqueDark = Token.Color(light: "#201F1D", dark: "#201F1D")
 }
 
+public struct SidebarBrand: View {
+    public init() {}
+
+    public var body: some View {
+        HStack(spacing: 8) {
+            VaultLogo()
+                .frame(width: 22, height: 22)
+                .accessibilityHidden(true)
+            Text(verbatim: "Vault")
+                .tokenFont(Tokens.Fonts.brand)
+                .foregroundStyle(.token(Tokens.Colors.text))
+        }
+        .padding(.horizontal, 6)
+        .frame(height: 34)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 public struct SidebarSection: View {
     private let title: String
 
