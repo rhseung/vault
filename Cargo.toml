@@ -57,7 +57,13 @@ idna = "1"
 psl = "2"
 regex-lite = "0.1"
 signature = { version = "3", default-features = false }
-ssh-key = { version = "0.7", default-features = false, features = ["std", "ed25519", "p256", "p384", "rsa"] }
+ssh-key = { version = "0.7", default-features = false, features = [
+  "std",
+  "ed25519",
+  "p256",
+  "p384",
+  "rsa",
+] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
