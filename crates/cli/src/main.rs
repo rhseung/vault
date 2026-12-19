@@ -178,6 +178,10 @@ fn env_command(matches: &clap::ArgMatches) -> Result<ExitCode, refs::Failure> {
             sealed::seal_command(&names, sub.get_flag("all"), profile.as_deref())
         }
         Some(("reseal", _)) => sealed::reseal(),
+        Some(("mount", sub)) => {
+            let profile = project::profile(sub.get_one::<String>("profile").map(String::as_str));
+            env::mount(profile.as_deref(), arg(sub, "path"))
+        }
         Some(("recipients", sub)) => match sub.subcommand() {
             Some(("add", add)) => sealed::recipients_add(&sealed::AddOptions {
                 name: arg(add, "name"),

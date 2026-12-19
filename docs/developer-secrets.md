@@ -124,7 +124,7 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 
 SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제공한다(2순위).
 
-`vault env mount`는 Next.js처럼 `.env` 파일을 직접 읽는 도구를 위한 것이다. FIFO는 누가 읽는지 구분하기 어려워서, 에이전트가 쓰는 프로젝트에서는 `vault run`이나 프록시를 쓴다.
+`vault env mount`는 Next.js처럼 `.env` 파일을 직접 읽는 도구를 위한 것이다. 구현: 그 자리에 0600 FIFO를 만들고 누가 열 때마다 그 순간의 vault.toml과 데몬 값으로 dotenv 내용을 한 번 쓴다. 데몬이 잠겼거나 꺼져 있으면 빈 내용을 준다. 같은 자리에 진짜 파일이 있으면 `vault env import`를 먼저 하라고 거절하고, Ctrl-C·SIGTERM·SIGHUP에 FIFO를 지운다. FIFO는 누가 읽는지 구분하기 어려워서, 에이전트가 쓰는 프로젝트에서는 `vault run`이나 프록시를 쓴다.
 
 ### 4.1 에이전트 친화 CLI
 

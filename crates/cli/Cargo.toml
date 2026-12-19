@@ -25,6 +25,7 @@ rpassword.workspace = true
 nix.workspace = true
 age.workspace = true
 ureq.workspace = true
+signal-hook.workspace = true
 
 [lints]
 workspace = true
