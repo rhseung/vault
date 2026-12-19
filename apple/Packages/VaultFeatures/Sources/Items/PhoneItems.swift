@@ -2,6 +2,7 @@
 import SwiftUI
 import VaultKit
 import VaultUI
+import WidgetKit
 
 // iPhone 목록 위의 칩. 사이드바 대신 종류를 고른다.
 enum PhoneChip: CaseIterable {
@@ -272,7 +273,9 @@ struct PhoneSearch: View {
 }
 
 struct PhoneSettings: View {
+    let model: ItemsModel
     let lock: VaultLock
+    @AppStorage(PhoneWidgetCodes.enabledKey) private var widgetCodes = false
 
     private static let choices: [(String, TimeInterval)] = [
         ("1분", 60), ("5분", 300), ("15분", 900), ("1시간", 3600),
@@ -289,6 +292,15 @@ struct PhoneSettings: View {
                         .labelsHidden()
                     }
                 }
+                FieldGroup("위젯") {
+                    FieldRow("즐겨찾기 인증 코드") {
+                        Toggle("즐겨찾기 인증 코드", isOn: $widgetCodes)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .tint(.token(Tokens.Colors.accent))
+                    }
+                }
+                .onChange(of: widgetCodes) { _, _ in PhoneWidgetCodes.update(from: model) }
                 Button("지금 잠그기") { lock.lock() }
                     .buttonStyle(.capsule(.destructive))
             }
@@ -296,6 +308,19 @@ struct PhoneSettings: View {
         }
         .background(.token(Tokens.Colors.background))
         .navigationTitle("설정")
+    }
+}
+// 켜 두면 금고를 열 때마다 즐겨찾기 2FA 링크를 위젯이 읽는 기기 키체인에 맞춰 둔다. 끄면 바로 지운다.
+public enum PhoneWidgetCodes {
+    public static let enabledKey = "widgetCodes"
+
+    public static func update(from model: ItemsModel) {
+        if UserDefaults.standard.bool(forKey: enabledKey) {
+            try? WidgetCodeStore().save(model.favoriteCodes())
+        } else {
+            WidgetCodeStore().clear()
+        }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 #endif

@@ -16,6 +16,7 @@ struct VaultApp: App {
         WindowGroup {
             PhoneRoot(model: services.model, session: services.session)
                 .modifier(PhoneApprovals(model: services.approvals))
+                .onAppear { ShortcutInbox.shared.services = services }
         }
     }
 }

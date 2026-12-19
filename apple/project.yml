@@ -109,6 +109,7 @@ targets:
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_iOS
+      - target: Widgets
       - target: Vault-watchOS
 
   Vault-watchOS:
@@ -123,6 +124,27 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.watchkitapp
+
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/Widgets]
+    info:
+      path: Extensions/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Vault
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Extensions/Widgets/Widgets.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.widgets
+    dependencies:
+      - package: VaultKit
+      - package: VaultUI
 
   CredentialProvider:
     type: app-extension
