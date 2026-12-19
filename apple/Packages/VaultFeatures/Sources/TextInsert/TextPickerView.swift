@@ -34,18 +34,21 @@ public struct TextPickerView: View {
     private let items: [InsertItem]
     private let pick: @MainActor (String, String) -> Void
     private let cancel: @MainActor () -> Void
+    private let staticRendering: Bool
     @State private var query = ""
     @State private var opened: InsertItem?
 
     public init(
         items: [InsertItem],
         opened: InsertItem? = nil,
+        staticRendering: Bool = false,
         pick: @escaping @MainActor (String, String) -> Void,
         cancel: @escaping @MainActor () -> Void
     ) {
         self.items = items
         self.pick = pick
         self.cancel = cancel
+        self.staticRendering = staticRendering
         _opened = State(initialValue: opened)
     }
 
@@ -97,8 +100,15 @@ public struct TextPickerView: View {
                 VaultGlyph()
                     .foregroundStyle(.token(Tokens.Colors.accentIcon))
                     .frame(width: 20, height: 20)
-                TextField("검색", text: $query)
-                    .textFieldStyle(.plain)
+                if staticRendering {
+                    // ImageRenderer는 AppKit 입력란을 그리지 못한다.
+                    Text("검색")
+                        .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    TextField("검색", text: $query)
+                        .textFieldStyle(.plain)
+                }
             }
             Button("취소", action: cancel)
                 .buttonStyle(.capsule())

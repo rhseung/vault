@@ -48,8 +48,8 @@ private func items() throws -> [InsertItem] {
         NSAppearance(named: appearance)?
             .performAsCurrentDrawingAppearance {
                 let view = HStack(alignment: .top, spacing: 0) {
-                    TextPickerView(items: listed, pick: { _, _ in }, cancel: {})
-                    TextPickerView(items: listed, opened: listed[1], pick: { _, _ in }, cancel: {})
+                    TextPickerView(items: listed, staticRendering: true, pick: { _, _ in }, cancel: {})
+                    TextPickerView(items: listed, opened: listed[1], staticRendering: true, pick: { _, _ in }, cancel: {})
                 }
                 .frame(width: 720, height: 300)
                 .environment(\.colorScheme, scheme)
