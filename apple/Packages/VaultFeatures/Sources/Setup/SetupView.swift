@@ -89,9 +89,7 @@ public struct SetupView: View {
             )
         )
         .labelsHidden()
-        .toggleStyle(.switch)
-        .tint(.token(Tokens.Colors.accent))
-        .controlSize(.small)
+        .toggleStyle(.vaultSwitch)
     }
 }
 
