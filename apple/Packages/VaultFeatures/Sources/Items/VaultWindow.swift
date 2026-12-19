@@ -3,7 +3,6 @@ import SwiftUI
 import VaultKit
 import VaultUI
 
-// 맥 앱 본체 창. 떠 있는 사이드바, 목록, 상세 세 칸이다.
 public struct VaultWindow: View {
     @Bindable private var model: ItemsModel
     private let staticRendering: Bool
@@ -15,17 +14,20 @@ public struct VaultWindow: View {
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
+        GlassWindow(opaque: staticRendering) {
             VaultSidebar(model: model)
-            ItemListColumn(model: model, staticRendering: staticRendering)
-                .frame(width: 252)
-            Rectangle()
-                .fill(.token(Tokens.Colors.separator))
-                .frame(width: 1)
-            ItemDetailColumn(model: model, staticRendering: staticRendering)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } content: {
+            HStack(spacing: 0) {
+                ItemListColumn(model: model, staticRendering: staticRendering)
+                    .frame(width: 252)
+                    .background(.token(Tokens.Colors.card))
+                Rectangle()
+                    .fill(.token(Tokens.Colors.separator))
+                    .frame(width: 1)
+                ItemDetailColumn(model: model, staticRendering: staticRendering)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
-        .background(.token(Tokens.Colors.background))
     }
 }
 
@@ -33,8 +35,8 @@ struct VaultSidebar: View {
     @Bindable var model: ItemsModel
 
     var body: some View {
-        FloatingSidebar {
-            Spacer().frame(height: 28)
+        SidebarColumn {
+            Spacer().frame(height: 40)
             row("모든 항목", systemImage: "square.grid.2x2", count: model.allCount, filter: .all)
             SidebarSection("종류")
             ForEach(ItemCategory.allCases, id: \.self) { category in

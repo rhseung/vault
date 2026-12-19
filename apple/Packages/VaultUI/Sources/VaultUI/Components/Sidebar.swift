@@ -1,6 +1,6 @@
 import SwiftUI
 
-public struct FloatingSidebar<Content: View>: View {
+public struct SidebarColumn<Content: View>: View {
     private let content: Content
 
     public init(@ViewBuilder content: () -> Content) {
@@ -8,21 +8,52 @@ public struct FloatingSidebar<Content: View>: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.sidebar, style: .continuous)
         VStack(alignment: .leading, spacing: 2) {
             content
         }
         .padding(.horizontal, Tokens.Space.listPadding)
         .frame(width: Tokens.Size.sidebar, alignment: .topLeading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background {
-            shape
-                .fill(.token(Tokens.Colors.sidebar))
-                .shadow(color: .black.opacity(0.05), radius: 9, y: 6)
-                .shadow(color: .black.opacity(0.06), radius: 1.5, y: 1)
+    }
+}
+
+// Folio처럼 창 전체가 반투명 유리이고, 사이드바는 그 위에 바로 놓이며, 본문은 유리에 사방이 둘러싸인 판 하나다.
+public struct GlassWindow<Sidebar: View, Content: View>: View {
+    private let opaque: Bool
+    private let sidebar: Sidebar
+    private let content: Content
+    @Environment(\.colorScheme) private var colorScheme
+
+    // opaque는 스냅숏용이다. ImageRenderer는 창 재질을 그리지 못해 같은 색의 불투명한 바탕으로 대신한다.
+    public init(opaque: Bool = false, @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content) {
+        self.opaque = opaque
+        self.sidebar = sidebar()
+        self.content = content()
+    }
+
+    public static var inset: CGFloat { 6 }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.sidebar, style: .continuous)
+        HStack(spacing: 0) {
+            sidebar
+            content
+                .background(.token(Tokens.Colors.background), in: shape)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(.token(Tokens.Colors.sidebarEdge)))
+                .padding([.top, .trailing, .bottom], Self.inset)
         }
-        .overlay(shape.strokeBorder(.token(Tokens.Colors.sidebarEdge)))
-        .padding(Tokens.Space.listItemHorizontal)
+        .ignoresSafeArea(.container, edges: .top)
+        .background {
+            if opaque {
+                SwiftUI.Color(Tokens.Colors.sidebar).ignoresSafeArea()
+            } else {
+                SwiftUI.Color(Tokens.Colors.sidebar).opacity(0.45).ignoresSafeArea()
+            }
+        }
+        #if os(macOS)
+        .containerBackground(colorScheme == .light ? .thinMaterial : .regularMaterial, for: .window)
+        #endif
     }
 }
 
