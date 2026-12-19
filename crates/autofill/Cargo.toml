@@ -11,6 +11,10 @@ publish.workspace = true
 [dependencies]
 vault-core.workspace = true
 rand_core.workspace = true
+url.workspace = true
+idna.workspace = true
+psl.workspace = true
+regex-lite.workspace = true
 
 [lints]
 workspace = true

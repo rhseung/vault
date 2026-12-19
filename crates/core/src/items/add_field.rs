@@ -22,6 +22,7 @@ pub struct Input {
     #[serde(default)]
     pub reauth: bool,
     pub fill: Option<String>,
+    pub url_match: Option<String>,
 }
 
 fn empty() -> Secret {
@@ -62,6 +63,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     if let Some(fill) = &input.fill {
         layout::check_fill(fill)?;
     }
+    if let Some(mode) = &input.url_match {
+        layout::check_url_match(mode)?;
+    }
     if let Some(section) = &input.section
         && !item.sections.contains_key(section)
     {
@@ -82,6 +86,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     field.concealed = input.concealed;
     field.reauth = input.reauth;
     field.fill = input.fill;
+    field.url_match = input.url_match.filter(|m| m != "domain");
     item.fields.insert(id.clone(), field);
     item.updated_ms = env.now_ms;
 

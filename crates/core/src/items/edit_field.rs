@@ -17,6 +17,8 @@ pub struct Input {
     pub reauth: Option<bool>,
     // 빈 문자열은 채울 종류를 지워 라벨로 찾기로 되돌린다.
     pub fill: Option<String>,
+    // URL 필드를 페이지 주소와 맞추는 방식: domain(기본), host, exact, regex, never. 빈 문자열은 기본으로 되돌린다.
+    pub url_match: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -39,6 +41,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     }
     if let Some(fill) = input.fill.as_deref().filter(|f| !f.is_empty()) {
         layout::check_fill(fill)?;
+    }
+    if let Some(mode) = input.url_match.as_deref().filter(|m| !m.is_empty()) {
+        layout::check_url_match(mode)?;
     }
     let field = item
         .fields
@@ -64,6 +69,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     }
     if let Some(fill) = input.fill {
         field.fill = (!fill.is_empty()).then_some(fill);
+    }
+    if let Some(mode) = input.url_match {
+        field.url_match = (!mode.is_empty() && mode != "domain").then_some(mode);
     }
     item.updated_ms = env.now_ms;
     Ok(Change {
@@ -129,5 +137,36 @@ mod tests {
             json!({ "item": id, "field": "username", "fill": "" }),
         );
         assert_eq!(fill(&state), None);
+    }
+
+    #[test]
+    fn sets_the_url_match_mode() {
+        let (mut state, id) = login();
+        let mode = |state: &State| {
+            state
+                .item(&id)
+                .and_then(|i| i.fields.get("website"))
+                .and_then(|f| f.url_match.clone())
+        };
+        apply(
+            &mut state,
+            &crate::items::add_field::SPEC,
+            json!({ "item": id, "template": "website", "value": "https://github.com" }),
+        );
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "item": id, "field": "website", "url_match": "host" }),
+        );
+        assert_eq!(mode(&state).as_deref(), Some("host"));
+        let bad = json!({ "item": id, "field": "website", "url_match": "fuzzy" });
+        let outcome = super::SPEC.run(&state, bad, &Env::fixed(Caller::Human));
+        assert!(matches!(outcome, Err(OpError::Input)));
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "item": id, "field": "website", "url_match": "domain" }),
+        );
+        assert_eq!(mode(&state), None);
     }
 }

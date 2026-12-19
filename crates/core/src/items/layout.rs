@@ -228,6 +228,12 @@ pub fn check_kind(kind: &str) -> Result<FieldKind, OpError> {
     kind.parse().map_err(|_| OpError::Input)
 }
 
+pub const URL_MATCHES: [&str; 5] = ["domain", "host", "exact", "regex", "never"];
+
+pub fn check_url_match(mode: &str) -> Result<(), OpError> {
+    URL_MATCHES.contains(&mode).then_some(()).ok_or(OpError::Input)
+}
+
 pub fn check_fill(fill: &str) -> Result<(), OpError> {
     registry::fill_kinds()
         .iter()

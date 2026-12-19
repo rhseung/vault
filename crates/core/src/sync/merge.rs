@@ -177,6 +177,13 @@ impl Merger<'_> {
             fill: self
                 .lww(&stamp::field(id, "fill"), fa.fill.clone(), fb.fill.clone())
                 .0,
+            url_match: self
+                .lww(
+                    &stamp::field(id, "url-match"),
+                    fa.url_match.clone(),
+                    fb.url_match.clone(),
+                )
+                .0,
             unknown: extras(
                 &fa.unknown,
                 &fb.unknown,

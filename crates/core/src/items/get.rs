@@ -41,6 +41,8 @@ pub struct FieldView {
     pub reauth: bool,
     pub custom: bool,
     pub fill: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url_match: Option<String>,
     pub value: Option<String>,
     // 이름과 주소처럼 값이 구조로 된 필드를 사람이 읽는 줄로 풀어 둔다. 숨김 필드는 비운다.
     pub display: Vec<String>,
@@ -74,6 +76,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             reauth: field.field.reauth,
             custom: field.template.is_none(),
             fill: field.fill.map(str::to_owned),
+            url_match: field.field.url_match.clone(),
             value: (!field.concealed).then(|| fill::visible(field.kind, field.field.value.expose())),
             display: if field.concealed {
                 Vec::new()
