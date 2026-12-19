@@ -1,44 +1,69 @@
+import { type ReactNode, useState } from "react";
+
+import { accountKinds, type SiteAccount } from "./AccountPanel";
 import { Button, IconButton } from "./Button";
 import { Glyph } from "./Glyph";
-import { ListRow, ListSurface, Monogram } from "./List";
-
-import type { ReactNode } from "react";
+import { CardIcon, CodeIcon, IdIcon, LockIcon, QrIcon, SearchIcon, TimerIcon } from "./icons";
+import { Monogram } from "./List";
+import { CountdownRing, groupedCode } from "./Panel";
+import { Toast } from "./Toast";
 
 export type PopupItem = {
   id: string;
+  type: string;
   title: string;
   subtitle?: string;
+  updated_ms?: number;
 };
+
+export type PopupCode = { value: string; remaining: number; period: number };
 
 export type PopupState =
   | { kind: "loading" }
   | { kind: "no-host" }
   | { kind: "app-off" }
   | { kind: "locked"; unlocking: boolean }
-  | { kind: "ready"; items: PopupItem[] };
+  | {
+      kind: "ready";
+      host: string;
+      accounts: SiteAccount[];
+      items: PopupItem[];
+      code?: PopupCode;
+      toast?: string;
+    };
+
+export type PopupTab = "site" | "identity" | "card" | "dev";
+
+export const TABS: { id: PopupTab; title: string; types: string[] }[] = [
+  { id: "site", title: "이 사이트", types: [] },
+  {
+    id: "identity",
+    title: "신분",
+    types: ["identity", "passport", "drivers-license", "resident-card"],
+  },
+  { id: "card", title: "카드", types: ["card", "bank-account"] },
+  {
+    id: "dev",
+    title: "개발",
+    types: ["api-token", "database", "env-bundle", "ssh-key", "software-license"],
+  },
+];
 
 type PopupViewProps = {
   state: PopupState;
+  tab?: PopupTab;
+  query?: string;
+  onTab?: (tab: PopupTab) => void;
+  onQuery?: (query: string) => void;
   onUnlock?: () => void;
   onLock?: () => void;
   onCopy?: (text: string) => void;
+  onFill?: (item: string) => void;
+  onCode?: () => void;
+  onScan?: () => void;
 };
 
 export const INSTALL_COMMAND = "vault browser install";
-
-function LockIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="3" y="7" width="10" height="7" rx="2" fill="currentColor" />
-      <path
-        d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-    </svg>
-  );
-}
 
 function Notice({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -52,7 +77,144 @@ function Notice({ title, children }: { title: string; children?: ReactNode }) {
   );
 }
 
-export function PopupView({ state, onUnlock, onLock, onCopy }: PopupViewProps) {
+function typeIcon(type: string) {
+  if (TABS[1]?.types.includes(type)) {
+    return <IdIcon />;
+  }
+  if (TABS[2]?.types.includes(type)) {
+    return <CardIcon />;
+  }
+  return <CodeIcon />;
+}
+
+function Row({
+  title,
+  subtitle,
+  icon,
+  selected = false,
+  trailing,
+  onSelect,
+}: {
+  title: string;
+  subtitle?: string | undefined;
+  icon: ReactNode;
+  selected?: boolean;
+  trailing?: ReactNode;
+  onSelect?: (() => void) | undefined;
+}) {
+  return (
+    <div className="list-row" role="option" aria-selected={selected}>
+      <button type="button" className="list-row__main" onClick={onSelect}>
+        <span className="list-row__icon" aria-hidden="true">
+          {icon}
+        </span>
+        <span className="list-row__text">
+          <span className="list-row__title">{title}</span>
+          {subtitle === undefined ? null : <span className="list-row__subtitle">{subtitle}</span>}
+        </span>
+      </button>
+      {trailing}
+    </div>
+  );
+}
+
+const monogram = (text: string) => (
+  <Monogram text={text} background="var(--color-fill)" foreground="var(--color-text-secondary)" />
+);
+
+const matches = (query: string, ...texts: (string | undefined)[]) =>
+  query === "" || texts.some((text) => text?.toLowerCase().includes(query.toLowerCase()));
+
+function Ready({
+  state,
+  tab,
+  query,
+  onFill,
+  onCode,
+}: {
+  state: Extract<PopupState, { kind: "ready" }>;
+  tab: PopupTab;
+  query: string;
+  onFill?: (item: string) => void;
+  onCode?: () => void;
+}) {
+  const [selected, setSelected] = useState(0);
+  const accounts = state.accounts.filter((a) => matches(query, a.user, a.title));
+  const withCode = accounts.find((a) => a.code);
+  const types = TABS.find((t) => t.id === tab)?.types ?? [];
+  const items = state.items.filter((item) => matches(query, item.title, item.subtitle));
+  const listed =
+    tab === "site"
+      ? items.toSorted((a, b) => (b.updated_ms ?? 0) - (a.updated_ms ?? 0)).slice(0, 4)
+      : items.filter((item) => types.includes(item.type));
+
+  return (
+    <div className="list" role="listbox">
+      {tab === "site" && accounts.length > 0 ? (
+        <>
+          <h2 className="popup-section">{state.host}</h2>
+          {accounts.map((account, index) => (
+            <Row
+              key={account.item}
+              title={account.user === "" ? account.title : account.user}
+              subtitle={accountKinds(account)}
+              icon={monogram(account.user === "" ? account.title : account.user)}
+              selected={index === selected}
+              onSelect={() => setSelected(index)}
+              trailing={
+                index === selected && account.password ? (
+                  <Button kind="primary" onClick={() => onFill?.(account.item)}>
+                    채우기
+                  </Button>
+                ) : undefined
+              }
+            />
+          ))}
+          {withCode === undefined ? null : (
+            <Row
+              title="인증 코드"
+              subtitle={state.code === undefined ? undefined : groupedCode(state.code.value)}
+              icon={<TimerIcon />}
+              onSelect={onCode}
+              trailing={
+                state.code === undefined ? undefined : (
+                  <CountdownRing remaining={state.code.remaining} period={state.code.period} />
+                )
+              }
+            />
+          )}
+        </>
+      ) : null}
+      {listed.length > 0 ? (
+        <>
+          {tab === "site" ? <h2 className="popup-section">최근</h2> : null}
+          {listed.map((item) => (
+            <Row
+              key={item.id}
+              title={item.title}
+              subtitle={item.subtitle}
+              icon={item.type === "login" ? monogram(item.title) : typeIcon(item.type)}
+            />
+          ))}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export function PopupView({
+  state,
+  tab = "site",
+  query = "",
+  onTab,
+  onQuery,
+  onUnlock,
+  onLock,
+  onCopy,
+  onFill,
+  onCode,
+  onScan,
+}: PopupViewProps) {
   switch (state.kind) {
     case "loading":
       return <main className="vault-root popup" aria-busy="true" />;
@@ -89,29 +251,51 @@ export function PopupView({ state, onUnlock, onLock, onCopy }: PopupViewProps) {
     case "ready":
       return (
         <main className="vault-root popup">
-          <header className="popup-header">
-            <Glyph size={18} />
-            <span className="popup-header__title">Vault</span>
+          <label className="popup-search">
+            <SearchIcon />
+            <input
+              type="search"
+              placeholder="검색"
+              value={query}
+              onChange={(event) => onQuery?.(event.target.value)}
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- 팝업을 열면 바로 검색한다.
+              autoFocus
+            />
+          </label>
+          <div className="segmented" role="tablist">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={item.id === tab}
+                onClick={() => onTab?.(item.id)}
+              >
+                {item.title}
+              </button>
+            ))}
+          </div>
+          <Ready
+            state={state}
+            tab={tab}
+            query={query}
+            {...(onFill === undefined ? {} : { onFill })}
+            {...(onCode === undefined ? {} : { onCode })}
+          />
+          <footer className="popup-footer">
+            <IconButton label="화면 QR 읽기" onClick={onScan}>
+              <QrIcon />
+            </IconButton>
+            <span className="popup-footer__spacer" />
             <IconButton label="잠그기" onClick={onLock}>
               <LockIcon />
             </IconButton>
-          </header>
-          <ListSurface>
-            {state.items.map((item) => (
-              <ListRow
-                key={item.id}
-                title={item.title}
-                {...(item.subtitle === undefined ? {} : { subtitle: item.subtitle })}
-                icon={
-                  <Monogram
-                    text={item.title}
-                    background="var(--color-fill)"
-                    foreground="var(--color-text-secondary)"
-                  />
-                }
-              />
-            ))}
-          </ListSurface>
+          </footer>
+          {state.toast === undefined ? null : (
+            <div className="popup-toast">
+              <Toast message={state.toast} />
+            </div>
+          )}
         </main>
       );
   }

@@ -54,7 +54,7 @@ export function Monogram({ text, background, foreground = "#FFFFFF" }: MonogramP
         placeItems: "center",
       }}
     >
-      {[...text][0]}
+      {[...text][0]?.toUpperCase()}
     </span>
   );
 }

@@ -1,0 +1,35 @@
+import { createRoot } from "react-dom/client";
+
+import styles from "./base.css?inline";
+
+import type { ReactNode } from "react";
+
+export type Mounted = { render: (node: ReactNode) => void; close: () => void };
+
+// 페이지 CSS가 섞이지 않게 닫힌 shadow root에 그리고 오른쪽 위에 띄운다. 패널은 한 번에 하나만 둔다.
+let current: Mounted | undefined;
+
+export function mountPanel(): Mounted {
+  current?.close();
+  const host = document.createElement("vault-panel");
+  host.style.cssText = "all:initial;position:fixed;top:12px;right:12px;z-index:2147483647";
+  const shadow = host.attachShadow({ mode: "closed" });
+  const style = document.createElement("style");
+  style.textContent = styles;
+  const mount = document.createElement("div");
+  shadow.append(style, mount);
+  document.documentElement.append(host);
+  const root = createRoot(mount);
+  const mounted: Mounted = {
+    render: (node) => root.render(node),
+    close: () => {
+      root.unmount();
+      host.remove();
+      if (current === mounted) {
+        current = undefined;
+      }
+    },
+  };
+  current = mounted;
+  return mounted;
+}

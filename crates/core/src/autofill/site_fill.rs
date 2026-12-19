@@ -34,6 +34,8 @@ pub struct Output {
     pub code: Option<Secret>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remaining_seconds: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub period: Option<u64>,
 }
 
 // 확장에 값을 줄 때마다 맥 앱이 Touch ID로 확인한다. 다른 사이트의 항목은 승인과 상관없이 주지 않는다.
@@ -56,6 +58,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
                 password: (!password.is_empty()).then(|| Secret::new(password)),
                 code: None,
                 remaining_seconds: None,
+                period: None,
             })
         }
         Want::Code => {
@@ -65,6 +68,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
                 password: None,
                 code: Some(code.code),
                 remaining_seconds: Some(code.remaining_seconds),
+                period: Some(code.period),
             })
         }
     }

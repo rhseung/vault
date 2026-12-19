@@ -1,8 +1,8 @@
-import { useEffect } from "react";
+import { useState } from "react";
 
 import { Button } from "./Button";
-import { Glyph } from "./Glyph";
-import { ListRow, Monogram } from "./List";
+import { FingerprintIcon, PasskeyIcon } from "./icons";
+import { Panel } from "./Panel";
 
 export type PasskeyChoice = { credential: string; title: string; username: string };
 
@@ -14,42 +14,37 @@ type PasskeyPickerProps = {
 };
 
 export function PasskeyPicker({ site, choices, onPick, onClose }: PasskeyPickerProps) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
-
+  const [selected, setSelected] = useState(0);
   return (
-    <div className="vault-root passkey-picker card" role="dialog" aria-label={`${site} 패스키`}>
-      <div className="passkey-picker__header">
-        <Glyph size={18} />
-        <span className="passkey-picker__title">{site}</span>
-      </div>
+    <Panel title={`${site} 로그인`} site={site} onClose={onClose}>
       <div className="list" role="listbox">
-        {choices.map((choice) => (
-          <ListRow
+        {choices.map((choice, index) => (
+          <div
             key={choice.credential}
-            title={choice.username === "" ? choice.title : choice.username}
-            {...(choice.username === "" ? {} : { subtitle: choice.title })}
-            icon={
-              <Monogram
-                text={choice.title}
-                background="var(--color-fill)"
-                foreground="var(--color-text-secondary)"
-              />
-            }
-            onSelect={() => onPick(choice.credential)}
-          />
+            className="list-row"
+            role="option"
+            aria-selected={index === selected}
+            onMouseEnter={() => setSelected(index)}
+          >
+            <span className="list-row__icon list-row__icon--symbol" aria-hidden="true">
+              <PasskeyIcon />
+            </span>
+            <span className="list-row__text">
+              <span className="list-row__title">
+                {choice.username === "" ? choice.title : choice.username}
+              </span>
+              <span className="list-row__subtitle">패스키</span>
+            </span>
+            <Button
+              kind={index === selected ? "primary" : "secondary"}
+              onClick={() => onPick(choice.credential)}
+            >
+              <FingerprintIcon size={13} />
+              로그인
+            </Button>
+          </div>
         ))}
       </div>
-      <div className="passkey-picker__footer">
-        <Button onClick={onClose}>취소</Button>
-      </div>
-    </div>
+    </Panel>
   );
 }
