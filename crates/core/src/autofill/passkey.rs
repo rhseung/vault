@@ -75,6 +75,34 @@ pub fn relying_party(origin: &str, rp_id: Option<&str>) -> Result<String, OpErro
     Ok(rp)
 }
 
+// 시스템 제공자 경로는 출처 대신 RP ID만 받는다. 출처 확인은 OS가 이미 했다.
+pub fn rp_for(origin: &str, rp_id: Option<&str>, client_data_hash: Option<&str>) -> Result<String, OpError> {
+    match (client_data_hash, rp_id) {
+        (Some(_), Some(rp)) if rp.contains('.') || rp == "localhost" => Ok(rp.to_ascii_lowercase()),
+        (Some(_), _) => Err(OpError::Invalid(
+            "SecurityError: a relying party is needed".into(),
+        )),
+        (None, _) => relying_party(origin, rp_id),
+    }
+}
+
+pub fn hash32(text: &str) -> Result<[u8; 32], OpError> {
+    unb64(text)?
+        .try_into()
+        .map_err(|_| OpError::Invalid("clientDataHash must be 32 bytes".into()))
+}
+
+pub fn without_client_data(mut credential: serde_json::Value, drop: bool) -> serde_json::Value {
+    if drop
+        && let Some(response) = credential
+            .get_mut("response")
+            .and_then(serde_json::Value::as_object_mut)
+    {
+        response.remove("clientDataJSON");
+    }
+    credential
+}
+
 pub fn client_data(kind: &str, challenge: &str, origin: &str) -> String {
     serde_json::json!({ "type": kind, "challenge": challenge, "origin": origin, "crossOrigin": false })
         .to_string()
@@ -258,6 +286,46 @@ mod tests {
         public.verify(&message, &signature)?;
         assert_eq!(response["userHandle"], b64(b"octo"));
         assert_eq!(outcome.effects.len(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn the_system_provider_signs_the_hash_it_was_given() -> R {
+        let mut state = State::default();
+        let hash = Sha256::digest(b"client data the system built");
+        let input = json!({
+            "rp": { "id": "example.com" },
+            "user": { "id": b64(b"octo"), "name": "octo" },
+            "client_data_hash": b64(&hash),
+        });
+        let made = super::super::passkey_create::SPEC
+            .run(&state, input, &env(true, 9))
+            .map_err(|e| e.to_string())?;
+        for effect in &made.effects {
+            state.apply(effect);
+        }
+        let credential = &made.output["credential"];
+        assert!(credential["response"].get("clientDataJSON").is_none());
+        let public = VerifyingKey::from_public_key_der(&unb64(
+            credential["response"]["publicKey"].as_str().ok_or("pk")?,
+        )?)?;
+        let id = credential["id"].clone();
+        let input = json!({ "rp_id": "example.com", "client_data_hash": b64(&hash), "credential": id });
+        let outcome = super::super::passkey_get::SPEC
+            .run(&state, input, &env(true, 10))
+            .map_err(|e| e.to_string())?;
+        let response = &outcome.output["credential"]["response"];
+        let mut message = unb64(response["authenticatorData"].as_str().ok_or("ad")?)?;
+        message.extend_from_slice(&hash);
+        let signature = Signature::from_der(&unb64(response["signature"].as_str().ok_or("sig")?)?)?;
+        public.verify(&message, &signature)?;
+
+        let no_rp = json!({ "client_data_hash": b64(&hash), "credential": id });
+        assert!(
+            super::super::passkey_get::SPEC
+                .run(&state, no_rp, &env(true, 11))
+                .is_err()
+        );
         Ok(())
     }
 

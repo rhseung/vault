@@ -33,6 +33,18 @@ export const OPS = [
   },
   {
     "access": "read",
+    "id": "autofill.provider-identities",
+    "kind": "query",
+    "summary": "List the user names, passkeys and code labels the system autofill shows"
+  },
+  {
+    "access": "reveal",
+    "id": "autofill.provider-password",
+    "kind": "query",
+    "summary": "Give the system autofill a login's user name and password"
+  },
+  {
+    "access": "read",
     "id": "autofill.rules",
     "kind": "query",
     "summary": "List learned boxes, optionally for one site"
