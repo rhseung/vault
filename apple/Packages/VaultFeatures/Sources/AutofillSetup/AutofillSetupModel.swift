@@ -28,10 +28,9 @@ public final class AutofillSetupModel {
             send: { request in
                 DistributedNotificationCenter.default().postNotificationName(request.name, object: nil, deliverImmediately: true)
             },
-            open: open
-        ) { op, input in
-            try client.call(op, input: input)
-        }
+            open: open,
+            call: { op, input in try client.call(op, input: input) }
+        )
     }
 
     init(

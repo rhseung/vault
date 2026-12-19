@@ -17,20 +17,21 @@ private func model(_ report: JSONValue, recorder: Recorder = Recorder()) -> Auto
     AutofillSetupModel(
         os: "27.3",
         send: { recorder.sent.append($0) },
-        open: { recorder.opened.append($0) }
-    ) { op, _ in
-        switch op {
-        case "autofill.universal-permission":
-            return .object([
-                "name": .string("System and App Protection Override"),
-                "settings_url": .string("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
-            ])
-        case "daemon.helper":
-            return report
-        default:
-            return .object([:])
+        open: { recorder.opened.append($0) },
+        call: { op, _ in
+            switch op {
+            case "autofill.universal-permission":
+                return .object([
+                    "name": .string("System and App Protection Override"),
+                    "settings_url": .string("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
+                ])
+            case "daemon.helper":
+                return report
+            default:
+                return .object([:])
+            }
         }
-    }
+    )
 }
 
 private let workingHelper = HelperStatus(
