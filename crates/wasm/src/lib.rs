@@ -1,4 +1,8 @@
+pub use vault_autofill::password::{
+    Constraints, Policy, PolicyInputs, PolicySource, Resolved, reinterpret, resolve,
+};
 pub use vault_autofill::{
-    Candidate, Confidence, Entry, FieldHints, Guess, ItemField, Lookalike, Resemblance, Source, Strength,
-    UrlMatch, candidates, classify, classify_form, lookalike, rank, suggest_fill,
+    Candidate, Confidence, Entry, FieldHints, FormKind, Guess, ItemField, Lookalike, Resemblance, SaveOffer,
+    Saved, Source, Strength, Submission, UrlMatch, candidates, classify, classify_form, decide, lookalike,
+    rank, suggest_fill,
 };

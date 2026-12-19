@@ -27,6 +27,9 @@ pub struct Item {
     // 휴지통에 넣은 시각. 비우면 휴지통 밖이다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trashed_ms: Option<u64>,
+    // 가입 폼에서 만든 비밀번호를 제출 전에 잃지 않으려고 먼저 저장한 항목. 가입이 끝나면 내린다.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub draft: bool,
     pub updated_ms: u64,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub stamps: BTreeMap<String, Stamp>,
@@ -157,6 +160,7 @@ impl Item {
             sections: BTreeMap::new(),
             tags: Vec::new(),
             trashed_ms: None,
+            draft: false,
             updated_ms,
             stamps: BTreeMap::new(),
             removed: BTreeMap::new(),
