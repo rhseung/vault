@@ -17,6 +17,7 @@ mod refs;
 mod schema;
 mod sealed;
 mod session;
+mod sudo;
 
 use std::io::{self, IsTerminal};
 use std::process::ExitCode;
@@ -29,6 +30,9 @@ use crate::client::{Socket, Transport};
 use crate::commands::InputError;
 
 fn main() -> ExitCode {
+    if sudo::is_askpass(&std::env::args().collect::<Vec<_>>()) {
+        return sudo::askpass();
+    }
     let matches = match commands::command().try_get_matches() {
         Ok(matches) => matches,
         Err(error) if !error.use_stderr() => {
@@ -118,6 +122,7 @@ fn main() -> ExitCode {
             refs::run(&argv, !sub.get_flag("no-masking"), profile.as_deref())
                 .unwrap_or_else(refs::Failure::exit)
         }
+        Some(("sudo", sub)) => sudo::command(sub),
         Some(("inject", sub)) => refs::inject(
             sub.get_one::<String>("in").map(String::as_str),
             sub.get_one::<String>("out").map(String::as_str),

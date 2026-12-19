@@ -49,6 +49,7 @@ final class AppServices {
     private let syncBox: SyncBox
 
     init() {
+        AutofillHelperItem.register()
         let engine = VaultEngine(device: DeviceName.current)
         let directory =
             FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
