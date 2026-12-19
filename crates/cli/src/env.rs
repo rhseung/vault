@@ -207,18 +207,20 @@ pub fn resolve_all(manifest: &Manifest, profile: Option<&str>) -> Result<BTreeMa
                 };
                 resolve(socket, reference)?
             }
-            Source::Sealed(_) => return Err(sealed(name)),
+            Source::Sealed(armored) => {
+                let socket = match &mut socket {
+                    Some(socket) => socket,
+                    None => socket.insert(Socket::from_env().map_err(|_| Failure::Daemon)?),
+                };
+                let cwd = cwd()?;
+                let root = project::root(project::find(&cwd)?.as_ref(), &cwd);
+                crate::sealed::open_via_daemon(socket, &root, name, armored)?
+            }
             Source::Missing => continue,
         };
         out.insert(name.to_owned(), value);
     }
     Ok(out)
-}
-
-pub fn sealed(name: &str) -> Failure {
-    Failure::Usage(format!(
-        "`{name}` is sealed for teammates; sealed values are read with the team keys (vault env seal)"
-    ))
 }
 
 pub fn export(profile: Option<&str>, fifo: Option<&str>) -> Result<ExitCode, Failure> {
@@ -511,7 +513,24 @@ fn collect(
                     }
                 }
             }
-            Source::Sealed(_) => out.skipped.push((key.to_owned(), "sealed".into())),
+            Source::Sealed(armored) => {
+                out.secret_keys.push(key.to_owned());
+                let socket = daemon.socket.as_mut().filter(|_| daemon.unlocked);
+                let opened = socket.and_then(|socket| {
+                    let cwd = std::env::current_dir().ok()?;
+                    let root = project::root(project::find(&cwd).ok().flatten().as_ref(), &cwd);
+                    crate::sealed::open_via_daemon(socket, &root, key, armored).ok()
+                });
+                match opened {
+                    Some(value) => {
+                        out.desired
+                            .insert(key.to_owned(), Zeroizing::new(value.expose().to_owned()));
+                    }
+                    None => out
+                        .skipped
+                        .push((key.to_owned(), "could not open the sealed value".into())),
+                }
+            }
             Source::Missing => out.skipped.push((key.to_owned(), "no value".into())),
         }
     }

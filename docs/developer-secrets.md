@@ -76,7 +76,15 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 - Vault를 쓰는 팀원: 공유 금고(CloudKit 공유, 금고 키를 팀원의 X25519 공개키로 봉인, [architecture.md 6.4](architecture.md#64-가족팀-공유))를 쓴다. 프로젝트마다 공유 금고를 만들고 초대하면 팀원의 `vault run`도 같은 `vault.toml`로 동작한다.
 - Vault가 없는 팀원: `sealed` 값. age 형식(X25519)으로 암호화하고 SSH 공개키도 수신자로 받으므로 팀원은 `age`만으로 푼다. `vault env recipients add <GitHub 아이디>`는 그 사람의 GitHub SSH 공개키를 가져와 넣고 전부 다시 암호화한다. 팀원을 빼면 재암호화하고, 그 팀원이 본 값은 교체 대상으로 표시한다.
 - `sealed` 값도 원본은 Vault 항목이다. `vault env seal`이 항목 값을 recipients에게 암호화해 파일에 쓰고, 항목이 바뀌면 `vault env reseal`이 다시 쓴다.
-- 내 age 개인키는 `Vault/keys/age` 항목에 두고 데몬이 메모리에서만 쓴다. 디스크 파일로 나오지 않고, 새 맥에서도 로그인만 하면 풀린다.
+- 내 age 개인키는 `age identity`라는 API 토큰 항목에 두고 데몬이 메모리에서만 쓴다. 디스크 파일로 나오지 않고, 새 맥에서도 로그인만 하면 풀린다. `vault env recipients add me`가 없으면 만들고 공개키를 수신자로 넣는다.
+- Linux, CI, Vault가 없는 팀원: 맥 데몬 없이 `vault` CLI만 쓴다. `VAULT_AGE_IDENTITY`(age 개인키 문자열, CI 시크릿)나 `VAULT_AGE_IDENTITY_FILE`(age 키 파일이나 암호 없는 SSH 개인키)을 주면 `vault run`이 `sealed`와 `value`만으로 실행한다. `ref` 항목이 있으면 봉인하라고 알리고 멈춘다(`required = false`면 건너뜀).
+
+구현 메모:
+
+- 암호화는 `age` 크레이트(X25519, SSH 수신자, ASCII armor)로 한다. 양자 내성 수신자(`age1pq1...`)도 받지만 age는 고전 수신자와 한 파일에 섞지 못하므로, 내 키는 SSH 키를 가진 팀원과 함께 쓸 수 있게 X25519로 만든다.
+- `vault env seal NAME... | --all [-p]`는 `ref` 값을 데몬에서 받아 수신자 전원에게 암호화하고 `{ sealed = "...", from = "<원래 ref>" }`로 바꾼다. `from`은 `sealed`와만 같이 쓸 수 있다. `vault env reseal`은 모든 프로필의 sealed 항목을 `from`(없으면 지금 암호문을 데몬이 풀어서)에서 다시 암호화한다.
+- `vault env recipients add <이름> [--github 아이디 | --key 공개키]`는 이름만 주면 GitHub 아이디로 보고 `https://github.com/<아이디>.keys`의 ssh-ed25519(없으면 ssh-rsa) 키를 넣은 뒤 다시 암호화한다. `rm`은 빼고 다시 암호화하며, 그 사람이 이미 본 값을 `rotate` 목록으로 돌려준다. `ls`는 목록.
+- 데몬의 `daemon.use`는 항목마다 `ref` 또는 `sealed`를 받는다. 금고 안의 `AGE-SECRET-KEY-1`로 시작하는 값을 age 키로 써서 푼다. `daemon.age.identity`는 사람만 부른다.
 
 ## 4. CLI
 

@@ -146,7 +146,7 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
         ),
         "daemon.grant.revoke" | "daemon.decide" => copy(&mut detail, input, &["id", "approve", "scope"]),
         "daemon.request" => copy(&mut detail, input, &["kind", "name", "secrets", "project"]),
-        "daemon.unlock" | "daemon.lock" => {}
+        "daemon.unlock" | "daemon.lock" | "daemon.age.identity" => {}
         _ if op.starts_with("daemon.") => return None,
         _ => copy(
             &mut detail,

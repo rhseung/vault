@@ -23,6 +23,7 @@ mod audit;
 mod grants;
 mod peer;
 mod rng;
+mod sealed;
 
 use rng::OsRng;
 
@@ -214,6 +215,7 @@ impl Daemon {
             return error(ErrorCode::Denied, "only the Vault app and people can do this");
         }
         match op {
+            "age.identity" => self.age_identity(caller, now_ms, seed),
             "audit" => match caller {
                 Caller::Human => match serde_json::from_value::<audit::Query>(input) {
                     Ok(query) => Response::Ok(json!({ "entries": self.audit.query(&query) })),

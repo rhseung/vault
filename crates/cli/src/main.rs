@@ -12,6 +12,7 @@ mod output;
 mod project;
 mod refs;
 mod schema;
+mod sealed;
 mod session;
 
 use std::io::{self, IsTerminal};
@@ -166,6 +167,26 @@ fn env_command(matches: &clap::ArgMatches) -> Result<ExitCode, refs::Failure> {
             })
         }
         Some(("diff", sub)) => env::diff(arg(sub, "left"), arg(sub, "right")),
+        Some(("seal", sub)) => {
+            let profile = project::profile(sub.get_one::<String>("profile").map(String::as_str));
+            let names: Vec<String> = sub
+                .get_many::<String>("names")
+                .into_iter()
+                .flatten()
+                .cloned()
+                .collect();
+            sealed::seal_command(&names, sub.get_flag("all"), profile.as_deref())
+        }
+        Some(("reseal", _)) => sealed::reseal(),
+        Some(("recipients", sub)) => match sub.subcommand() {
+            Some(("add", add)) => sealed::recipients_add(&sealed::AddOptions {
+                name: arg(add, "name"),
+                key: add.get_one::<String>("key").map(String::as_str),
+                github: add.get_one::<String>("github").map(String::as_str),
+            }),
+            Some(("rm", rm)) => sealed::recipients_rm(arg(rm, "name")),
+            _ => sealed::recipients_ls(),
+        },
         Some(("export", sub)) => {
             let profile = project::profile(sub.get_one::<String>("profile").map(String::as_str));
             env::export(

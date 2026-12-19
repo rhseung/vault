@@ -427,3 +427,36 @@ fn audit_keeps_who_did_what_without_values() -> TestResult {
     ));
     Ok(())
 }
+
+#[test]
+fn sealed_values_open_with_the_age_key_in_vault() -> TestResult {
+    use std::str::FromStr as _;
+
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let first = ok(daemon.handle(request("daemon.age.identity", json!({})), 2, [7; 16]));
+    assert_eq!(first["created"], true);
+    let again = ok(daemon.handle(request("daemon.age.identity", json!({})), 3, [8; 16]));
+    assert_eq!(again["recipient"], first["recipient"]);
+
+    #[allow(deprecated)]
+    let recipient = age::x25519::Recipient::from_str(first["recipient"].as_str().unwrap_or_default())?;
+    let armored = age::encrypt_and_armor(&recipient, b"sentry-dsn")?;
+    let wanted = json!({
+        "project": "/p",
+        "mode": "exec",
+        "entries": [{ "name": "SENTRY_DSN", "sealed": armored, "policy": "exec" }],
+    });
+    let used = ok(daemon.handle(request("daemon.use", wanted), 4, [0; 16]));
+    assert_eq!(used["values"]["SENTRY_DSN"], "sentry-dsn");
+    let refused = daemon.handle(as_agent("daemon.age.identity", json!({})), 5, [0; 16]);
+    assert!(matches!(
+        refused,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    Ok(())
+}

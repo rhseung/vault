@@ -41,6 +41,8 @@ syn = { version = "3", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"
 nix = { version = "0.32", features = ["socket", "user", "fs"] }
+age = { version = "0.13", features = ["ssh", "armor"] }
+ureq = "3"
 proptest = { version = "1", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]

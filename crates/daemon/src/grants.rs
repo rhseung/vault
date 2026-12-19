@@ -27,8 +27,10 @@ struct AddInput {
 #[derive(serde::Deserialize)]
 struct Wanted {
     name: String,
-    #[serde(rename = "ref")]
-    reference: String,
+    #[serde(rename = "ref", default)]
+    reference: Option<String>,
+    #[serde(default)]
+    sealed: Option<String>,
     policy: AgentPolicy,
 }
 
@@ -231,7 +233,16 @@ impl Daemon {
         self.last_used_ms = now_ms;
         let mut values = serde_json::Map::new();
         for entry in &input.entries {
-            let value = self.lookup(&entry.reference)?;
+            let value = match (&entry.reference, &entry.sealed) {
+                (Some(reference), _) => self.lookup(reference)?,
+                (None, Some(armored)) => self.open_sealed(&entry.name, armored)?,
+                (None, None) => {
+                    return Err(error(
+                        ErrorCode::Input,
+                        &format!("`{}` has no ref or sealed value", entry.name),
+                    ));
+                }
+            };
             values.insert(entry.name.clone(), json!(value.expose()));
         }
         if let Caller::Agent { name } = caller {

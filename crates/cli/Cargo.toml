@@ -23,6 +23,8 @@ zeroize.workspace = true
 toml_edit.workspace = true
 rpassword.workspace = true
 nix.workspace = true
+age.workspace = true
+ureq.workspace = true
 
 [lints]
 workspace = true
