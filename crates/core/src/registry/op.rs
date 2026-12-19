@@ -74,7 +74,7 @@ impl OpSpec {
         let mut outcome = (self.call)(state, input, env)?;
         for effect in &mut outcome.effects {
             if let Effect::PutItem(item) = effect {
-                let before = state.item(&item.id);
+                let before = state.record(&item.id);
                 item.stamp(before, &env.hlc);
             }
         }

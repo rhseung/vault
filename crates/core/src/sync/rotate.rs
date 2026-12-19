@@ -35,7 +35,7 @@ pub fn rotate_vault_key<R: TryCryptoRng + ?Sized>(
     }
     let key = VaultKey::generate(rng).map_err(RecordError::from)?;
     let items = state
-        .items()
+        .records()
         .map(|item| ItemRecord::seal(vault, &key, item, None, rng))
         .collect::<Result<Vec<_>, _>>()?;
     let devices = state

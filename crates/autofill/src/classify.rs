@@ -22,6 +22,7 @@ pub enum Source {
     Type,
     Keyword,
     Context,
+    Rule,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

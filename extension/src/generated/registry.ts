@@ -3,6 +3,30 @@
 export const OPS = [
   {
     "access": "write",
+    "id": "autofill.forget",
+    "kind": "action",
+    "summary": "Forget learned boxes on a site"
+  },
+  {
+    "access": "write",
+    "id": "autofill.ignore",
+    "kind": "action",
+    "summary": "Never fill a box on a site"
+  },
+  {
+    "access": "write",
+    "id": "autofill.learn",
+    "kind": "action",
+    "summary": "Remember which field fills a box on a site"
+  },
+  {
+    "access": "read",
+    "id": "autofill.rules",
+    "kind": "query",
+    "summary": "List learned boxes, optionally for one site"
+  },
+  {
+    "access": "write",
     "id": "import.apply",
     "kind": "action",
     "summary": "Import items, merging or skipping duplicates"

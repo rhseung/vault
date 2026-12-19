@@ -192,7 +192,7 @@ impl Daemon {
                     .iter()
                     .map(|effect| match effect {
                         Effect::PutItem(item) => json!({
-                            "change": if self.state.item(&item.id).is_some() { "update" } else { "create" },
+                            "change": if self.state.record(&item.id).is_some() { "update" } else { "create" },
                             "id": item.id.0,
                             "title": item.title,
                         }),
@@ -365,7 +365,9 @@ impl Daemon {
         let Some(key) = keys.vaults.get(vault) else { return };
         let mut sealed = BTreeSet::new();
         for id in &self.changed {
-            let Some(item) = self.state.item(id) else { continue };
+            let Some(item) = self.state.record(id) else {
+                continue;
+            };
             if let Ok(record) = ItemRecord::seal(vault, key, item, self.records.get(id), &mut OsRng) {
                 self.records.insert(id.clone(), record);
                 sealed.insert(id.clone());

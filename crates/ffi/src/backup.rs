@@ -55,7 +55,7 @@ impl Core {
     pub fn restore_backup(&self, bytes: &[u8], root_key: &[u8]) -> Result<Vec<String>, CoreError> {
         let root = RootKey::from_slice(root_key).map_err(crypto)?;
         let restored = Backup::restore(bytes, &root).map_err(backup)?;
-        let ids = restored.state.items().map(|item| item.id.0.clone()).collect();
+        let ids = restored.state.records().map(|item| item.id.0.clone()).collect();
         *self.state.lock().map_err(|_| CoreError::Poisoned)? = restored.state;
         *self.keys.lock().map_err(|_| CoreError::Poisoned)? = Some(restored.bundle);
         Ok(ids)
