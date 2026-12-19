@@ -39,19 +39,19 @@ struct VaultSidebar: View {
 
     var body: some View {
         SidebarColumn {
-            row("모든 항목", systemImage: "square.grid.2x2", tint: Self.allTint, count: model.allCount, filter: .all)
+            row("모든 항목", systemImage: "square.grid.2x2.fill", tint: Self.allTint, count: model.allCount, filter: .all)
             SidebarSection("종류")
             ForEach(ItemCategory.allCases, id: \.self) { category in
-                row(category.title, systemImage: category.systemImage, tint: Self.tint(category), count: nil, filter: .category(category))
+                row(category.title, systemImage: Self.symbol(category), tint: Self.tint(category), count: nil, filter: .category(category))
             }
             if !model.tags.isEmpty {
                 SidebarSection("태그")
                 ForEach(model.tags, id: \.self) { tag in
-                    row(tag, systemImage: "folder", count: nil, filter: .tag(tag))
+                    row(tag, systemImage: "folder.fill", count: nil, filter: .tag(tag))
                 }
             }
             Spacer(minLength: 0)
-            row("휴지통", systemImage: "trash", count: model.trashCount == 0 ? nil : model.trashCount, filter: .trash)
+            row("휴지통", systemImage: "trash.fill", count: model.trashCount == 0 ? nil : model.trashCount, filter: .trash)
                 .padding(.bottom, Tokens.Space.listPadding)
         }
     }
@@ -66,6 +66,17 @@ struct VaultSidebar: View {
         case .developer: solid("#475569")
         case .wifi: solid("#12A4D9")
         case .note: solid("#B7852B")
+        }
+    }
+
+    private static func symbol(_ category: ItemCategory) -> String {
+        switch category {
+        case .login: "key.horizontal.fill"
+        case .payment: "creditcard.fill"
+        case .identity: "person.text.rectangle.fill"
+        case .developer: "curlybraces.square.fill"
+        case .wifi: "wifi"
+        case .note: "doc.text.fill"
         }
     }
 
