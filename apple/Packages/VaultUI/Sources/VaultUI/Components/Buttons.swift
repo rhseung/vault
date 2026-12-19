@@ -2,7 +2,7 @@ import SwiftUI
 
 public struct CapsuleButtonStyle: ButtonStyle {
     public enum Kind: Sendable {
-        case primary, secondary, plain, destructive
+        case primary, secondary, plain, destructive, warning
     }
 
     private let kind: Kind
@@ -13,30 +13,42 @@ public struct CapsuleButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .tokenFont(kind == .primary ? Tokens.Fonts.bodyStrong : Tokens.Fonts.body)
-            .foregroundStyle(foreground)
-            .labelStyle(CapsuleLabelStyle())
-            .padding(.horizontal, Tokens.Space.grid * 3)
-            .frame(height: Tokens.Size.control)
-            .background(background, in: Capsule())
+            .capsule(kind)
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
+}
 
-    private var foreground: SwiftUI.Color {
-        switch kind {
-        case .primary: SwiftUI.Color(Tokens.Colors.onAccent)
-        case .secondary: SwiftUI.Color(Tokens.Colors.text)
-        case .plain: SwiftUI.Color(Tokens.Colors.accent)
-        case .destructive: SwiftUI.Color(Tokens.Colors.danger)
+extension View {
+    // 버튼이 아닌 상태 표시도 버튼과 같은 캡슐로 보이게 한다.
+    public func capsule(_ kind: CapsuleButtonStyle.Kind) -> some View {
+        tokenFont(kind == .primary ? Tokens.Fonts.bodyStrong : Tokens.Fonts.body)
+            .foregroundStyle(.token(kind.foreground))
+            .labelStyle(CapsuleLabelStyle())
+            .padding(.horizontal, Tokens.Space.grid * 3)
+            .frame(height: Tokens.Size.control)
+            .background(.token(kind.background), in: Capsule())
+    }
+}
+
+extension CapsuleButtonStyle.Kind {
+    var foreground: Token.Color {
+        switch self {
+        case .primary: Tokens.Colors.onAccent
+        case .secondary: Tokens.Colors.text
+        case .plain: Tokens.Colors.accentText
+        case .destructive: Tokens.Colors.danger
+        case .warning: Tokens.Colors.warning
         }
     }
 
-    private var background: SwiftUI.Color {
-        switch kind {
-        case .primary: SwiftUI.Color(Tokens.Colors.accent)
-        case .secondary: SwiftUI.Color(Tokens.Colors.fill)
-        case .plain, .destructive: .clear
+    var background: Token.Color {
+        switch self {
+        case .primary: Tokens.Colors.accent
+        case .secondary: Tokens.Colors.fill
+        case .plain: Tokens.Colors.accentSoft
+        case .destructive: Tokens.Colors.dangerSoft
+        case .warning: Tokens.Colors.warningSoft
         }
     }
 }

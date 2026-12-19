@@ -24,10 +24,13 @@ public struct Toast<Trailing: View>: View {
         .lineLimit(1)
         .padding(.horizontal, Tokens.Space.rowLeading)
         .frame(height: Tokens.Size.toast)
-        .background(.token(Tokens.Colors.toast), in: Capsule())
+        .background {
+            Capsule()
+                .fill(.token(Tokens.Colors.toast))
+                .shadow(color: .black.opacity(0.14), radius: 15, y: 10)
+                .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
+        }
         .overlay(Capsule().strokeBorder(.token(Tokens.Colors.sidebarEdge)))
-        .shadow(color: .black.opacity(0.14), radius: 15, y: 10)
-        .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
         .accessibilityElement(children: .combine)
     }
 }
