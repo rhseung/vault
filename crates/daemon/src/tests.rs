@@ -39,6 +39,7 @@ impl Fixture {
         let root = RootKey::generate(&mut OsRng)?;
         let key = VaultKey::generate(&mut OsRng)?;
         let keys = KeyBundle {
+            retired: BTreeMap::new(),
             vaults: BTreeMap::from([("personal".to_owned(), key.clone())]),
             account: AccountKeys::generate(&mut OsRng)?,
         };

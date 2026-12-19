@@ -1,10 +1,12 @@
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vault_macros::query;
 
 use super::{fill, layout};
-use crate::model::{ItemId, State};
-use crate::registry::{Env, OpError};
+use crate::model::{Item, ItemId, State};
+use crate::registry::{Env, FieldKind, OpError};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
@@ -32,7 +34,13 @@ pub struct Summary {
     #[serde(rename = "type")]
     pub item_type: String,
     pub title: String,
+    // 목록 두 번째 줄. 숨기지 않은 필드 중 처음으로 값이 있는 것.
+    pub subtitle: Option<String>,
     pub tags: Vec<String>,
+    pub favorite: bool,
+    pub two_factor: bool,
+    // 다른 항목과 같은 비밀번호를 쓰거나 비밀번호가 짧다. 값은 내보내지 않고 표시만 한다.
+    pub at_risk: bool,
     pub trashed_ms: Option<u64>,
     pub updated_ms: u64,
 }
@@ -44,6 +52,12 @@ pub struct Summary {
 )]
 pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let query = input.query.as_deref().map(str::to_lowercase);
+    let mut reuse: BTreeMap<&str, usize> = BTreeMap::new();
+    for item in state.items().filter(|item| item.trashed_ms.is_none()) {
+        for password in passwords(item) {
+            *reuse.entry(password).or_default() += 1;
+        }
+    }
     let mut items: Vec<Summary> = state
         .items()
         .filter(|item| item.trashed_ms.is_some() == input.trashed && item.draft == input.drafts)
@@ -71,7 +85,16 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             id: item.id.clone(),
             item_type: item.item_type.clone(),
             title: item.title.clone(),
+            subtitle: subtitle(item),
             tags: item.tags.clone(),
+            favorite: item.favorite,
+            two_factor: layout::spec(item).is_ok_and(|spec| {
+                layout::ordered(item, spec)
+                    .iter()
+                    .any(|f| f.kind == FieldKind::Totp && !f.field.value.expose().is_empty())
+            }),
+            at_risk: passwords(item)
+                .any(|p| p.chars().count() < MIN_PASSWORD || reuse.get(p).is_some_and(|n| *n > 1)),
             trashed_ms: item.trashed_ms,
             updated_ms: item.updated_ms,
         })
@@ -83,6 +106,39 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             .then_with(|| a.id.0.cmp(&b.id.0))
     });
     Ok(Output { items })
+}
+
+const MIN_PASSWORD: usize = 8;
+
+fn passwords(item: &Item) -> impl Iterator<Item = &str> {
+    item.fields
+        .iter()
+        .filter(move |(id, field)| {
+            let kind = field.kind.as_deref().and_then(|k| k.parse().ok()).or_else(|| {
+                layout::spec(item)
+                    .ok()
+                    .and_then(|spec| spec.field(id))
+                    .map(|f| f.kind)
+            });
+            kind == Some(FieldKind::Password)
+        })
+        .map(|(_, field)| field.value.expose())
+        .filter(|value| !value.is_empty())
+}
+
+fn subtitle(item: &Item) -> Option<String> {
+    let spec = layout::spec(item).ok()?;
+    layout::ordered(item, spec)
+        .into_iter()
+        .filter(|f| !f.concealed)
+        .map(|f| {
+            let raw = f.field.value.expose();
+            fill::display(f.kind, raw)
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| fill::visible(f.kind, raw))
+        })
+        .find(|text| !text.trim().is_empty())
 }
 
 #[cfg(test)]
@@ -115,5 +171,39 @@ mod tests {
         assert_eq!(list("git"), 1);
         assert_eq!(list("octo"), 2);
         assert_eq!(list("hunter2"), 0);
+        let subtitle = super::SPEC
+            .run(&state, json!({ "query": "git" }), &env)
+            .map_or_default(|o| o.output["items"][0]["subtitle"].clone());
+        assert_eq!(subtitle, json!("octo"));
+    }
+
+    #[test]
+    fn flags_favorites_two_factor_and_risky_passwords() {
+        let mut state = State::default();
+        for (title, password, otp) in [
+            (
+                "GitHub",
+                "same-long-password",
+                "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP",
+            ),
+            ("Stripe", "same-long-password", ""),
+            ("Toss", "short", ""),
+            ("Kakao", "unique-and-long-enough", ""),
+        ] {
+            let input =
+                json!({ "type": "login", "title": title, "fields": { "password": password, "otp": otp } });
+            crate::items::test_support::apply(&mut state, &crate::items::create::SPEC, input);
+        }
+        let list = crate::items::test_support::apply(&mut state, &super::SPEC, json!({})).unwrap_or_default();
+        let flag = |title: &str, key: &str| {
+            list["items"]
+                .as_array()
+                .and_then(|items| items.iter().find(|i| i["title"] == title))
+                .is_some_and(|i| i[key] == true)
+        };
+        assert!(flag("GitHub", "two_factor") && !flag("Stripe", "two_factor"));
+        assert!(flag("GitHub", "at_risk") && flag("Stripe", "at_risk") && flag("Toss", "at_risk"));
+        assert!(!flag("Kakao", "at_risk"));
+        assert!(!list.to_string().contains("same-long-password"));
     }
 }

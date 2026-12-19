@@ -24,6 +24,8 @@ pub struct Item {
     pub sections: BTreeMap<String, Section>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub favorite: bool,
     // 휴지통에 넣은 시각. 비우면 휴지통 밖이다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trashed_ms: Option<u64>,
@@ -159,6 +161,7 @@ impl Item {
             fields: BTreeMap::new(),
             sections: BTreeMap::new(),
             tags: Vec::new(),
+            favorite: false,
             trashed_ms: None,
             draft: false,
             updated_ms,

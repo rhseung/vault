@@ -12,7 +12,7 @@ pub const FORCE: &str = "force";
 pub const REVEAL: &str = "reveal";
 
 pub fn command() -> Command {
-    let mut root = Command::new("vault")
+    let root = Command::new("vault")
         .about("Secrets for people and agents")
         .version(env!("CARGO_PKG_VERSION"))
         .subcommand_required(true)
@@ -93,6 +93,10 @@ pub fn command() -> Command {
                 ),
         );
 
+    op_groups(root)
+}
+
+fn op_groups(mut root: Command) -> Command {
     let mut groups: BTreeMap<&str, Vec<&'static OpSpec>> = BTreeMap::new();
     for spec in registry::ops() {
         if let Some((group, _)) = spec.id.split_once('.') {
@@ -105,7 +109,11 @@ pub fn command() -> Command {
             sub = sub.subcommands(import_commands());
         }
         for spec in specs {
-            sub = sub.subcommand(op_command(spec));
+            sub = sub.subcommand(if spec.id == "export.csv" {
+                export_csv_command(spec)
+            } else {
+                op_command(spec)
+            });
         }
         root = root.subcommand(sub);
     }
@@ -219,6 +227,24 @@ fn secret_values(props: &[Property]) -> Result<Vec<(String, Value)>, InputError>
         .into_iter()
         .filter(|(key, _)| props.iter().any(|p| p.secret && &p.name == key))
         .collect())
+}
+
+fn export_csv_command(spec: &OpSpec) -> Command {
+    Command::new("csv")
+        .about(spec.summary)
+        .arg(
+            Arg::new("output")
+                .short('o')
+                .long("output")
+                .value_name("FILE")
+                .help("written with mode 600; stdout when left out and not a terminal"),
+        )
+        .arg(
+            Arg::new("force")
+                .long("force")
+                .action(ArgAction::SetTrue)
+                .help("overwrite FILE"),
+        )
 }
 
 fn import_commands() -> [Command; 2] {

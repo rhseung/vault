@@ -16,6 +16,7 @@ pub struct Input {
     pub tags: Option<Vec<String>>,
     // false로 주면 초안을 정식 항목으로 바꾼다.
     pub draft: Option<bool>,
+    pub favorite: Option<bool>,
     #[serde(default)]
     pub fields: BTreeMap<String, Secret>,
 }
@@ -28,7 +29,7 @@ pub struct Output {
 
 #[action(
     id = "item.edit",
-    summary = "Change an item's title and field values",
+    summary = "Change an item's title, tags, favorite and field values",
     access = "write"
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
@@ -57,6 +58,12 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     {
         item.draft = draft;
         changed.push("draft".to_owned());
+    }
+    if let Some(favorite) = input.favorite
+        && favorite != item.favorite
+    {
+        item.favorite = favorite;
+        changed.push("favorite".to_owned());
     }
     for (id, value) in input.fields {
         if !item.fields.contains_key(&id) && spec.field(&id).is_some() {
