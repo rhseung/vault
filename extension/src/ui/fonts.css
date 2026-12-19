@@ -1,0 +1,21 @@
+/* SF Pro는 Apple 기기 밖에서 쓸 수 없어 맥이 아닌 곳에서는 Pretendard GOV로 그린다. */
+@font-face {
+  font-family: "Pretendard GOV";
+  src: url("./fonts/PretendardGOVVariable.woff2") format("woff2-variations");
+  font-weight: 45 920;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Paper Mono";
+  src: url("./fonts/PaperMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Paper Mono";
+  src: url("./fonts/PaperMono-Medium.woff2") format("woff2");
+  font-weight: 500 700;
+  font-display: swap;
+}

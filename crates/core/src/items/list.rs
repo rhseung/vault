@@ -126,7 +126,7 @@ fn passwords(item: &Item) -> impl Iterator<Item = &str> {
         .filter(|value| !value.is_empty())
 }
 
-fn subtitle(item: &Item) -> Option<String> {
+pub fn subtitle(item: &Item) -> Option<String> {
     let spec = layout::spec(item).ok()?;
     layout::ordered(item, spec)
         .into_iter()
