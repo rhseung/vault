@@ -12,7 +12,10 @@ include!(concat!(env!("OUT_DIR"), "/sites.rs"));
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SiteFile {
-    pub hosts: Vec<String>,
+    pub hosts: Vec<Pattern>,
+    // 비우면 사이트 전체. 가입과 로그인 폼이 같은 칸 이름을 다르게 쓰는 사이트를 가른다.
+    #[serde(default)]
+    pub paths: Vec<Pattern>,
     #[serde(default)]
     pub fields: Vec<FieldQuirk>,
 }
@@ -20,16 +23,66 @@ pub struct SiteFile {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FieldQuirk {
-    pub id: Option<String>,
-    pub name: Option<String>,
-    pub label: Option<String>,
-    // class 속성의 낱말 하나와 같으면 맞는다.
-    pub class: Option<String>,
+    pub id: Option<Pattern>,
+    pub name: Option<Pattern>,
+    pub label: Option<Pattern>,
+    pub placeholder: Option<Pattern>,
+    pub aria_label: Option<Pattern>,
+    pub autocomplete: Option<Pattern>,
+    #[serde(rename = "type")]
+    pub input_type: Option<Pattern>,
+    // class 속성의 낱말 하나라도 맞으면 맞는다.
+    pub class: Option<Pattern>,
+    // 폼 안에서 몇 번째 칸인지(0부터). 속성이 전부 무작위인 사이트용이다.
+    pub index: Option<usize>,
+    pub maxlength: Option<u32>,
     pub kind: Option<String>,
     #[serde(default)]
     pub never: bool,
     #[serde(default)]
     pub keypad: bool,
+}
+
+// "값"은 대소문자 무시 일치, "값*"은 앞부분 일치, "re:식"은 정규식(대소문자 무시, 앵커는 직접 쓴다).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub enum Pattern {
+    Exact(String),
+    Prefix(String),
+    Regex(regex_lite::Regex),
+}
+
+impl TryFrom<String> for Pattern {
+    type Error = regex_lite::Error;
+
+    fn try_from(raw: String) -> Result<Self, Self::Error> {
+        if let Some(re) = raw.strip_prefix("re:") {
+            return regex_lite::Regex::new(&format!("(?i){re}")).map(Self::Regex);
+        }
+        if let Some(prefix) = raw.strip_suffix('*') {
+            return Ok(Self::Prefix(prefix.trim().to_lowercase()));
+        }
+        Ok(Self::Exact(raw.trim().to_lowercase()))
+    }
+}
+
+impl Pattern {
+    #[must_use]
+    pub fn matches(&self, text: &str) -> bool {
+        let text = text.trim();
+        match self {
+            Self::Exact(want) => text.to_lowercase() == *want,
+            Self::Prefix(want) => text.to_lowercase().starts_with(want.as_str()),
+            Self::Regex(re) => re.is_match(text),
+        }
+    }
+
+    fn covers_host(&self, host: &str) -> bool {
+        match self {
+            Self::Exact(want) => host == want || host.ends_with(&format!(".{want}")),
+            _ => self.matches(host),
+        }
+    }
 }
 
 impl SiteFile {
@@ -40,32 +93,40 @@ impl SiteFile {
     }
 
     #[must_use]
-    pub fn covers(&self, host: &str) -> bool {
+    pub fn covers(&self, host: &str, path: &str) -> bool {
         let host = host.trim().trim_end_matches('.').to_lowercase();
-        self.hosts.iter().any(|h| {
-            let h = h.to_lowercase();
-            host == h || host.ends_with(&format!(".{h}"))
-        })
+        self.hosts.iter().any(|h| h.covers_host(&host))
+            && (self.paths.is_empty() || self.paths.iter().any(|p| p.matches(path)))
     }
 }
 
 impl FieldQuirk {
     #[must_use]
-    pub fn matches(&self, hints: &FieldHints<'_>) -> bool {
-        let same = |want: &Option<String>, have: Option<&str>| {
-            want.as_ref()
-                .is_none_or(|w| have.is_some_and(|h| h.trim().eq_ignore_ascii_case(w)))
-        };
-        let class = self.class.as_ref().is_none_or(|w| {
+    pub fn matches(&self, index: usize, hints: &FieldHints<'_>) -> bool {
+        let checks: [(&Option<Pattern>, Option<&str>); 7] = [
+            (&self.id, hints.id),
+            (&self.name, hints.name),
+            (&self.label, hints.label),
+            (&self.placeholder, hints.placeholder),
+            (&self.aria_label, hints.aria_label),
+            (&self.autocomplete, hints.autocomplete),
+            (&self.input_type, hints.input_type),
+        ];
+        let class = self.class.as_ref().is_none_or(|p| {
             hints
                 .class_name
-                .is_some_and(|c| c.split_whitespace().any(|t| t.eq_ignore_ascii_case(w)))
+                .is_some_and(|c| c.split_whitespace().any(|t| p.matches(t)))
         });
-        let any = self.id.is_some() || self.name.is_some() || self.label.is_some() || self.class.is_some();
-        any && same(&self.id, hints.id)
-            && same(&self.name, hints.name)
-            && same(&self.label, hints.label)
-            && class
+        let any = checks.iter().any(|(p, _)| p.is_some())
+            || self.class.is_some()
+            || self.index.is_some()
+            || self.maxlength.is_some();
+        any && class
+            && checks
+                .iter()
+                .all(|(p, have)| p.as_ref().is_none_or(|p| have.is_some_and(|h| p.matches(h))))
+            && self.index.is_none_or(|i| i == index)
+            && self.maxlength.is_none_or(|n| hints.max_length == Some(n))
     }
 
     fn kind(&self) -> Option<&'static str> {
@@ -84,13 +145,14 @@ static SITES: LazyLock<Vec<SiteFile>> = LazyLock::new(|| {
 pub(crate) fn apply<'s>(
     files: impl IntoIterator<Item = &'s SiteFile>,
     host: &str,
+    path: &str,
     plan: &mut Plan<'_, '_>,
     keypad: &mut [bool],
 ) {
-    for file in files.into_iter().filter(|f| f.covers(host)) {
+    for file in files.into_iter().filter(|f| f.covers(host, path)) {
         for quirk in &file.fields {
             for (i, hints) in plan.fields().iter().enumerate() {
-                if !quirk.matches(hints) {
+                if !quirk.matches(i, hints) {
                     continue;
                 }
                 if quirk.keypad {
@@ -113,6 +175,7 @@ pub(crate) fn bundled() -> &'static [SiteFile] {
 #[cfg(test)]
 mod tests {
     use super::{BUNDLED, SiteFile};
+    use crate::classify::FieldHints;
 
     #[test]
     fn every_bundled_site_file_is_valid() {
@@ -131,7 +194,54 @@ mod tests {
     #[test]
     fn hosts_cover_subdomains() {
         let file = SiteFile::parse("hosts = [\"example.co.kr\"]").ok();
-        assert!(file.as_ref().is_some_and(|f| f.covers("www.Example.co.kr.")));
-        assert!(!file.is_some_and(|f| f.covers("badexample.co.kr")));
+        assert!(file.as_ref().is_some_and(|f| f.covers("www.Example.co.kr.", "/")));
+        assert!(!file.is_some_and(|f| f.covers("badexample.co.kr", "/")));
+    }
+
+    #[test]
+    fn patterns_match_exactly_by_prefix_or_by_regex() {
+        let file = SiteFile::parse(
+            r#"
+hosts = ["re:^(www|m)\\.shop\\.example$"]
+paths = ["/member/join*"]
+
+[[fields]]
+name = "re:^hp_?[23]$"
+kind = "tel"
+
+[[fields]]
+id = "card*"
+maxlength = 4
+kind = "cc-number"
+
+[[fields]]
+index = 0
+type = "text"
+kind = "username"
+"#,
+        );
+        assert!(file.is_ok(), "{file:?}");
+        let Ok(file) = file else { return };
+        assert!(file.covers("m.shop.example", "/member/join/step2"));
+        assert!(!file.covers("m.shop.example", "/member/login"));
+        assert!(!file.covers("api.shop.example", "/member/join"));
+        let hints = |name, id, max_length| FieldHints {
+            name: Some(name),
+            id: Some(id),
+            input_type: Some("text"),
+            max_length,
+            ..FieldHints::default()
+        };
+        assert!(file.fields[0].matches(3, &hints("HP_2", "x", None)));
+        assert!(!file.fields[0].matches(3, &hints("hp1", "x", None)));
+        assert!(file.fields[1].matches(5, &hints("n", "cardNo3", Some(4))));
+        assert!(!file.fields[1].matches(5, &hints("n", "cardNo3", Some(16))));
+        assert!(file.fields[2].matches(0, &hints("a", "b", None)));
+        assert!(!file.fields[2].matches(1, &hints("a", "b", None)));
+    }
+
+    #[test]
+    fn a_broken_regex_rejects_the_file() {
+        assert!(SiteFile::parse("hosts = [\"re:(\"]").is_err());
     }
 }

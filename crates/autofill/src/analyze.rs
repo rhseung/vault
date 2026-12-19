@@ -25,14 +25,27 @@ impl Analysis<'_> {
 
 // 우선순위: 내 사이트 규칙 > 번들 사이트 파일 > autocomplete > 휴리스틱 > 키워드 점수.
 // 앞의 둘은 칸을 잠가 휴리스틱이 덮지 못하게 한다.
+// page는 주소 전체(https://host/path) 또는 호스트만 받는다. 사이트 파일의 paths는 주소를 줄 때만 가린다.
 #[must_use]
-pub fn analyze<'r>(host: Option<&str>, fields: &[FieldHints<'_>], rules: &'r [SiteRule]) -> Analysis<'r> {
-    analyze_with(host, fields, rules, sites::bundled())
+pub fn analyze<'r>(page: Option<&str>, fields: &[FieldHints<'_>], rules: &'r [SiteRule]) -> Analysis<'r> {
+    analyze_with(page, fields, rules, sites::bundled())
+}
+
+fn split(page: &str) -> (String, String) {
+    if page.contains("://")
+        && let Ok(url) = url::Url::parse(page)
+    {
+        return (
+            url.host_str().unwrap_or_default().to_owned(),
+            url.path().to_owned(),
+        );
+    }
+    (page.to_owned(), "/".to_owned())
 }
 
 #[must_use]
 pub fn analyze_with<'r>(
-    host: Option<&str>,
+    page: Option<&str>,
     fields: &[FieldHints<'_>],
     rules: &'r [SiteRule],
     site_files: &[SiteFile],
@@ -40,9 +53,13 @@ pub fn analyze_with<'r>(
     let initial = fields.iter().map(|f| score(f).first().copied()).collect();
     let mut plan = Plan::new(fields, initial);
     let mut keypad: Vec<bool> = fields.iter().map(virtual_keypad).collect();
-    let learned = host.map_or_else(|| vec![None; fields.len()], |h| rules::lookup(h, fields, rules));
-    if let Some(host) = host {
-        sites::apply(site_files, host, &mut plan, &mut keypad);
+    let page = page.map(split);
+    let learned = page.as_ref().map_or_else(
+        || vec![None; fields.len()],
+        |(h, _)| rules::lookup(h, fields, rules),
+    );
+    if let Some((host, path)) = &page {
+        sites::apply(site_files, host, path, &mut plan, &mut keypad);
     }
     for (i, learned) in learned.iter().enumerate() {
         match learned {
@@ -99,7 +116,7 @@ never = true
                 ..FieldHints::default()
             },
         ];
-        let analysis = analyze_with(Some("www.bank.example"), &fields, &[], &files);
+        let analysis = analyze_with(Some("https://www.bank.example/login"), &fields, &[], &files);
         assert_eq!(
             analysis.guesses[0].map(|g| (g.kind, g.source)),
             Some(("username", Source::Site))

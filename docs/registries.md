@@ -46,15 +46,22 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
 
 ## 사이트 파일 쓰기
 
+값은 세 가지로 쓴다. `"값"`은 대소문자를 가리지 않고 같을 때, `"값*"`은 앞부분이 같을 때, `"re:식"`은 정규식(대소문자 무시, `^`·`$`는 직접 쓴다)에 맞을 때다. 정규식이 틀리면 테스트가 실패한다.
+
 ```toml
-hosts = ["example.co.kr"] # 하위 도메인 포함
+hosts = ["example.co.kr"] # 하위 도메인 포함. "re:^(www|m)\\.example\\.co\\.kr$"도 된다
+paths = ["/member/join*"] # 비우면 사이트 전체
 
 [[fields]]
-name = "mem_id" # id, name, label, class 중 적은 것이 모두 맞아야 한다
-kind = "username" # 채울 종류. 없는 종류면 테스트가 실패한다
+# 칸 고르기: id, name, label, placeholder, aria_label, autocomplete, type, class(낱말 하나), index(몇 번째 칸, 0부터), maxlength
+# 적은 것이 모두 맞아야 한다
+name = "re:^hp_?[23]$"
+kind = "tel" # 채울 종류. 없는 종류면 테스트가 실패한다
 
 [[fields]]
 id = "pwd"
 keypad = true # 보안 키패드 칸: 채우지 않고 보기 전용
 never = true
 ```
+
+CSS 선택자는 DOM이 있는 확장 쪽에서만 볼 수 있어 아직 없다. 확장 채우기를 붙일 때 확장이 선택자를 칸 번호로 바꿔 넘기는 방식으로 더한다. 사이트 파일로도 안 되는 경우는 휴리스틱 파일에서 Rust로 자유롭게 짠다.
