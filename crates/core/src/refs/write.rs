@@ -22,7 +22,7 @@ pub struct Output {
 #[action(
     id = "ref.write",
     summary = "Replace the value a vault:// reference points to",
-    access = "write"
+    access = "destroy"
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
     let address = Address::parse(&input.reference).map_err(|_| OpError::Input)?;

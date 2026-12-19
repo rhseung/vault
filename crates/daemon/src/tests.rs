@@ -278,3 +278,116 @@ fn agents_get_values_only_inside_a_grant() -> TestResult {
     ));
     Ok(())
 }
+
+fn approval_id(response: &Response) -> String {
+    match response {
+        Response::NeedsApproval { id: Some(id), .. } => id.clone(),
+        other => unreachable!("expected an approval, got {other:?}"),
+    }
+}
+
+#[test]
+fn approved_ops_run_once_the_person_says_yes() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+
+    let asked = daemon.handle(
+        as_agent(
+            "item.create",
+            json!({ "type": "login", "title": "GitHub", "fields": { "password": "hunter2" } }),
+        ),
+        2,
+        [1; 16],
+    );
+    let id = approval_id(&asked);
+    let listed = ok(daemon.handle(request("daemon.requests", json!({})), 3, [0; 16]));
+    assert_eq!(listed["requests"][0]["op"], "item.create");
+    assert!(!listed.to_string().contains("hunter2"));
+
+    let waiting = ok(daemon.handle(as_agent("daemon.approval", json!({ "id": id })), 3, [0; 16]));
+    assert_eq!(waiting["status"], "pending");
+    let decide = daemon.handle(
+        as_agent("daemon.decide", json!({ "id": id, "approve": true })),
+        4,
+        [0; 16],
+    );
+    assert!(matches!(
+        decide,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+
+    ok(daemon.handle(
+        request("daemon.decide", json!({ "id": id, "approve": true })),
+        4,
+        [2; 16],
+    ));
+    let done = ok(daemon.handle(as_agent("daemon.approval", json!({ "id": id })), 5, [0; 16]));
+    assert_eq!(done["status"], "approved");
+    assert!(done["result"]["id"].is_string());
+    let status = ok(daemon.handle(request("daemon.status", json!({})), 5, [0; 16]));
+    assert_eq!(status["items"], 1);
+    Ok(())
+}
+
+#[test]
+fn once_approvals_are_used_up() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut item = Item::new(ItemId("db".into()), "login", "Supabase", 1);
+    item.fields.insert("password".into(), Field::new("pg-secret"));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[record]), 1, [0; 16]));
+    let wanted = json!({
+        "project": "/p",
+        "command": "pnpm dev",
+        "mode": "exec",
+        "entries": [{ "name": "DATABASE_URL", "ref": "vault://personal/db/password", "policy": "exec" }],
+    });
+
+    let id = approval_id(&daemon.handle(as_agent("daemon.use", wanted.clone()), 2, [3; 16]));
+    ok(daemon.handle(
+        request(
+            "daemon.decide",
+            json!({ "id": id, "approve": true, "scope": "once" }),
+        ),
+        3,
+        [4; 16],
+    ));
+    let used = ok(daemon.handle(as_agent("daemon.use", wanted.clone()), 4, [0; 16]));
+    assert_eq!(used["values"]["DATABASE_URL"], "pg-secret");
+    let again = daemon.handle(as_agent("daemon.use", wanted.clone()), 5, [5; 16]);
+    let id = approval_id(&again);
+
+    ok(daemon.handle(
+        request("daemon.decide", json!({ "id": id, "approve": false })),
+        6,
+        [0; 16],
+    ));
+    let denied = ok(daemon.handle(as_agent("daemon.approval", json!({ "id": id })), 6, [0; 16]));
+    assert_eq!(denied["status"], "denied");
+    Ok(())
+}
+
+#[test]
+fn dry_runs_change_nothing() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let preview = ok(daemon.handle(
+        request(
+            "daemon.dry-run",
+            json!({ "op": "item.create", "input": { "type": "login", "title": "GitHub" } }),
+        ),
+        2,
+        [1; 16],
+    ));
+    assert_eq!(preview["changes"][0]["change"], "create");
+    assert_eq!(preview["changes"][0]["title"], "GitHub");
+    let status = ok(daemon.handle(request("daemon.status", json!({})), 3, [0; 16]));
+    assert_eq!(status["items"], 0);
+    Ok(())
+}

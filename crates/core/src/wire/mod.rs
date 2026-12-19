@@ -18,8 +18,17 @@ pub struct Request {
 #[serde(rename_all = "kebab-case")]
 pub enum Response {
     Ok(Value),
-    Error { code: ErrorCode, message: String },
-    NeedsApproval { op: String, message: String },
+    Error {
+        code: ErrorCode,
+        message: String,
+    },
+    NeedsApproval {
+        op: String,
+        message: String,
+        // `vault approval wait <id>`로 기다릴 승인. 데몬이 요청을 남겼을 때만 있다.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +50,7 @@ impl Response {
                 return Self::NeedsApproval {
                     op: op.clone(),
                     message,
+                    id: None,
                 };
             }
             OpError::Input

@@ -1,3 +1,6 @@
+use std::thread;
+use std::time::{Duration, Instant};
+
 use serde_json::{Value, json};
 use vault_core::env::manifest::{Entry, Source};
 use vault_core::grants::grant::{self, Grant, Use};
@@ -16,6 +19,7 @@ impl<T: Transport> Server<T> {
             "run" => self.run(arguments, profile),
             "request_secret" => self.request("secret", arguments),
             "request_access" => self.request("access", arguments),
+            "wait_for_approval" => self.wait_for_approval(arguments),
             "get_secret" if self.get_secret => self.get_secret_value(arguments, profile),
             _ => return None,
         })
@@ -94,8 +98,36 @@ impl<T: Transport> Server<T> {
             map.insert("kind".into(), json!(kind));
             map.insert("project".into(), json!(root));
         }
-        self.send("daemon.request", input)?;
-        Ok(json!({ "requested": true, "message": "asked in Vault; try again after the person answers" }))
+        let out = self.send("daemon.request", input)?;
+        Ok(json!({
+            "requested": true,
+            "id": out.get("id"),
+            "message": "asked in Vault; call wait_for_approval with this id, then try again",
+        }))
+    }
+
+    fn wait_for_approval(&mut self, arguments: &Value) -> Result<Value, String> {
+        let id = arguments
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let timeout = Duration::from_secs(
+            arguments
+                .get("timeout_seconds")
+                .and_then(Value::as_u64)
+                .unwrap_or(30)
+                .min(60),
+        );
+        let started = Instant::now();
+        loop {
+            let answer = self.send("daemon.approval", json!({ "id": id }))?;
+            let pending = answer.get("status").and_then(Value::as_str) == Some("pending");
+            if !pending || started.elapsed() >= timeout {
+                return Ok(answer);
+            }
+            thread::sleep(Duration::from_millis(500));
+        }
     }
 
     fn get_secret_value(&mut self, arguments: &Value, profile: Option<&str>) -> Result<Value, String> {

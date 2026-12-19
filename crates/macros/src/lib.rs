@@ -109,11 +109,12 @@ fn expand(kind: Kind, args: TokenStream2, item: TokenStream2) -> syn::Result<Tok
     let access = match args.access.as_str() {
         "read" => quote!(crate::registry::Access::Read),
         "write" => quote!(crate::registry::Access::Write),
+        "destroy" => quote!(crate::registry::Access::Destroy),
         "reveal" => quote!(crate::registry::Access::Reveal),
         other => {
             return Err(syn::Error::new(
                 proc_macro2::Span::call_site(),
-                format!("unknown access `{other}`, expected read, write or reveal"),
+                format!("unknown access `{other}`, expected read, write, destroy or reveal"),
             ));
         }
     };

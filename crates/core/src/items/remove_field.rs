@@ -18,7 +18,7 @@ pub struct Output {}
 #[action(
     id = "item.remove-field",
     summary = "Remove a field from an item",
-    access = "write"
+    access = "destroy"
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
     let mut item = state

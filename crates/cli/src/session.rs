@@ -58,3 +58,47 @@ pub fn unlock(timeout: Duration) -> ExitCode {
     }
     output::fail("locked", "Vault is still locked", 3)
 }
+
+// 에이전트는 승인을 기다리며 멈추지 않는다. 기다릴지는 이 명령으로 스스로 정한다.
+pub fn wait_approval(id: &str, timeout: Duration) -> ExitCode {
+    let started = Instant::now();
+    loop {
+        let request = Request {
+            op: "daemon.approval".into(),
+            input: json!({ "id": id }),
+            caller: client::caller(),
+        };
+        let Ok(response) = Socket::from_env().and_then(|mut socket| socket.send(&request)) else {
+            return output::fail("daemon_unavailable", "vaultd is not running", 1);
+        };
+        let Response::Ok(answer) = response else {
+            return output::response(response);
+        };
+        match answer.get("status").and_then(Value::as_str) {
+            Some("approved") => return output::print(&answer),
+            Some("denied") => return output::fail("denied", "the person said no", 5),
+            Some("expired") => return output::fail("not_found", "the request expired; ask again", 6),
+            _ => {}
+        }
+        if started.elapsed() >= timeout {
+            return output::fail("approval_required", &format!("no answer yet to {id}"), 4);
+        }
+        thread::sleep(POLL);
+    }
+}
+
+pub fn request_secret(name: &str, description: Option<&str>) -> ExitCode {
+    let project = std::env::current_dir().ok().map_or_default(|cwd| {
+        let found = crate::project::find(&cwd).ok().flatten();
+        crate::project::root(found.as_ref(), &cwd)
+    });
+    let request = Request {
+        op: "daemon.request".into(),
+        input: json!({ "kind": "secret", "name": name, "description": description, "project": project }),
+        caller: client::caller(),
+    };
+    match Socket::from_env().and_then(|mut socket| socket.send(&request)) {
+        Ok(response) => output::response(response),
+        Err(_) => output::fail("daemon_unavailable", "vaultd is not running", 1),
+    }
+}

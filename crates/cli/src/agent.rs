@@ -64,7 +64,9 @@ Secrets live in Vault, not in `.env` files. `vault.toml` lists them by name; you
 - Run commands that need secrets with `vault run -- <command>` (for example `vault run -- pnpm dev`). Values are injected as environment variables and masked in the output.
 - Do not read `.env` files, key files, or print environment variables. They are not there, and the hook blocks it.
 - To see which secrets this project has, read `vault.toml` or call the MCP tool `list_secrets`.
-- If a command exits with code 4 (`approval_required`), the secret is outside your grant. Tell the person which secret and why you need it, and wait. Do not try another way to get the value.
+- If a command exits with code 4 (`approval_required`), it needs the person's approval. Tell them what you need and why, run `vault approval wait <approval_id>` (MCP: `wait_for_approval`), then run the command again. Do not try another way to get the value.
+- Commands that delete or overwrite need `--force`; check them first with `--dry-run`.
+- Find a command with `vault cli search <what you want>`.
 - If a secret the project needs is missing, call `request_secret` (MCP) with its name and what it is for. The person types it into Vault; you only learn that it was saved.
 - Never ask the person to paste a secret into the chat. Ask them to run `vault set NAME` instead.
 
@@ -76,9 +78,18 @@ vault {}
     )
 }
 
-pub fn docs() -> ExitCode {
-    let _ = io::stdout().write_all(skill().as_bytes());
-    ExitCode::SUCCESS
+pub fn docs(topic: &str) -> ExitCode {
+    match crate::discover::doc(topic) {
+        Some(text) => {
+            let _ = io::stdout().write_all(text.as_bytes());
+            ExitCode::SUCCESS
+        }
+        None => output::fail(
+            "usage",
+            &format!("no doc `{topic}`; topics: {}", crate::discover::TOPICS.join(", ")),
+            2,
+        ),
+    }
 }
 
 pub fn setup(name: &str, offer_grant: bool) -> Result<ExitCode, Failure> {
