@@ -25,6 +25,7 @@ public struct GlassWindow<Sidebar: View, Toolbar: View, Content: View>: View {
     private let toolbar: Toolbar
     private let content: Content
     @Environment(\.colorScheme) private var colorScheme
+    @State private var fullScreen = false
 
     // opaque는 스냅숏용이다. ImageRenderer는 창 재질과 창 버튼을 그리지 못해 불투명한 바탕과 그림으로 대신한다.
     public init(
@@ -65,6 +66,13 @@ public struct GlassWindow<Sidebar: View, Toolbar: View, Content: View>: View {
             }
         }
         .ignoresSafeArea(.container, edges: .top)
+        #if os(macOS)
+        .background {
+            if !opaque {
+                TrafficLights(center: TitleRow.lights) { fullScreen = $0 }
+            }
+        }
+        #endif
         .background {
             if opaque {
                 SwiftUI.Color(colorScheme == .light ? WindowFrame.opaqueLight : WindowFrame.opaqueDark).ignoresSafeArea()
@@ -78,30 +86,36 @@ public struct GlassWindow<Sidebar: View, Toolbar: View, Content: View>: View {
         #endif
     }
 
+    // 창 버튼의 중심은 창 왼쪽 끝과 위쪽 끝에서 같은 거리(줄의 가운데)에 두고, 사이드바 버튼은 그 뒤 Folio와 같은 자리에서 시작한다.
     private var titleLead: some View {
-        HStack(spacing: 8) {
+        ZStack(alignment: .leading) {
             if opaque {
                 HStack(spacing: 8) {
                     ForEach(WindowFrame.lights.indices, id: \.self) { index in
                         Circle().fill(SwiftUI.Color(WindowFrame.lights[index])).frame(width: 12, height: 12)
                     }
                 }
-                .padding(.leading, 18)
+                .padding(.leading, TitleRow.lights - 6)
                 .accessibilityHidden(true)
-            } else {
-                Spacer().frame(width: 78)
             }
             Button {
                 sidebarOpen.wrappedValue.toggle()
             } label: {
                 Label(sidebarOpen.wrappedValue ? "사이드바 닫기" : "사이드바 열기", systemImage: "sidebar.leading")
             }
-            .buttonStyle(.icon)
+            .buttonStyle(.toolbar)
+            .toolbarGroup()
             .keyboardShortcut("s", modifiers: [.command, .control])
-            .padding(.leading, opaque ? 14 : 0)
+            .padding(.leading, fullScreen ? TitleRow.edge : TitleRow.lead)
         }
         .padding(.trailing, Tokens.Space.grid * 2)
     }
+}
+
+private enum TitleRow {
+    static let lights = Tokens.Size.titleRow / 2
+    static let lead: CGFloat = 92
+    static let edge = (Tokens.Size.titleRow - ToolbarMetrics.button) / 2
 }
 
 private enum WindowFrame {
