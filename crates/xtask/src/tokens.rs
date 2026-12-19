@@ -63,8 +63,7 @@ impl Weight {
     }
 }
 
-pub const SANS: &str =
-    "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"Apple SD Gothic Neo\", system-ui, sans-serif";
+pub const SANS: &str = "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"Apple SD Gothic Neo\", \"Pretendard GOV\", system-ui, sans-serif";
 pub const MONO: &str = "\"Paper Mono\", ui-monospace, monospace";
 
 pub fn load(path: &Path) -> Result<Tokens, Box<dyn Error>> {
