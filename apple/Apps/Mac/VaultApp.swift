@@ -1,5 +1,6 @@
 import Activity
 import Approvals
+import AutofillSetup
 import CloudKit
 import Items
 import SwiftUI
@@ -33,7 +34,14 @@ struct VaultApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            VaultSettings(lock: services.session.lock)
+            TabView {
+                Tab("일반", systemImage: "gearshape") {
+                    VaultSettings(lock: services.session.lock)
+                }
+                Tab("자동완성", systemImage: "keyboard") {
+                    AutofillSetupView(model: services.autofillSetup)
+                }
+            }
         }
     }
 }
@@ -46,6 +54,7 @@ final class AppServices {
     let session: VaultSession
     let approvals = ApprovalsModel()
     let activity = ActivityModel()
+    let autofillSetup = AutofillSetupModel { url in NSWorkspace.shared.open(url) }
     private let syncBox: SyncBox
 
     init() {

@@ -57,6 +57,8 @@ targets:
         product: Approvals
       - package: VaultFeatures
         product: Activity
+      - package: VaultFeatures
+        product: AutofillSetup
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_macOS
@@ -176,8 +178,18 @@ targets:
       path: Helpers/AutofillHelper/Info.plist
       properties:
         LSUIElement: true
+        NSAppleEventsUsageDescription: sudo 비밀번호를 터미널에 넣습니다.
+    entitlements:
+      path: Helpers/AutofillHelper/AutofillHelper.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.autofill-helper
+        # 손쉬운 사용·자동화 허용은 서명 요구 사항에 묶인다. 같은 팀 인증서로만 서명해야 다시 빌드해도 풀리지 않는다.
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+        DEVELOPMENT_TEAM: 355BQ3ZQBM
+        ENABLE_HARDENED_RUNTIME: true
     dependencies:
       - package: VaultKit

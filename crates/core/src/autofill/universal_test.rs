@@ -213,3 +213,20 @@ fn bad_app_ids_are_refused() {
     let (state, _) = login();
     assert!(plan(&state, json!({ "app": "", "focus": {} })).is_err());
 }
+
+#[test]
+fn terminals_get_the_password_through_apple_events() -> Result<(), OpError> {
+    let (state, _) = login();
+    let out = plan(
+        &state,
+        json!({ "app": "com.apple.Terminal", "focus": {}, "secure_input": true }),
+    )?;
+    assert_eq!(out["fill"], "password");
+    assert_eq!(out["methods"], json!(["terminal", "paste"]));
+    let out = plan(
+        &state,
+        json!({ "app": "com.googlecode.iterm2", "focus": { "label": "Verification code" } }),
+    )?;
+    assert_eq!(out["fill"], "one-time-code");
+    Ok(())
+}

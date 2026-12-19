@@ -13,6 +13,7 @@ public final class AccessibilityWriter: FieldWriter {
     private static let searchLimit = 600
 
     private var focused: AXUIElement?
+    private var app: String?
     // 아이디 → Tab → 비밀번호로 채울 두 칸
     private var pair: (username: AXUIElement, password: AXUIElement)?
     private let pasteboard: NSPasteboard
@@ -38,6 +39,7 @@ public final class AccessibilityWriter: FieldWriter {
         let element: AXUIElement? = attribute(app, kAXFocusedUIElementAttribute)
         guard let element else { return nil }
         focused = element
+        self.app = bundle
         pair = nil
         let window: AXUIElement? = attribute(app, kAXFocusedWindowAttribute)
         let secure = Self.isSecure(element)
@@ -68,6 +70,10 @@ public final class AccessibilityWriter: FieldWriter {
     }
 
     public func fill(_ steps: [FillStep], with method: FillMethod) -> Bool {
+        if method == .terminal {
+            guard let app, let terminal = TerminalInput(bundle: app), let value = steps.last?.value else { return false }
+            return terminal.send(value)
+        }
         guard let focused else { return false }
         let targets = targets(for: steps, focused: focused)
         guard targets.count == steps.count else { return false }
@@ -92,6 +98,8 @@ public final class AccessibilityWriter: FieldWriter {
                 type(step.value)
                 if step.tabAfter { press(CGKeyCode(kVK_Tab)) }
             }
+        case .terminal:
+            return false
         case .paste:
             focus(targets[0])
             steps.forEach { step in

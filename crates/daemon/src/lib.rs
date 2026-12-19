@@ -49,6 +49,7 @@ pub struct Daemon {
     audit: audit::Audit,
     last_used_ms: u64,
     idle_lock_ms: u64,
+    helper: Option<Value>,
 }
 
 impl Daemon {
@@ -71,6 +72,7 @@ impl Daemon {
             audit: audit::Audit::default(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
+            helper: None,
         }
     }
 
@@ -236,6 +238,20 @@ impl Daemon {
                     "only people and the Vault app read the audit log",
                 ),
             },
+            "helper.report" | "helper" if matches!(caller, Caller::Agent { .. }) => error(
+                ErrorCode::Denied,
+                "only the Vault app and its helper read helper status",
+            ),
+            // 헬퍼의 권한 상태는 헬퍼 프로세스만 알 수 있다. 샌드박스 안의 맥 앱은 데몬을 거쳐 읽는다.
+            "helper.report" => {
+                let mut report = input;
+                if let Some(object) = report.as_object_mut() {
+                    object.insert("reported_ms".into(), json!(now_ms));
+                }
+                self.helper = Some(report);
+                Response::Ok(json!({}))
+            }
+            "helper" => Response::Ok(self.helper.clone().unwrap_or_else(|| json!({ "running": false }))),
             "status" => Response::Ok(json!({
                 "locked": !self.is_unlocked(),
                 "vault": self.state.vault(),

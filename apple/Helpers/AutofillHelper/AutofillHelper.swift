@@ -9,6 +9,7 @@ enum AutofillHelper {
         app.setActivationPolicy(.accessory)
         MainActor.assumeIsolated {
             Shortcut.shared.install()
+            StatusReporter.shared.start()
         }
         app.run()
     }
@@ -55,6 +56,7 @@ final class Runner {
         guard !running else { return }
         running = true
         defer { running = false }
+        defer { StatusReporter.shared.report() }
         guard AccessibilityWriter.isTrusted else {
             AccessibilityWriter.askForTrust()
             return
@@ -161,5 +163,53 @@ enum Toast {
             try? await Task.sleep(for: .seconds(2))
             panel.orderOut(nil)
         }
+    }
+}
+
+// 맥 앱의 자동완성 설정 화면이 헬퍼의 권한을 데몬을 거쳐 본다. 앱이 부탁하면 권한을 묻거나 다시 등록한다.
+@MainActor
+final class StatusReporter {
+    static let shared = StatusReporter()
+    private let daemon = DaemonClient()
+
+    func start() {
+        let center = DistributedNotificationCenter.default()
+        for request in HelperRequest.allCases {
+            center.addObserver(forName: request.name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { StatusReporter.shared.handle(request) }
+            }
+        }
+        report()
+    }
+
+    func handle(_ request: HelperRequest) {
+        switch request {
+        case .askAccessibility:
+            AccessibilityWriter.askForTrust()
+        case .resetAccessibility:
+            resetAccessibility()
+        case .askTerminal:
+            for bundle in TerminalInput.bundles {
+                _ = TerminalInput(bundle: bundle)?.permission(ask: true)
+            }
+        case .report:
+            break
+        }
+        report()
+    }
+
+    func report() {
+        _ = try? daemon.call("daemon.helper.report", input: HelperStatus.current().json)
+    }
+
+    // 서명이 바뀐 헬퍼는 목록에 켜져 있어도 거부된다. 우리 항목만 지우고 다시 묻는다.
+    private func resetAccessibility() {
+        guard let bundle = Bundle.main.bundleIdentifier else { return }
+        let reset = Process()
+        reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        reset.arguments = ["reset", "Accessibility", bundle]
+        try? reset.run()
+        reset.waitUntilExit()
+        AccessibilityWriter.askForTrust()
     }
 }
