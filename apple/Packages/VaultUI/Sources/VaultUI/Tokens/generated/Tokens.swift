@@ -17,6 +17,7 @@ public enum Tokens {
         public static let separator = Token.Color(light: "#E3E0D9", dark: "#383632")
         public static let sidebar = Token.Color(light: "#ECEAE5EB", dark: "#2A2826EB")
         public static let sidebarEdge = Token.Color(light: "#28262214", dark: "#FFFFFF14")
+        public static let sidebarSelection = Token.Color(light: "#1F7A6326", dark: "#3FC49A26")
         public static let success = Token.Color(light: "#1E7D4F", dark: "#5CCB91")
         public static let successSoft = Token.Color(light: "#E1F2E9", dark: "#5CCB9124")
         public static let text = Token.Color(light: "#1F1E1C", dark: "#F2F0EC")
@@ -63,9 +64,11 @@ public enum Tokens {
         public static let listIcon: Double = 28
         public static let lockField: Double = 36
         public static let panel: Double = 360
-        public static let sidebar: Double = 184
+        public static let panelInset: Double = 4
+        public static let sidebar: Double = 196
         public static let sidebarRow: Double = 28
         public static let tag: Double = 20
+        public static let titleRow: Double = 48
         public static let toast: Double = 36
         public static let windowHeight: Double = 620
         public static let windowMinHeight: Double = 480
