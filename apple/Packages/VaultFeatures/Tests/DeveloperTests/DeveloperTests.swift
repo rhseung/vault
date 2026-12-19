@@ -22,33 +22,38 @@ private let ed25519 = "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okW
 
 @MainActor
 private func model(locked: Bool = false, copied: @escaping @MainActor (String) -> Void = { _ in }) -> DeveloperModel {
-    DeveloperModel(agentSocket: "/tmp/vault-test/ssh-agent.sock", copier: copied, clock: { testNow }) { op, _ in
-        switch op {
-        case "daemon.agents":
-            return .object([
-                "agents": .array([
-                    agentJSON("claude-code", secondsAgo: 40, op: "daemon.use"),
-                    agentJSON("codex", secondsAgo: 3 * 60 * 60, op: "daemon.grant.list"),
-                ])
-            ])
-        case "daemon.status":
-            return .object(["locked": .bool(locked)])
-        case "daemon.ssh.keys":
-            return .object([
-                "keys": .array([
-                    .object([
-                        "item": .string("k1"),
-                        "title": .string("github-ed25519"),
-                        "key": .string(ed25519),
-                        "comment": .string("rhseung@mac"),
-                        "fingerprint": .string("SHA256:fake-fingerprint-for-tests"),
+    DeveloperModel(
+        agentSocket: "/tmp/vault-test/ssh-agent.sock",
+        copier: copied,
+        clock: { testNow },
+        call: { op, _ in
+            switch op {
+            case "daemon.agents":
+                return .object([
+                    "agents": .array([
+                        agentJSON("claude-code", secondsAgo: 40, op: "daemon.use"),
+                        agentJSON("codex", secondsAgo: 3 * 60 * 60, op: "daemon.grant.list"),
                     ])
                 ])
-            ])
-        default:
-            return .object([:])
+            case "daemon.status":
+                return .object(["locked": .bool(locked)])
+            case "daemon.ssh.keys":
+                return .object([
+                    "keys": .array([
+                        .object([
+                            "item": .string("k1"),
+                            "title": .string("github-ed25519"),
+                            "key": .string(ed25519),
+                            "comment": .string("rhseung@mac"),
+                            "fingerprint": .string("SHA256:fake-fingerprint-for-tests"),
+                        ])
+                    ])
+                ])
+            default:
+                return .object([:])
+            }
         }
-    }
+    )
 }
 
 @MainActor
