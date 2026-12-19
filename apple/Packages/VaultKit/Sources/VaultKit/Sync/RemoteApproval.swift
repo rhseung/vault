@@ -9,6 +9,15 @@ public struct RemoteApprovalRequest: Sendable, Equatable, Identifiable {
     public let summary: [String: JSONValue]
     public let at: Date
     public let mac: String
+
+    public init(id: String, kind: String, agent: String?, summary: [String: JSONValue], at: Date, mac: String) {
+        self.id = id
+        self.kind = kind
+        self.agent = agent
+        self.summary = summary
+        self.at = at
+        self.mac = mac
+    }
 }
 
 public struct StoredApproval: Sendable, Equatable {

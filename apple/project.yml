@@ -104,6 +104,8 @@ targets:
     dependencies:
       - package: VaultFeatures
         product: Items
+      - package: VaultFeatures
+        product: Approvals
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_iOS
