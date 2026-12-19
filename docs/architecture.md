@@ -396,7 +396,8 @@ Apple 플랫폼 동작([Export](https://developer.apple.com/documentation/authen
 - 우리가 추가한 네트워크는 Vault를 지우면 함께 사라지므로 "한 번만 연결"을 기본으로 둔다.
 - `getConfiguredSSIDs`는 Vault가 추가한 네트워크만 돌려준다.
 - 금고 안에만 있는 항목은 누르기 전까지 자동 연결되지 않는다.
-- Mac 일괄 가져오기: iCloud 키체인으로 iPhone의 Wi-Fi도 Mac에 있다. 알려진 네트워크 목록에서 고른 것만 읽는다. (추측) 네트워크마다 관리자 암호를 물을 가능성이 크다. 목록 API와 위치 권한 필요 여부는 구현 때 확인.
+- Mac 일괄 가져오기: iCloud 키체인으로 iPhone의 Wi-Fi도 Mac에 있다. 목록은 `CWInterface.configuration().networkProfiles`이고, macOS 14부터 SSID를 읽으려면 위치 권한이 필요하다(앱 Info.plist `NSLocationUsageDescription`). 고른 네트워크만 `CWKeychainFindWiFiPassword(.system, …)`로 읽는다. 네트워크마다 관리자 암호를 묻는다(추측, 실기기 확인).
+- 저장: 키체인에서 읽은 것과 `WIFI:` QR은 `item.wifi-import` 하나로 들어간다. 같은 SSID의 Wi-Fi 항목이 있으면 그 항목의 암호, 보안 방식, 숨김 여부만 고치고 장소와 메모는 그대로 둔다. 공유용 QR 문자열은 `item.wifi-qr`(reveal)가 만든다.
 - iPhone: Apple 암호 앱의 '네트워크 QR 코드 보기'를 스캔([MacRumors](https://www.macrumors.com/how-to/share-wi-fi-passwords-with-qr-code-ios)). 같은 형식의 QR을 Vault가 만들어 공유한다.
 
 ### 7.7 macOS 유니버설 자동완성의 플랫폼 조건

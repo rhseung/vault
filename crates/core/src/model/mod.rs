@@ -11,6 +11,7 @@ mod recovery_codes;
 mod secret;
 pub mod stamp;
 mod state;
+mod wifi;
 
 pub use db_connection::{DbConnection, DbUrlError, ENGINES, Engine, engine_named};
 pub use device::{Device, DeviceKind};
@@ -23,3 +24,4 @@ pub use postal_address::{Labels as AddressLabels, PostalAddress};
 pub use recovery_codes::{RecoveryCode, RecoveryCodes};
 pub use secret::Secret;
 pub use state::{DEFAULT_VAULT, State, TOMBSTONE_KEEP_MS};
+pub use wifi::{SECURITY_TYPES as WIFI_SECURITY_TYPES, WifiNetwork};

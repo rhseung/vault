@@ -188,6 +188,18 @@ export const OPS = [
     "summary": "Move an item to the trash"
   },
   {
+    "access": "write",
+    "id": "item.wifi-import",
+    "kind": "action",
+    "summary": "Save Wi-Fi networks from the Mac's keychain or scanned QR codes"
+  },
+  {
+    "access": "reveal",
+    "id": "item.wifi-qr",
+    "kind": "query",
+    "summary": "Make the join QR code for a Wi-Fi item"
+  },
+  {
     "access": "reveal",
     "id": "ref.read",
     "kind": "query",
