@@ -3099,6 +3099,7 @@ dependencies = [
  "thiserror 2.0.21",
  "uniffi",
  "vault-core",
+ "zeroize",
 ]
 
 [[package]]

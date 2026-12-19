@@ -129,8 +129,14 @@ fn copy(detail: &mut Map<String, Value>, input: &Value, keys: &[&str]) {
 pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
     let mut detail = Map::new();
     match op {
-        "daemon.status" | "daemon.changes" | "daemon.requests" | "daemon.approval" | "daemon.audit"
-        | "daemon.dry-run" | "daemon.grant.list" => return None,
+        "daemon.status"
+        | "daemon.changes"
+        | "daemon.requests"
+        | "daemon.approval"
+        | "daemon.audit"
+        | "daemon.dry-run"
+        | "daemon.grant.list"
+        | "daemon.remote-records" => return None,
         "daemon.use" => {
             copy(&mut detail, input, &["project", "command", "mode"]);
             let names: Vec<&str> = input
@@ -145,6 +151,11 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
             &["project", "agent", "secrets", "modes", "commands", "for"],
         ),
         "daemon.grant.revoke" | "daemon.decide" => copy(&mut detail, input, &["id", "approve", "scope"]),
+        "daemon.decide-remote" => {
+            if let Some(answer) = input.get("answer") {
+                copy(&mut detail, answer, &["id", "approve", "scope", "device"]);
+            }
+        }
         "daemon.request" => copy(&mut detail, input, &["kind", "name", "secrets", "project"]),
         "daemon.unlock" | "daemon.lock" | "daemon.age.identity" => {}
         _ if op.starts_with("daemon.") => return None,
