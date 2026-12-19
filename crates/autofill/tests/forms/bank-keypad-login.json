@@ -1,0 +1,14 @@
+{
+  "host": "banking.example.co.kr",
+  "fields": [
+    { "type": "text", "name": "userId", "label": "아이디", "expect": "username" },
+    {
+      "type": "password",
+      "name": "userPw",
+      "class": "inp transkey_input",
+      "readonly": true,
+      "expect": "current-password",
+      "keypad": true
+    }
+  ]
+}

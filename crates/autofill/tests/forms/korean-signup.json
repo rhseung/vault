@@ -1,0 +1,23 @@
+{
+  "host": "member.example.co.kr",
+  "fields": [
+    { "type": "text", "name": "userId", "label": "아이디", "expect": "username" },
+    { "type": "password", "name": "userPw", "label": "비밀번호", "expect": "new-password" },
+    {
+      "type": "password",
+      "name": "userPwConfirm",
+      "label": "비밀번호 확인",
+      "expect": "new-password"
+    },
+    { "type": "text", "name": "userName", "label": "이름", "expect": "name" },
+    { "type": "select-one", "name": "birthYear", "label": "생년월일", "expect": "bday" },
+    { "type": "select-one", "name": "birthMonth", "expect": "bday" },
+    { "type": "select-one", "name": "birthDay", "expect": "bday" },
+    { "type": "select-one", "name": "hp1", "label": "휴대폰 번호", "expect": "tel" },
+    { "type": "text", "name": "hp2", "maxlength": 4, "expect": "tel" },
+    { "type": "text", "name": "hp3", "maxlength": 4, "expect": "tel" },
+    { "type": "text", "name": "email1", "label": "이메일", "expect": "email" },
+    { "type": "text", "name": "email2", "expect": "email" },
+    { "type": "select-one", "name": "emailDomain", "expect": "email" }
+  ]
+}

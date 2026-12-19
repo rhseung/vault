@@ -1,14 +1,18 @@
+pub mod analyze;
 pub mod choose;
 pub mod classify;
+pub mod heuristics;
 pub mod keypad;
 pub mod matching;
 pub mod password;
 pub mod rules;
 pub mod save;
+pub mod sites;
 pub mod split;
 mod text;
 pub mod urls;
 
+pub use analyze::{Analysis, analyze};
 pub use choose::{Choice, choose};
 pub use classify::{FieldHints, Guess, Source, classify, classify_form};
 pub use keypad::virtual_keypad;

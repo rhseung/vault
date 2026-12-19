@@ -21,7 +21,8 @@ pub enum Source {
     Autocomplete,
     Type,
     Keyword,
-    Context,
+    Heuristic(&'static str),
+    Site,
     Rule,
 }
 
@@ -88,7 +89,7 @@ fn keyword_score(kind: &FillKindSpec, hints: &FieldHints<'_>) -> u32 {
     total
 }
 
-fn contains_words(haystack: &str, needle: &str) -> bool {
+pub(crate) fn contains_words(haystack: &str, needle: &str) -> bool {
     if needle.is_empty() {
         return false;
     }
@@ -156,110 +157,7 @@ pub(crate) fn is_password(hints: &FieldHints<'_>) -> bool {
 }
 
 pub fn classify_form(fields: &[FieldHints<'_>]) -> Vec<Option<Guess>> {
-    let mut out: Vec<Option<Guess>> = fields.iter().map(|f| score(f).first().copied()).collect();
-    crate::split::extend(fields, &mut out);
-    passwords(fields, &mut out);
-    resident_number(fields, &mut out);
-    username_before_password(fields, &mut out);
-    out
-}
-
-pub(crate) fn context(kind: &'static str) -> Guess {
-    Guess {
-        kind,
-        score: SURE,
-        source: Source::Context,
-    }
-}
-
-// 비밀번호 칸 수로 로그인인지 가입·변경인지 가른다. 하나면 로그인, 둘이면 새 비밀번호와 확인, 셋이면 현재·새·확인이다.
-fn passwords(fields: &[FieldHints<'_>], out: &mut [Option<Guess>]) {
-    let slots: Vec<usize> = fields
-        .iter()
-        .enumerate()
-        .filter(|(i, f)| {
-            is_password(f)
-                && out[*i].is_none_or(|g| {
-                    g.source != Source::Autocomplete
-                        && !matches!(g.kind, "one-time-code" | "rrn-back" | "cc-number")
-                })
-        })
-        .map(|(i, _)| i)
-        .collect();
-    let says_current = |i: usize| mentions_current(&fields[i]);
-    let plan: Vec<&'static str> = match slots.len() {
-        1 => vec!["current-password"],
-        2 if says_current(slots[0]) => vec!["current-password", "new-password"],
-        2 => vec!["new-password", "new-password"],
-        3 => vec!["current-password", "new-password", "new-password"],
-        _ => return,
-    };
-    for (slot, kind) in slots.into_iter().zip(plan) {
-        if out[slot].is_none_or(|g| g.kind != kind) {
-            out[slot] = Some(context(kind));
-        }
-    }
-}
-
-fn mentions_current(hints: &FieldHints<'_>) -> bool {
-    [
-        hints.label,
-        hints.aria_label,
-        hints.placeholder,
-        hints.name,
-        hints.id,
-    ]
-    .into_iter()
-    .flatten()
-    .map(text::words)
-    .any(|t| {
-        ["현재", "기존", "current", "old"]
-            .iter()
-            .any(|w| contains_words(&t, w))
-    })
-}
-
-// 주민등록번호는 앞 6자리 칸과 뒤 7자리 칸으로 나뉘고, 라벨은 앞 칸에만 붙는 경우가 많다.
-fn resident_number(fields: &[FieldHints<'_>], out: &mut [Option<Guess>]) {
-    for i in 0..fields.len() {
-        let front = out[i].is_some_and(|g| matches!(g.kind, "rrn-front" | "rrn-back" | "bday"));
-        if !(front && fields[i].max_length == Some(6)) {
-            continue;
-        }
-        out[i] = Some(Guess {
-            kind: "rrn-front",
-            score: out[i].map_or(SURE, |g| g.score.max(SURE)),
-            source: out[i].map_or(Source::Context, |g| g.source),
-        });
-        if let Some(next) = fields.get(i + 1)
-            && next.max_length.is_none_or(|n| n == 7 || n == 1)
-            && out[i + 1].is_none_or(|g| {
-                g.kind == "rrn-front" || g.kind == "current-password" || g.source != Source::Autocomplete
-            })
-        {
-            out[i + 1] = Some(context("rrn-back"));
-        }
-    }
-}
-
-fn username_before_password(fields: &[FieldHints<'_>], out: &mut [Option<Guess>]) {
-    let Some(first) = out
-        .iter()
-        .position(|g| g.is_some_and(|g| g.kind == "current-password"))
-    else {
-        return;
-    };
-    let Some(prev) = (0..first).rev().find(|&i| {
-        !is_password(&fields[i])
-            && fields[i]
-                .input_type
-                .is_none_or(|t| matches!(t.to_ascii_lowercase().as_str(), "text" | "email" | "tel" | ""))
-    }) else {
-        return;
-    };
-    if out[prev].is_none_or(|g| g.score < SURE && g.kind != "email") {
-        out[prev] = Some(context("username"));
-    }
+    crate::analyze::analyze(None, fields, &[]).guesses
 }
 
 #[cfg(test)]
@@ -425,7 +323,7 @@ mod tests {
         assert_eq!(guesses[0].map(|g| g.kind), Some("rrn-front"));
         assert_eq!(
             guesses[1].map(|g| (g.kind, g.source)),
-            Some(("rrn-back", Source::Context))
+            Some(("rrn-back", Source::Heuristic("resident-number")))
         );
     }
 }

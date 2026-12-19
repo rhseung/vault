@@ -13,6 +13,9 @@
 | 필드 종류   | `FieldKind` (`crates/core/src/registry/field_kind.rs`)       | 열거형                          | 아이템 타입, 숨김 여부, 병합 규칙                    |
 | 채울 종류   | `catalog/fill-kinds/*.toml`                                  | `crates/core/build.rs`          | autofill 분류기, 확장, 아이템 타입의 `fill`          |
 | 가져오기    | `crates/import/src/formats/<형식>.rs`의 `FORMAT`             | `crates/import/build.rs`        | 가져오기 화면, `vault import`                        |
+| 폼 휴리스틱 | `crates/autofill/src/heuristics/<이름>.rs`의 `HEURISTIC`     | `crates/autofill/build.rs`      | `analyze`(확장, 맥, iOS)                             |
+| 사이트 파일 | `catalog/sites/<도메인>.toml`                                | `crates/autofill/build.rs`      | `analyze`                                            |
+| 폼 스냅숏   | `crates/autofill/tests/forms/<이름>.json`                    | 테스트가 폴더를 읽는다          | 회귀 테스트                                          |
 | 주소        | `vault://<금고>/<아이템>/<필드>` (`Address`)                 | 파서 하나                       | CLI, `vault.toml`, 딥 링크, MCP                      |
 | 접근        | `#[action(access = ...)]`의 `read`·`write`·`reveal`          | `OpSpec::run`                   | 에이전트 승인, 거부                                  |
 | 승인 요청   | `ApprovalRequest`                                            | `OpSpec::run`이 만든다          | 맥 패널, 아이폰, 워치                                |
@@ -40,3 +43,25 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
 - `id`는 `<영역>.<동작>`이고 CLI에서는 `vault <영역> <동작>`, MCP에서는 `<영역>_<동작>`이 된다.
 - 입력과 출력 타입은 `serde`와 `schemars`를 붙인다. 오류 문구에 입력 값을 넣지 않는다.
 - 영역 폴더의 다른 파일(공용 타입 등)도 모듈이 되지만, `#[action(`·`#[query(`가 있는 파일만 레지스트리에 오른다.
+
+## 사이트 파일 쓰기
+
+값은 세 가지로 쓴다. `"값"`은 대소문자를 가리지 않고 같을 때, `"값*"`은 앞부분이 같을 때, `"re:식"`은 정규식(대소문자 무시, `^`·`$`는 직접 쓴다)에 맞을 때다. 정규식이 틀리면 테스트가 실패한다.
+
+```toml
+hosts = ["example.co.kr"] # 하위 도메인 포함. "re:^(www|m)\\.example\\.co\\.kr$"도 된다
+paths = ["/member/join*"] # 비우면 사이트 전체
+
+[[fields]]
+# 칸 고르기: id, name, label, placeholder, aria_label, autocomplete, type, class(낱말 하나), index(몇 번째 칸, 0부터), maxlength
+# 적은 것이 모두 맞아야 한다
+name = "re:^hp_?[23]$"
+kind = "tel" # 채울 종류. 없는 종류면 테스트가 실패한다
+
+[[fields]]
+id = "pwd"
+keypad = true # 보안 키패드 칸: 채우지 않고 보기 전용
+never = true
+```
+
+CSS 선택자는 DOM이 있는 확장 쪽에서만 볼 수 있어 아직 없다. 확장 채우기를 붙일 때 확장이 선택자를 칸 번호로 바꿔 넘기는 방식으로 더한다. 사이트 파일로도 안 되는 경우는 휴리스틱 파일에서 Rust로 자유롭게 짠다.

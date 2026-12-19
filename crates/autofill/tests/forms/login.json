@@ -1,0 +1,7 @@
+{
+  "host": "shop.example",
+  "fields": [
+    { "type": "text", "name": "loginField", "expect": "username" },
+    { "type": "password", "name": "pw", "expect": "current-password" }
+  ]
+}

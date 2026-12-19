@@ -1,5 +1,5 @@
 use crate::choose::{self, Choice};
-use crate::classify::{FieldHints, Guess, SURE, Source, context};
+use crate::classify::{FieldHints, Guess};
 use crate::text;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -21,7 +21,7 @@ pub struct Group {
     pub fields: Vec<usize>,
 }
 
-fn max_parts(kind: &str) -> Option<usize> {
+pub(crate) fn max_parts(kind: &str) -> Option<usize> {
     match kind {
         "tel" | "bday" | "email" => Some(3),
         "cc-number" | "license-number" => Some(4),
@@ -58,7 +58,7 @@ fn mentions_domain(hints: &FieldHints<'_>) -> bool {
     })
 }
 
-fn fits(kind: &str, hints: &FieldHints<'_>, first: bool) -> bool {
+pub(crate) fn fits(kind: &str, hints: &FieldHints<'_>, first: bool) -> bool {
     match kind {
         "tel" => short(hints, 4),
         "cc-number" | "license-number" => short(hints, 6),
@@ -66,41 +66,6 @@ fn fits(kind: &str, hints: &FieldHints<'_>, first: bool) -> bool {
         "cc-exp" => short(hints, if first { 2 } else { 4 }),
         "email" => first || is_select(hints) || mentions_domain(hints),
         _ => false,
-    }
-}
-
-// 한국 폼은 휴대폰(3칸), 카드(4칸), 생년월일(연·월·일), 이메일(아이디 @ 도메인)을 칸으로 나누고 라벨은 첫 칸에만 단다. 첫 칸 종류를 뒤따르는 짧은 칸에 이어 붙인다.
-pub(crate) fn extend(fields: &[FieldHints<'_>], out: &mut [Option<Guess>]) {
-    let mut i = 0;
-    while i < fields.len() {
-        let Some(kind) = out[i].map(|g| g.kind) else {
-            i += 1;
-            continue;
-        };
-        let Some(limit) = max_parts(kind) else {
-            i += 1;
-            continue;
-        };
-        if !fits(kind, &fields[i], true) {
-            i += 1;
-            continue;
-        }
-        let mut end = i + 1;
-        while end < fields.len()
-            && end - i < limit
-            && fits(kind, &fields[end], false)
-            && out[end].is_none_or(|g| g.kind == kind || (g.source != Source::Autocomplete && g.score < SURE))
-        {
-            end += 1;
-        }
-        if end - i >= 2 {
-            for slot in out.iter_mut().take(end).skip(i + 1) {
-                if slot.is_none_or(|g| g.kind != kind) {
-                    *slot = Some(context(kind));
-                }
-            }
-        }
-        i = end;
     }
 }
 
