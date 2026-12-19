@@ -143,6 +143,7 @@ impl Daemon {
             device: self.clock.device().to_owned(),
             hlc: self.clock.tick(now_ms),
             seed,
+            entropy: entropy(),
             caller: request.caller,
             approved: false,
         };
@@ -182,6 +183,7 @@ impl Daemon {
             device: self.clock.device().to_owned(),
             hlc: self.clock.tick(now_ms),
             seed,
+            entropy: entropy(),
             caller: request.caller,
             approved: false,
         };
@@ -491,6 +493,15 @@ fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+// 실패하면 0을 넘기고, 키를 만드는 동작은 0을 보고 거절한다.
+pub(crate) fn entropy() -> registry::Entropy {
+    let mut bytes = Zeroizing::new([0u8; 32]);
+    if getrandom::fill(bytes.as_mut()).is_err() {
+        return registry::Entropy::default();
+    }
+    registry::Entropy::new(*bytes)
 }
 
 fn seed() -> io::Result<[u8; 16]> {

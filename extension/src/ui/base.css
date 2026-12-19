@@ -1,27 +1,5 @@
 @import "./generated/tokens.css";
 
-/* SF Pro는 Apple 기기 밖에서 쓸 수 없어 맥이 아닌 곳에서는 Pretendard GOV로 그린다. */
-@font-face {
-  font-family: "Pretendard GOV";
-  src: url("./fonts/PretendardGOVVariable.woff2") format("woff2-variations");
-  font-weight: 45 920;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Paper Mono";
-  src: url("./fonts/PaperMono-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Paper Mono";
-  src: url("./fonts/PaperMono-Medium.woff2") format("woff2");
-  font-weight: 500 700;
-  font-display: swap;
-}
-
 .vault-root {
   font-family: var(--font-sans);
   font-size: var(--font-body-size);
@@ -295,4 +273,40 @@
 .code {
   font-family: var(--font-mono);
   font-size: var(--font-code-size);
+}
+
+.passkey-picker {
+  width: 320px;
+  box-shadow:
+    0 12px 36px rgb(0 0 0 / 16%),
+    0 1px 3px rgb(0 0 0 / 8%);
+}
+
+.passkey-picker__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-list-item-horizontal);
+  height: var(--size-title-row);
+  padding: 0 var(--space-row-leading);
+  border-bottom: 1px solid var(--color-separator);
+}
+
+.passkey-picker__title {
+  font-size: var(--font-body-strong-size);
+  font-weight: var(--font-body-strong-weight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.passkey-picker__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--space-list-padding) var(--space-list-padding);
+}
+
+.list-row:not([aria-selected="true"]):hover,
+.list-row:not([aria-selected="true"]):focus-visible {
+  background: var(--color-selection);
+  outline: none;
 }
