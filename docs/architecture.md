@@ -341,6 +341,8 @@ Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 �
 | `ProvidesOneTimeCodes`                                                         | OTP                                 | iOS 18 / macOS 15              |
 | `ProvidesTextToInsert`                                                         | 아무 텍스트 필드에 임의 텍스트 삽입 | iOS 18 (macOS 미지원으로 보임) |
 | `SupportsCredentialExchange` + `SupportedCredentialExchangeVersions = ["1.0"]` | 다른 관리자와 가져오기·내보내기     | iOS·macOS 26                   |
+| `SupportsGeneratePasswordCredentials`                                          | 가입 폼 비밀번호 만들기             | iOS 26.2 (macOS 없음)          |
+| `SupportsSavePasswordCredentials`                                              | 폼에 쓴 비밀번호 저장               | iOS 26.2 (macOS 없음)          |
 
 진입점:
 
@@ -385,7 +387,15 @@ Vault의 구현:
 
 OTP([문서](https://developer.apple.com/documentation/authenticationservices/providing-one-time-passcodes-to-autofill)): `ProvidesOneTimeCodes`. `.oneTimeCode` 요청에 `completeOneTimeCodeRequest(using:)`로 같은 도메인 로그인의 TOTP 코드를 돌려준다. 목록은 `prepareOneTimeCodeCredentialList(for:)`. 일부 사이트에서 서비스 식별자가 비거나 분기가 호출되지 않는다는 보고가 있다([포럼 1](https://developer.apple.com/forums/thread/771948), [포럼 2](https://developer.apple.com/forums/thread/782865)).
 
-텍스트 삽입: `ProvidesTextToInsert`, `prepareInterfaceForUserChoosingTextToInsert()`, `completeRequest(withTextToInsert:)`. 필드를 자동 인식하는 기능이 아니라 사용자가 항목과 필드를 고르는 방식이다. macOS에서는 동작하지 않는다는 질문에 Apple이 피드백만 요청했다([포럼](https://developer.apple.com/forums/thread/769017)), 간헐적 실패 보고도 있다([포럼](https://developer.apple.com/forums/thread/776124)). 그래서 macOS의 신분증·계좌·토큰은 유니버설 자동완성 헬퍼와 브라우저 확장이 맡는다. 시스템 API에는 카드·주소·신원을 형식 있게 넘기는 경로가 없어(추측) 웹폼은 브라우저 확장이 칸별로 채운다.
+텍스트 삽입: `ProvidesTextToInsert`, `prepareInterfaceForUserChoosingTextToInsert()`, `completeRequest(withTextToInsert:)`. 필드를 자동 인식하는 기능이 아니라 사용자가 항목과 필드를 고르는 방식이다. macOS에서는 동작하지 않는다는 질문에 Apple이 피드백만 요청했다([포럼](https://developer.apple.com/forums/thread/769017)), 간헐적 실패 보고도 있다([포럼](https://developer.apple.com/forums/thread/776124)). 그래서 macOS의 신분증·계좌·토큰은 유니버설 자동완성 헬퍼와 브라우저 확장이 맡는다.
+
+Vault의 텍스트 삽입: `autofill.provider-texts`가 칸 이름만 담은 목록(항목, 칸 id, 이름, 숨김 여부)을 주고, 사용자가 항목과 칸을 고르면 `autofill.provider-text`(reveal)가 그 칸 값 하나만 넘긴다. 이름·주소·OTP 설정·파일·참조처럼 글자로 넣으면 뜻이 없는 칸은 목록에서 뺀다.
+
+### 7.4.1 가입 폼 비밀번호 만들기와 저장 (iOS 26.2)
+
+`performWithoutUserInteraction(generatePasswordsRequest:)`와 `prepareInterface(for: ASGeneratePasswordsRequest)`는 폼의 `passwordrules`, 확인 칸 규칙, Apple의 사이트 규칙(`passwordRulesFromQuirks`)을 받는다. Vault는 금고를 열지 않고 `vault-ffi`의 `generate_passwords`로 만든다. 규칙 순서는 폼 규칙, 확인 칸 규칙, Apple 사이트 규칙, Vault 사이트 규칙이다. 결과는 강력(`strong`), 특수문자 없는 것(`alphanumeric`, 사이트가 특수문자를 요구하면 빠짐), 단어 묶음(`passphrase`, 사이트 규칙이 없을 때만)이다.
+
+저장은 `performWithoutUserInteractionIfPossible(savePasswordRequest:)`가 열린 금고에서 `autofill.save-login`으로 바로 하고, 잠겨 있으면 `userInteractionRequired`로 넘겨 `prepareInterface(for: ASSavePasswordRequest)`에서 Face ID 뒤에 저장한다. 같은 사이트·아이디 항목이 있으면 비밀번호만 바꾸고 옛 값은 필드 기록에 남는다. 시스템 API에는 카드·주소·신원을 형식 있게 넘기는 경로가 없어(추측) 웹폼은 브라우저 확장이 칸별로 채운다.
 
 ### 7.5 자격 증명 교환 (CXP)
 

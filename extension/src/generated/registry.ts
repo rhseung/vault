@@ -50,6 +50,18 @@ export const OPS = [
     "summary": "Give the system autofill a login's user name and password"
   },
   {
+    "access": "reveal",
+    "id": "autofill.provider-text",
+    "kind": "query",
+    "summary": "Give the system one field's value to insert as text"
+  },
+  {
+    "access": "read",
+    "id": "autofill.provider-texts",
+    "kind": "query",
+    "summary": "List the fields the system can insert as plain text"
+  },
+  {
     "access": "read",
     "id": "autofill.rules",
     "kind": "query",
