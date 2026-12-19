@@ -20,8 +20,11 @@ final class FakeDaemon: DaemonCalling, @unchecked Sendable {
                         "id": .string("i1"), "type": .string("login"), "title": .string("Slack"),
                         "subtitle": .string("test@example.com"), "two_factor": .bool(true),
                     ]),
-                    .object(["id": .string("i3"), "type": .string("login"), "title": .string("Slack"), "subtitle": .string("hyeon@example.com")]),
-                ])
+                    .object([
+                        "id": .string("i3"), "type": .string("login"), "title": .string("Slack"),
+                        "subtitle": .string("hyeon@example.com"),
+                    ]),
+                ]),
             ])
         case "item.list":
             return .object([

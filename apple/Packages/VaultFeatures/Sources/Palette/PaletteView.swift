@@ -158,12 +158,16 @@ struct PaletteRowView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(row.title)
                     .tokenFont(Tokens.Fonts.bodyStrong)
-                    .foregroundStyle(selected ? AnyShapeStyle(.token(Tokens.Colors.onAccent)) : AnyShapeStyle(.token(Tokens.Colors.text)))
+                    .foregroundStyle(
+                        selected ? AnyShapeStyle(.token(Tokens.Colors.onAccent)) : AnyShapeStyle(.token(Tokens.Colors.text))
+                    )
                 if !row.subtitle.isEmpty {
                     Text(row.subtitle)
                         .tokenFont(Tokens.Fonts.secondary)
                         .foregroundStyle(
-                            selected ? AnyShapeStyle(.token(Tokens.Colors.onAccent).opacity(0.8)) : AnyShapeStyle(.token(Tokens.Colors.textSecondary))
+                            selected
+                                ? AnyShapeStyle(.token(Tokens.Colors.onAccent).opacity(0.8))
+                                : AnyShapeStyle(.token(Tokens.Colors.textSecondary))
                         )
                 }
             }
@@ -184,7 +188,11 @@ struct PaletteRowView: View {
     @ViewBuilder private var icon: some View {
         switch row.kind {
         case .item:
-            MonogramIcon(row.title.isEmpty ? "?" : row.title, background: .token(Tokens.Colors.fill), foreground: .token(Tokens.Colors.textSecondary))
+            MonogramIcon(
+                row.title.isEmpty ? "?" : row.title,
+                background: .token(Tokens.Colors.fill),
+                foreground: .token(Tokens.Colors.textSecondary)
+            )
         case .code:
             symbol("timer")
         case .field(_, let concealed):

@@ -198,9 +198,16 @@ public final class PaletteModel {
             let label = field["label"]?.string ?? id
             let concealed = field["concealed"] == .bool(true)
             let shown = field["display"]?.strings.first ?? field["value"]?.string ?? ""
-            guard concealed || !shown.isEmpty, field["kind"]?.string != "recovery-codes", field["kind"]?.string != "passkey" else { return nil }
+            let kind = field["kind"]?.string ?? ""
+            guard concealed || !shown.isEmpty, kind != "recovery-codes", kind != "passkey" else { return nil }
             guard query.isEmpty || label.localizedCaseInsensitiveContains(query) else { return nil }
-            return PaletteRow(item: item, type: type, title: label, subtitle: concealed ? "" : shown, kind: .field(id: id, concealed: concealed))
+            return PaletteRow(
+                item: item,
+                type: type,
+                title: label,
+                subtitle: concealed ? "" : shown,
+                kind: .field(id: id, concealed: concealed)
+            )
         }
         selected = 0
     }
