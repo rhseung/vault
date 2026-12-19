@@ -24,7 +24,7 @@ final class FakeDaemon: DaemonCalling, @unchecked Sendable {
                         "id": .string("i3"), "type": .string("login"), "title": .string("Slack"),
                         "subtitle": .string("hyeon@example.com"),
                     ]),
-                ]),
+                ])
             ])
         case "item.list":
             return .object([
