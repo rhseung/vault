@@ -141,4 +141,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile && pnpm --dir extension run build:safari
       - name: build Mac app
-        run: xcodebuild -project apple/Vault.xcodeproj -target Vault -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
+        run: xcodebuild -project apple/Vault.xcodeproj -scheme Vault -destination 'generic/platform=macOS' -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
