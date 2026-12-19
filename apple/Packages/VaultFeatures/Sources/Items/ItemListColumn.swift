@@ -3,55 +3,24 @@ import SwiftUI
 import VaultKit
 import VaultUI
 
-struct ItemListColumn: View {
+struct ItemListToolbar: View {
     @Bindable var model: ItemsModel
     let staticRendering: Bool
     @FocusState private var searching: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: Tokens.Space.grid * 2) {
-                searchField
-                if staticRendering {
-                    Image(systemName: "plus")
-                        .foregroundStyle(.token(Tokens.Colors.textSecondary))
-                        .frame(width: Tokens.Size.control, height: Tokens.Size.control)
-                        .background(.token(Tokens.Colors.fill), in: Circle())
-                        .accessibilityHidden(true)
-                } else {
-                    NewItemMenu(model: model)
-                }
-            }
-            .padding(.horizontal, Tokens.Space.listItemHorizontal + 2)
-            .frame(height: Tokens.Space.toolbar)
+        HStack(spacing: Tokens.Space.grid * 2) {
+            searchField
             if staticRendering {
-                rows
-                    .padding(.horizontal, Tokens.Space.listPadding + 2)
-                Spacer(minLength: 0)
+                Image(systemName: "plus")
+                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                    .frame(width: Tokens.Size.control, height: Tokens.Size.control)
+                    .accessibilityHidden(true)
             } else {
-                ScrollView {
-                    rows
-                        .padding(.horizontal, Tokens.Space.listPadding + 2)
-                        .padding(.bottom, Tokens.Space.listPadding)
-                }
+                NewItemMenu(model: model)
             }
         }
-    }
-
-    private var rows: some View {
-        LazyVStack(spacing: 0) {
-            ForEach(model.items) { item in
-                Button {
-                    model.selection = item.id
-                } label: {
-                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: model.selection == item.id) {
-                        ItemIcon(type: item.type, title: item.title)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
+        .frame(width: ItemListColumn.width - Tokens.Space.listPadding * 2)
     }
 
     private var searchField: some View {
@@ -81,6 +50,45 @@ struct ItemListColumn: View {
             Button("검색") { searching = true }
                 .keyboardShortcut("f", modifiers: .command)
                 .hidden()
+        }
+    }
+}
+
+struct ItemListColumn: View {
+    static let width: CGFloat = 268
+    @Bindable var model: ItemsModel
+    let staticRendering: Bool
+
+    var body: some View {
+        Group {
+            if staticRendering {
+                VStack(spacing: 0) {
+                    rows
+                    Spacer(minLength: 0)
+                }
+            } else {
+                ScrollView {
+                    rows.padding(.bottom, Tokens.Space.listPadding)
+                }
+            }
+        }
+        .padding(.horizontal, Tokens.Space.listPadding)
+        .padding(.top, Tokens.Space.listPadding)
+    }
+
+    private var rows: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(model.items) { item in
+                Button {
+                    model.selection = item.id
+                } label: {
+                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: model.selection == item.id) {
+                        ItemIcon(type: item.type, title: item.title)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 }
