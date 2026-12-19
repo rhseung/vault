@@ -182,7 +182,7 @@ public struct SidebarRow: View {
         let color = SwiftUI.Color(tint)
         return Image(systemName: systemImage)
             .symbolRenderingMode(.palette)
-            .foregroundStyle(color, color.opacity(0.42), .white)
+            .foregroundStyle(color, color.opacity(0.42))
             .font(.system(size: 15, weight: .medium))
             .frame(width: 20, height: 20)
             .accessibilityHidden(true)
