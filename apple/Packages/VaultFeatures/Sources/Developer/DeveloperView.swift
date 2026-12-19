@@ -57,9 +57,11 @@ public struct DeveloperView: View {
                 }
             }
             ForEach(model.keys) { key in
-                SSHKeyRow(key: key, copyKey: { model.copy(key.publicKeyLine) }) {
-                    model.copy(DeveloperModel.gitSetup(key))
-                }
+                SSHKeyRow(
+                    key: key,
+                    copyKey: { model.copy(key.publicKeyLine) },
+                    copyGitSetup: { model.copy(DeveloperModel.gitSetup(key)) }
+                )
             }
         }
     }
