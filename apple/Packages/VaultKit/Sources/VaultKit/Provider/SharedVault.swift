@@ -14,9 +14,11 @@ public final class SharedVault {
     private let cache: RecordCache
     private let queue: PendingQueue
     private let deviceCopy: DeviceKeyCache
+    private let signals: URL
 
     public init(directory: URL, device: String, deviceCopy: DeviceKeyCache = DeviceKeyCache(allowPasscode: true)) {
         engine = VaultEngine(device: device)
+        signals = directory.appending(path: "signals", directoryHint: .isDirectory)
         cache = RecordCache(directory: directory.appendingPathComponent("Records", isDirectory: true))
         queue = PendingQueue(directory: directory.appending(path: "pending", directoryHint: .isDirectory))
         self.deviceCopy = deviceCopy
@@ -41,6 +43,28 @@ public final class SharedVault {
         }
         // 아직 본 앱이 보내지 못한 확장의 변경도 읽어 둔다.
         queue.peek { item in _ = try? engine.core.receiveItem(record: item) }
+        applySignals()
+    }
+
+    // 사이트의 Signal API 알림은 사용자 상호작용 없이 오므로 금고가 잠겨 있으면 적어 두었다가 다음에 열 때 반영한다.
+    public func report(_ signal: PasskeySignal) {
+        guard engine.isUnlocked else {
+            try? FileManager.default.createDirectory(at: signals, withIntermediateDirectories: true)
+            let file = signals.appending(path: "\(UUID().uuidString).json")
+            try? JSONEncoder().encode(signal).write(to: file, options: .atomic)
+            return
+        }
+        _ = try? run("autofill.passkey-signal", input: signal)
+    }
+
+    private func applySignals() {
+        let files = (try? FileManager.default.contentsOfDirectory(at: signals, includingPropertiesForKeys: nil)) ?? []
+        for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            if let data = try? Data(contentsOf: file), let signal = try? JSONDecoder().decode(PasskeySignal.self, from: data) {
+                _ = try? run("autofill.passkey-signal", input: signal)
+            }
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     public func run(_ op: String, input: some Encodable, approved: Bool = true) throws -> OpResult {
@@ -59,6 +83,38 @@ public final class SharedVault {
             else { return nil }
             return object["id"] as? String
         }
+    }
+}
+
+public struct PasskeySignal: Codable, Equatable, Sendable {
+    public var rpId: String
+    public var signal: String
+    public var credentialId: String?
+    public var userHandle: String?
+    public var credentialIds: [String]?
+    public var name: String?
+    public var displayName: String?
+
+    public static func unknown(rpId: String, credential: Data) -> Self {
+        Self(rpId: rpId, signal: "unknown", credentialId: credential.base64URL)
+    }
+
+    public static func accepted(rpId: String, userHandle: Data, credentials: [Data]) -> Self {
+        Self(rpId: rpId, signal: "accepted", userHandle: userHandle.base64URL, credentialIds: credentials.map(\.base64URL))
+    }
+
+    public static func rename(rpId: String, userHandle: Data, name: String) -> Self {
+        Self(rpId: rpId, signal: "rename", userHandle: userHandle.base64URL, name: name)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case rpId = "rp_id"
+        case signal
+        case credentialId = "credential_id"
+        case userHandle = "user_handle"
+        case credentialIds = "credential_ids"
+        case name
+        case displayName = "display_name"
     }
 }
 

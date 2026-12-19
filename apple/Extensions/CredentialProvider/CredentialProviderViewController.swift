@@ -184,6 +184,32 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         Task { await CredentialIdentities.refresh(from: vault.engine) }
     }
 
+    // MARK: 사이트가 알려 주는 변경(Signal API)
+
+    override func reportUnknownPublicKeyCredential(forRelyingParty relyingParty: String, credentialID: Data) {
+        vault?.report(.unknown(rpId: relyingParty, credential: credentialID))
+        refreshIdentities()
+    }
+
+    override func reportAllAcceptedPublicKeyCredentials(
+        forRelyingParty relyingParty: String,
+        userHandle: Data,
+        acceptedCredentialIDs: [Data]
+    ) {
+        vault?.report(.accepted(rpId: relyingParty, userHandle: userHandle, credentials: acceptedCredentialIDs))
+        refreshIdentities()
+    }
+
+    override func reportPublicKeyCredentialUpdate(forRelyingParty relyingParty: String, userHandle: Data, newName: String) {
+        vault?.report(.rename(rpId: relyingParty, userHandle: userHandle, name: newName))
+        refreshIdentities()
+    }
+
+    private func refreshIdentities() {
+        guard let vault, vault.isOpen else { return }
+        Task { await CredentialIdentities.refresh(from: vault.engine) }
+    }
+
     // MARK: 화면
 
     private func open() throws -> SharedVault {

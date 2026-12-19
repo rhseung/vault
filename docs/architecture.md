@@ -351,6 +351,13 @@ Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 �
 - `prepareInterface(for: ASSavePasswordRequest)`, `performWithoutUserInteraction(generatePasswordsRequest:)`: 비밀번호 저장·생성 요청(도입 버전 문서 미표기).
 - `report…` 메서드 4종: 아이디 변경, 패스키 폐기, 비밀번호 미사용 신호. `ASCredentialUpdater`의 신호로 금고를 최신으로 유지한다.
 
+Vault의 구현:
+
+- 확장은 App Group의 레코드 사본(`Records/`)을 이 기기 사본(Secure Enclave, Touch ID·Apple Watch·기기 암호 중 사용자가 고른 것)으로 열어 읽는다. 확장에서 바뀐 항목(패스키 등록, 서명 카운터)은 봉인해 `pending/`에 넣고, 본 앱이 열릴 때 CloudKit에 보낸다.
+- 비밀번호는 `autofill.provider-password`(reveal), 패스키는 `autofill.passkey-get`·`passkey-create`에 시스템이 준 `client_data_hash`를 넘긴다. 이때 clientDataJSON은 돌려주지 않는다.
+- 목록은 `autofill.provider-identities`로 만들어 금고를 열 때마다 `ASCredentialIdentityStore`를 통째로 바꾼다.
+- 신호(`reportUnknownPublicKeyCredential`, `reportAllAcceptedPublicKeyCredentials`, `reportPublicKeyCredentialUpdate`)는 `autofill.passkey-signal`로 반영한다. 사이트가 버린 키만 든 항목은 휴지통(30일)으로 보내고, 비밀번호도 든 항목은 그대로 둔다. 금고가 잠겨 있으면 App Group `signals/`에 적어 두었다가 다음에 열 때 반영한다.
+
 `ASCredentialIdentityStore`: 아이디와 사이트(비밀번호 제외)를 미리 등록해 두면 QuickType 바와 macOS 자동완성 팝업에 바로 뜬다. 메타데이터는 앱 컨테이너에 저장되고 앱을 지우면 함께 지워진다([Apple Platform Security](https://support.apple.com/guide/security/sec6319ac7b9/web)). 동기화마다 갱신한다.
 
 ### 7.2 기본 제공자 되기 (Apple 암호 대체)

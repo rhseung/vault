@@ -400,4 +400,43 @@ mod tests {
                 .is_err()
         );
     }
+
+    #[test]
+    fn follows_what_the_site_reports() -> R {
+        let mut state = State::default();
+        let a = create(&mut state, "a", 21)?;
+        create(&mut state, "b", 22)?;
+        let a_id = a["credential"]["id"].as_str().ok_or("id")?.to_owned();
+
+        let renamed = super::super::passkey_signal::SPEC
+            .run(
+                &state,
+                json!({ "rp_id": "example.com", "signal": "rename", "user_handle": b64(b"b"), "name": "bee" }),
+                &env(false, 23),
+            )
+            .map_err(|e| e.to_string())?;
+        for effect in &renamed.effects {
+            state.apply(effect);
+        }
+        assert_eq!(renamed.output["renamed"].as_array().map(Vec::len), Some(1));
+        assert!(passkeys(&state, "example.com").any(|(_, s)| s.username == "bee"));
+
+        let gone = super::super::passkey_signal::SPEC
+            .run(
+                &state,
+                json!({ "rp_id": "example.com", "signal": "unknown", "credential_id": a_id }),
+                &env(false, 24),
+            )
+            .map_err(|e| e.to_string())?;
+        for effect in &gone.effects {
+            state.apply(effect);
+        }
+        assert_eq!(gone.output["trashed"].as_array().map(Vec::len), Some(1));
+        let live: Vec<String> = passkeys(&state, "example.com")
+            .filter(|(item, _)| item.trashed_ms.is_none())
+            .map(|(_, s)| s.username)
+            .collect();
+        assert_eq!(live, ["bee"]);
+        Ok(())
+    }
 }
