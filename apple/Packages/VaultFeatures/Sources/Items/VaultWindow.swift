@@ -39,10 +39,10 @@ struct VaultSidebar: View {
 
     var body: some View {
         SidebarColumn {
-            row("모든 항목", systemImage: "square.grid.2x2", count: model.allCount, filter: .all)
+            row("모든 항목", systemImage: "square.grid.2x2", tint: Self.allTint, count: model.allCount, filter: .all)
             SidebarSection("종류")
             ForEach(ItemCategory.allCases, id: \.self) { category in
-                row(category.title, systemImage: category.systemImage, count: nil, filter: .category(category))
+                row(category.title, systemImage: category.systemImage, tint: Self.tint(category), count: nil, filter: .category(category))
             }
             if !model.tags.isEmpty {
                 SidebarSection("태그")
@@ -56,11 +56,34 @@ struct VaultSidebar: View {
         }
     }
 
-    private func row(_ title: String, systemImage: String, count: Int?, filter: ItemFilter) -> some View {
+    private static let allTint = solid("#1F8A6B")
+
+    private static func tint(_ category: ItemCategory) -> Token.Color {
+        switch category {
+        case .login: solid("#4C6EF5")
+        case .payment: solid("#F06A28")
+        case .identity: solid("#9B5DE5")
+        case .developer: solid("#475569")
+        case .wifi: solid("#12A4D9")
+        case .note: solid("#B7852B")
+        }
+    }
+
+    private static func solid(_ hex: String) -> Token.Color {
+        Token.Color(light: hex, dark: hex)
+    }
+
+    private func row(
+        _ title: String,
+        systemImage: String,
+        tint: Token.Color = SidebarRow.fallbackTint,
+        count: Int?,
+        filter: ItemFilter
+    ) -> some View {
         Button {
             model.filter = filter
         } label: {
-            SidebarRow(title, systemImage: systemImage, count: count, selected: model.filter == filter)
+            SidebarRow(title, systemImage: systemImage, tint: tint, count: count, selected: model.filter == filter)
         }
         .buttonStyle(.plain)
     }

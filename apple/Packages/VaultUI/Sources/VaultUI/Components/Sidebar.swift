@@ -133,22 +133,29 @@ public struct SidebarSection: View {
 public struct SidebarRow: View {
     private let title: String
     private let systemImage: String
+    private let tint: Token.Color
     private let count: Int?
     private let selected: Bool
 
-    public init(_ title: String, systemImage: String, count: Int? = nil, selected: Bool = false) {
+    public static let fallbackTint = Token.Color(light: "#8A857C", dark: "#8A857C")
+
+    public init(
+        _ title: String,
+        systemImage: String,
+        tint: Token.Color = SidebarRow.fallbackTint,
+        count: Int? = nil,
+        selected: Bool = false
+    ) {
         self.title = title
         self.systemImage = systemImage
+        self.tint = tint
         self.count = count
         self.selected = selected
     }
 
     public var body: some View {
         HStack(spacing: Tokens.Space.listItemHorizontal) {
-            Image(systemName: systemImage)
-                .foregroundStyle(.token(selected ? Tokens.Colors.accent : Tokens.Colors.textSecondary))
-                .frame(width: 16)
-                .accessibilityHidden(true)
+            tile
             Text(title)
                 .tokenFont(selected ? Tokens.Fonts.bodyStrong : Tokens.Fonts.body)
                 .foregroundStyle(.token(selected ? Tokens.Colors.accentText : Tokens.Colors.text))
@@ -161,14 +168,27 @@ public struct SidebarRow: View {
             }
         }
         .lineLimit(1)
-        .padding(.horizontal, Tokens.Space.listItemHorizontal)
+        .padding(.horizontal, 6)
         .frame(height: Tokens.Size.sidebarRow)
         .background(
             selected ? AnyShapeStyle(.token(Tokens.Colors.sidebarSelection)) : AnyShapeStyle(.clear),
-            in: RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous)
+            in: RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
         )
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var tile: some View {
+        let color = SwiftUI.Color(tint)
+        return Image(systemName: systemImage)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 22, height: 22)
+            .background(
+                LinearGradient(colors: [color.opacity(0.9), color], startPoint: .top, endPoint: .bottom),
+                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+            )
+            .accessibilityHidden(true)
     }
 }
