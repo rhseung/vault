@@ -63,7 +63,7 @@ public final class ApprovalRelay {
             waiting.insert(id)
             let asked = Date(timeIntervalSince1970: (record["at_ms"]?.number ?? 0) / 1000)
             guard !uploaded.contains(id), now().timeIntervalSince(asked) >= delay else { continue }
-            let json = String(decoding: try JSONEncoder().encode(record), as: UTF8.self)
+            let json = String(bytes: try JSONEncoder().encode(record), encoding: .utf8) ?? ""
             try await cloud.upload(id: id, sealed: try seal(json))
             uploaded.insert(id)
         }

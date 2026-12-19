@@ -6,15 +6,15 @@ import Testing
 private final class FakeCloud: ApprovalCloud, @unchecked Sendable {
     var records: [String: (sealed: Data, answer: Data?)] = [:]
 
-    func upload(id: String, sealed: Data) async throws { records[id] = (sealed, nil) }
+    func upload(id: String, sealed: Data) throws { records[id] = (sealed, nil) }
 
-    func stored() async throws -> [StoredApproval] {
+    func stored() throws -> [StoredApproval] {
         records.map { StoredApproval(id: $0.key, sealed: $0.value.sealed, answer: $0.value.answer) }
     }
 
-    func answer(id: String, with answer: Data) async throws { records[id]?.answer = answer }
+    func answer(id: String, with answer: Data) throws { records[id]?.answer = answer }
 
-    func remove(ids: [String]) async throws {
+    func remove(ids: [String]) throws {
         for id in ids { records[id] = nil }
     }
 }
@@ -23,7 +23,7 @@ private final class FakeDaemon: DaemonCalling, @unchecked Sendable {
     var pending: [JSONValue] = []
     var decided: [JSONValue] = []
 
-    func call(_ op: String, input: JSONValue) async throws -> JSONValue {
+    func call(_ op: String, input: JSONValue) throws -> JSONValue {
         switch op {
         case "daemon.remote-records": return .object(["records": .array(pending)])
         case "daemon.decide-remote":
@@ -68,7 +68,7 @@ struct RemoteApprovalTests {
 
         let responder = ApprovalResponder(
             cloud: cloud,
-            open: { _, sealed in String(decoding: sealed, as: UTF8.self) },
+            open: { _, sealed in String(bytes: sealed, encoding: .utf8) ?? "" },
             device: "phone",
             signingKey: { Data(repeating: 7, count: 32) },
             now: { clock }
