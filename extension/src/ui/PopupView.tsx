@@ -102,7 +102,13 @@ export function PopupView({ state, onUnlock, onLock, onCopy }: PopupViewProps) {
                 key={item.id}
                 title={item.title}
                 {...(item.subtitle === undefined ? {} : { subtitle: item.subtitle })}
-                icon={<Monogram text={item.title} background="var(--color-accent)" />}
+                icon={
+                  <Monogram
+                    text={item.title}
+                    background="var(--color-fill)"
+                    foreground="var(--color-text-secondary)"
+                  />
+                }
               />
             ))}
           </ListSurface>
