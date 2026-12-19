@@ -19,7 +19,10 @@ public struct BrowserBridge: Sendable {
     }
 
     public func handle(_ message: Data) -> Data {
-        let route = browserRoute(message: String(decoding: message, as: UTF8.self))
+        guard let text = String(bytes: message, encoding: .utf8) else {
+            return Self.error("input", "message is not UTF-8")
+        }
+        let route = browserRoute(message: text)
         if let reply = route.reply {
             return Data(reply.utf8)
         }
