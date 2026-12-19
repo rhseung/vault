@@ -33,8 +33,8 @@ private final class FakeDaemon: DaemonCalling, @unchecked Sendable {
         }
     }
 
-    func callApproved(_ op: String, input: JSONValue, timeout: Duration) async throws -> JSONValue {
-        try await call(op, input: input)
+    func callApproved(_ op: String, input: JSONValue, timeout: Duration) throws -> JSONValue {
+        try call(op, input: input)
     }
 }
 
