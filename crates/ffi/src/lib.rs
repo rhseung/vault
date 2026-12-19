@@ -6,7 +6,11 @@ use vault_core::model::{Clock, Effect, Item, State};
 use vault_core::registry::{self, Caller, Env, FieldSpec, ItemTypeSpec, OpError, OpKind};
 use vault_core::sync::record::RecordType;
 
+mod backup;
+mod cxp;
+mod recovery;
 mod sync;
+mod two_factor;
 
 uniffi::setup_scaffolding!();
 

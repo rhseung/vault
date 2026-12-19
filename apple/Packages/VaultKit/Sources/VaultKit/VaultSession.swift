@@ -1,0 +1,180 @@
+#if !os(watchOS)
+import CloudKit
+import Foundation
+import Observation
+import Security
+
+public enum VaultSessionError: Error, Equatable {
+    case noAccount
+    case noRootKey
+    case noKeyBundle
+    case cancelled
+}
+
+// 금고를 여는 순서(architecture.md 3.4).
+// 1. 이 기기의 Secure Enclave 사본이 있으면 생체 인증으로 열고 끝낸다. 동기화 키체인은 건드리지 않는다.
+// 2. 없으면 iCloud 키체인의 루트 키로 KeyBundle을 열고, 그 자리에서 사본을 만든다.
+// 3. 루트 키도 KeyBundle도 없으면 noAccount를 던진다. 새 기기에서 키체인 동기화가 늦게 와도 계정을 새로 만들지 않도록
+//    계정 만들기는 사람이 누를 때만 한다.
+@MainActor
+@Observable
+public final class VaultSession {
+    public let engine: VaultEngine
+    public let lock: VaultLock
+    public private(set) var needsRecovery = false
+    public private(set) var needsAccount = false
+
+    private let account: String
+    private let rootKeys: RootKeyStore
+    private let deviceCopy: DeviceKeyCache
+    private let bundles: KeyBundleFile
+    private let cloud: KeyBundleCloud?
+    private let onUnlock: @MainActor (VaultEngine) async -> Void
+
+    public init(
+        engine: VaultEngine,
+        lock: VaultLock = VaultLock(),
+        account: String,
+        rootKeys: RootKeyStore = RootKeyStore(),
+        deviceCopy: DeviceKeyCache = DeviceKeyCache(allowPasscode: true),
+        bundles: KeyBundleFile,
+        cloud: KeyBundleCloud? = nil,
+        onUnlock: @escaping @MainActor (VaultEngine) async -> Void = { _ in }
+    ) {
+        self.engine = engine
+        self.lock = lock
+        self.account = account
+        self.rootKeys = rootKeys
+        self.deviceCopy = deviceCopy
+        self.bundles = bundles
+        self.cloud = cloud
+        self.onUnlock = onUnlock
+    }
+
+    public func unlock(reason: String) async throws {
+        if deviceCopy.exists {
+            // 사본이 있는데 생체 인증이 취소되면 여기서 멈춘다. 루트 키로 넘어가면 생체 인증을 건너뛰게 된다.
+            guard let copy = try? deviceCopy.open(reason: reason) else { throw VaultSessionError.cancelled }
+            try engine.unlockWithDeviceCopy(copy)
+        } else {
+            try await openWithRootKey()
+        }
+        needsRecovery = false
+        needsAccount = false
+        await onUnlock(engine)
+        lock.unlocked()
+    }
+
+    public func createAccount() async throws {
+        guard try rootKeys.load() == nil, try bundles.load() == nil, try await cloud?.fetch() == nil else {
+            throw VaultSessionError.cancelled
+        }
+        let root = try Self.newRootKey()
+        try rootKeys.save(root)
+        let sealed = try engine.createAccount(rootKey: root, account: account)
+        try bundles.save(sealed)
+        try await cloud?.save(sealed)
+        try deviceCopy.store(try engine.deviceCopy())
+        needsAccount = false
+        await onUnlock(engine)
+        lock.unlocked()
+    }
+
+    // 금고 키를 바꾸면 새 KeyBundle을 CloudKit과 이 기기에 저장하고 사본도 새로 만든다.
+    public func saveRotatedBundle(_ sealed: Data) async throws {
+        try await cloud?.save(sealed)
+        try bundles.save(sealed)
+        try deviceCopy.store(try engine.deviceCopy())
+    }
+
+    public func lockNow() {
+        try? engine.lock()
+        lock.lock()
+    }
+
+    // 다른 기기에서 키를 바꾸거나 복구 키로 루트 키를 되찾으면 사본을 다시 만든다.
+    public func forgetDeviceCopy() throws {
+        try deviceCopy.reset()
+    }
+
+    private func openWithRootKey() async throws {
+        let root = try rootKeys.load()
+        var bundle = try bundles.load()
+        if bundle == nil, let fetched = try await cloud?.fetch() {
+            try bundles.save(fetched)
+            bundle = fetched
+        }
+        switch (root, bundle) {
+        case (let root?, let bundle?):
+            try engine.unlock(rootKey: root, account: account, bundle: bundle)
+        case (nil, nil):
+            needsAccount = true
+            throw VaultSessionError.noAccount
+        case (nil, _?):
+            needsRecovery = true
+            throw VaultSessionError.noRootKey
+        case (_?, nil):
+            throw VaultSessionError.noKeyBundle
+        }
+        try deviceCopy.store(try engine.deviceCopy())
+    }
+
+    private static func newRootKey() throws -> Data {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            throw VaultEngineError.entropy
+        }
+        return Data(bytes)
+    }
+}
+
+// 봉인된 KeyBundle의 이 기기 사본. CloudKit의 KeyBundle 레코드를 받으면 여기에 덮어쓴다.
+public struct KeyBundleFile: Sendable {
+    private let url: URL
+
+    public init(directory: URL) {
+        url = directory.appendingPathComponent("KeyBundle.sealed")
+    }
+
+    public init?(appGroup: String) {
+        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else { return nil }
+        self.init(directory: container)
+    }
+
+    public func load() throws -> Data? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try Data(contentsOf: url)
+    }
+
+    public func save(_ sealed: Data) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try sealed.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+}
+// KeyBundle 레코드는 계정에 하나다. 기본 존에 고정 이름으로 둔다.
+public actor KeyBundleCloud {
+    private static var recordID: CKRecord.ID { CKRecord.ID(recordName: "keybundle") }
+    private let database: CKDatabase
+
+    public init(container: CKContainer) {
+        database = container.privateCloudDatabase
+    }
+
+    public func fetch() async throws -> Data? {
+        do {
+            let record = try await database.record(for: Self.recordID)
+            return record["sealed"] as? Data
+        } catch let error as CKError where error.code == .unknownItem {
+            return nil
+        }
+    }
+
+    public func save(_ sealed: Data) async throws {
+        let existing = try? await database.record(for: Self.recordID)
+        let record = existing ?? CKRecord(recordType: CloudKitSchema.RecordType.keyBundle.rawValue, recordID: Self.recordID)
+        record["layout"] = 2 as NSNumber
+        record["sealed"] = sealed as NSData
+        _ = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+    }
+}
+#endif

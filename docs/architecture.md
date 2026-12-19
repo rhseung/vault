@@ -93,7 +93,7 @@ UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레�
 - **루트 키**는 계정을 처음 만들 때 첫 기기에서 OS 난수(`getrandom`)로 만든다. 이것 하나만 있으면 금고 전체를 연다.
 - **금고 키**를 루트 키와 분리한 이유: 가족·팀 금고를 공유할 때 금고 키만 남에게 주고 루트 키는 주지 않는다. 금고를 나갈 때 그 금고 키만 바꾼다.
 - **항목 키**를 둔 이유: 항목을 다른 금고로 옮길 때 내용은 그대로 두고 항목 키만 새 금고 키로 다시 감싼다. 첨부파일이 큰 항목도 이동이 싸다.
-- **용도 분리**: HKDF-SHA256, salt 없음. KBK는 info `vault/v1/keybundle`, 첨부파일 키는 항목 키에서 info `vault/v1/attachment/<첨부파일 ID>`. KeyBundle 평문은 범용 직렬화기를 거치지 않고 `배치 판 | X25519 비밀 | Ed25519 비밀 | 금고 수 | (ID 길이, ID, 금고 키)*`로 직접 써서 지울 수 있는 버퍼에만 둔다. AAD의 금고 자리에는 계정 ID, 레코드 자리에는 `keybundle`을 넣는다.
+- **용도 분리**: HKDF-SHA256, salt 없음. KBK는 info `vault/v1/keybundle`, 첨부파일 키는 항목 키에서 info `vault/v1/attachment/<첨부파일 ID>`. KeyBundle 평문은 범용 직렬화기를 거치지 않고 `배치 판 | X25519 비밀 | Ed25519 비밀 | 금고 수 | (ID 길이, ID, 금고 키)* | 옛 키 수 | (ID 길이, ID, 교체 시각, 금고 키)*`로 직접 써서 지울 수 있는 버퍼에만 둔다. AAD의 금고 자리에는 계정 ID, 레코드 자리에는 `keybundle`을 넣는다.
 - **계정 키 쌍**: X25519(공유받을 때 금고 키를 받는 용도)와 Ed25519(승인 요청, 공유 초대에 서명). 공개키는 평문 레코드로 둔다.
 
 ### 3.3 암호와 형식
@@ -113,6 +113,9 @@ Argon2id는 사람이 고른 비밀이 생길 때만 쓴다. 지금 설계에서
 2. 루트 키로 KeyBundle을 풀어 금고 키를 얻는다.
 3. 금고 키 묶음을 기기의 Secure Enclave P-256 키로 감싸 로컬 키체인(`ThisDeviceOnly`)에 두고 접근 제어 `.biometryCurrentSet`(또는 `.userPresence`로 기기 암호 허용)을 건다.
 4. 이후 잠금 해제는 Face ID, Touch ID, 기기 암호 중 하나다. 앱과 자동완성 확장은 App Group과 공유 키체인 그룹으로 같은 캐시와 키에 접근한다.
+5. 봉인된 KeyBundle은 CloudKit 개인 DB 기본 존의 `KeyBundle` 레코드(이름 `keybundle`) 하나다. 기기는 받은 것을 App Group 폴더에 `KeyBundle.sealed`로 두고, 금고 키를 바꾸면 둘 다 덮어쓰고 사본도 새로 만든다.
+
+구현(`VaultSession`): 사본이 있으면 생체 인증으로만 연다. 이때 인증을 취소하면 거기서 멈추고 루트 키 경로로 넘어가지 않는다(넘어가면 생체 인증을 건너뛰게 된다). 사본이 없을 때만 루트 키로 연다. 루트 키도 KeyBundle도 없으면 새 계정을 자동으로 만들지 않고 "새 금고 만들기"를 보인다. 새 기기에서 키체인 동기화가 늦게 오는 동안 다른 계정이 생기는 것을 막기 위해서다. 맥의 사본은 `.userPresence`로 감싸 Touch ID, Apple Watch, 기기 암호로 열린다.
 
 (추측) iCloud 동기화 키체인 항목에는 생체 인증 접근 제어를 걸 수 없다(`kSecAttrSynchronizable`은 `ThisDeviceOnly`와 `SecAccessControl`을 함께 못 씀). 그래서 동기화되는 루트 키는 `AfterFirstUnlock`으로 두고, 앱은 루트 키를 처음 한 번만 읽어 3번의 생체 인증 사본을 만든다. 평소 열 때는 동기화 항목을 건드리지 않는다.
 
@@ -164,6 +167,13 @@ Argon2id는 사람이 고른 비밀이 생길 때만 쓴다. 지금 설계에서
 ### 4.4 금고 키 교체
 
 기기를 잃었거나 공유 구성원이 나갔을 때 쓴다. 새 금고 키를 만들고, 모든 항목 키를 새로 만들어 내용을 다시 암호화한다. 항목 키만 다시 감싸면 잃은 기기에 남은 옛 항목 키로 여전히 풀 수 있어서다. 개인 금고 크기(수천 항목)면 몇 초 안에 끝난다(추측).
+
+순서:
+
+1. 교체하는 기기는 먼저 CloudKit 변경을 모두 받아 최신 판에서 시작한다.
+2. 코어가 새 금고 키와 새 항목 키로 모든 `Item`과 `Device` 레코드를 봉인한다. 다 봉인한 뒤에야 메모리의 키 묶음을 바꾸므로 중간에 실패하면 아무것도 바뀌지 않는다.
+3. 바뀐 `KeyBundle`을 먼저 저장하고, 그다음 레코드를 보낸다. 레코드가 먼저 가면 묶음을 아직 못 받은 기기가 새 레코드를 열지 못한다.
+4. 옛 금고 키는 `KeyBundle` 안에 교체 시각과 함께 30일 남긴다(배치 판 2). 교체를 모르고 옛 키로 봉인한 다른 기기의 레코드가 와도 받는 쪽이 옛 키로 열어 합친 뒤 새 키로 다시 올린다. 30일이 지나면 옛 키를 버린다.
 
 ## 5. 데이터 모델
 
@@ -366,6 +376,8 @@ Apple 플랫폼 동작([Export](https://developer.apple.com/documentation/authen
 
 구현: 확장 Info.plist에 `SupportsCredentialExchange`, `SupportedCredentialExchangeVersions = ["1.0"]`, 앱 Info.plist `NSUserActivityTypes`에 `ASCredentialExchangeActivityType`. 받은 데이터를 미리보기, 중복 처리 후 기기에서 암호화해 CloudKit으로 보낸다. iOS 26 초기에는 Apple 암호의 내보내기 목록에 서드파티 앱이 안 뜨는 버그가 있었고 26.4에서 고쳐졌다고 한다([포럼](https://developer.apple.com/forums/thread/819382)). Bitwarden이 iOS 26에서 구현해 참고할 수 있다([보도자료](https://www.businesswire.com/news/home/20250915119188/en)). Apple이 밝힌 CXP 범위는 비밀번호, 패스키, 인증 코드이고 Wi-Fi는 언급이 없다([9to5Mac](https://9to5mac.com/2025/06/13/ios-26-passkeys-password-transfer/)). macOS 26 암호 앱의 CXP 내보내기 여부는 확인하지 못했다.
 
+변환은 `vault-core`가 맡는다(`import::cxf`). 받을 때는 `ASExportedCredentialData.accounts`를 CXF JSON(날짜는 1970년 기준 초)으로 인코딩해 코어에 넘기면 가져오기 초안이 되고, 파일 가져오기와 같은 미리보기·중복 합치기(`import.preview`, `import.apply`)를 탄다. CXF 모음(collection)은 경로를 `/`로 이은 태그가 된다. 내보낼 때는 코어가 휴지통 밖 항목 전부를 CXF 계정 하나로 만들고 앱이 `ASImportableAccount`로 디코딩해 넘긴다. 받을 앱을 고른 뒤에야 값을 만든다.
+
 출처별 경로:
 
 | 출처        | 권장 경로                                           | 패스키               | 그 밖                                                            |
@@ -387,7 +399,8 @@ Apple 플랫폼 동작([Export](https://developer.apple.com/documentation/authen
 - 우리가 추가한 네트워크는 Vault를 지우면 함께 사라지므로 "한 번만 연결"을 기본으로 둔다.
 - `getConfiguredSSIDs`는 Vault가 추가한 네트워크만 돌려준다.
 - 금고 안에만 있는 항목은 누르기 전까지 자동 연결되지 않는다.
-- Mac 일괄 가져오기: iCloud 키체인으로 iPhone의 Wi-Fi도 Mac에 있다. 알려진 네트워크 목록에서 고른 것만 읽는다. (추측) 네트워크마다 관리자 암호를 물을 가능성이 크다. 목록 API와 위치 권한 필요 여부는 구현 때 확인.
+- Mac 일괄 가져오기: iCloud 키체인으로 iPhone의 Wi-Fi도 Mac에 있다. 목록은 `CWInterface.configuration().networkProfiles`이고, macOS 14부터 SSID를 읽으려면 위치 권한이 필요하다(앱 Info.plist `NSLocationUsageDescription`). 고른 네트워크만 `CWKeychainFindWiFiPassword(.system, …)`로 읽는다. 네트워크마다 관리자 암호를 묻는다(추측, 실기기 확인).
+- 저장: 키체인에서 읽은 것과 `WIFI:` QR은 `item.wifi-import` 하나로 들어간다. 같은 SSID의 Wi-Fi 항목이 있으면 그 항목의 암호, 보안 방식, 숨김 여부만 고치고 장소와 메모는 그대로 둔다. 공유용 QR 문자열은 `item.wifi-qr`(reveal)가 만든다.
 - iPhone: Apple 암호 앱의 '네트워크 QR 코드 보기'를 스캔([MacRumors](https://www.macrumors.com/how-to/share-wi-fi-passwords-with-qr-code-ios)). 같은 형식의 QR을 Vault가 만들어 공유한다.
 
 ### 7.7 macOS 유니버설 자동완성의 플랫폼 조건

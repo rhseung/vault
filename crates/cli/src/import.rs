@@ -180,7 +180,7 @@ fn report(format: &Format, path: &str, applied: &Value, skipped: &[Value]) -> Ex
     ExitCode::SUCCESS
 }
 
-fn call(socket: &mut Socket, op: &str, input: Value) -> Result<Value, ExitCode> {
+pub(crate) fn call(socket: &mut Socket, op: &str, input: Value) -> Result<Value, ExitCode> {
     let request = Request {
         op: op.into(),
         input,

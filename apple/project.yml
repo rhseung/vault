@@ -32,12 +32,16 @@ targets:
       properties:
         CFBundleDisplayName: Vault
         LSApplicationCategoryType: public.app-category.productivity
+        NSUserActivityTypes: [ASCredentialExchangeActivityType]
+        NSLocationUsageDescription: 저장된 Wi-Fi 이름을 읽으려면 위치 접근이 필요합니다.
     entitlements:
       path: Apps/Mac/Vault.entitlements
       properties:
         com.apple.developer.icloud-container-identifiers: [iCloud.me.rhseung.vault]
         com.apple.developer.icloud-services: [CloudKit]
         com.apple.developer.aps-environment: development
+        com.apple.security.application-groups: [group.me.rhseung.vault]
+        keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault
@@ -50,6 +54,7 @@ targets:
       - package: VaultFeatures
         product: Items
       - package: VaultUI
+      - package: VaultKit
       - target: CredentialProvider_macOS
       - target: SafariWebExtension
       - target: AutofillHelper
@@ -68,12 +73,16 @@ targets:
         CFBundleDisplayName: Vault
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
+        NSUserActivityTypes: [ASCredentialExchangeActivityType]
     entitlements:
       path: Apps/iOS/Vault.entitlements
       properties:
         com.apple.developer.icloud-container-identifiers: [iCloud.me.rhseung.vault]
         com.apple.developer.icloud-services: [CloudKit]
         aps-environment: development
+        com.apple.developer.networking.HotspotConfiguration: true
+        com.apple.security.application-groups: [group.me.rhseung.vault]
+        keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault
@@ -113,6 +122,14 @@ targets:
               ProvidesPasswords: true
               ProvidesPasskeys: true
               ProvidesOneTimeCodes: true
+              SupportsCredentialExchange: true
+              SupportedCredentialExchangeVersions: ["1.0"]
+    entitlements:
+      path: Extensions/CredentialProvider/CredentialProvider-${platform}.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: [group.me.rhseung.vault]
+        keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.credential-provider
