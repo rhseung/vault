@@ -56,7 +56,7 @@
   --space-list-gap: 4px;
   --space-list-item-horizontal: 8px;
   --space-list-item-vertical: 6px;
-  --space-list-padding: 4px;
+  --space-list-padding: 6px;
   --space-row: 52px;
   --space-row-action-gap: 2px;
   --space-row-label-gap: 2px;
@@ -83,7 +83,7 @@
   --radius-card: 12px;
   --radius-field: 8px;
   --radius-list-icon: 7px;
-  --radius-list-item: 8px;
+  --radius-list-item: 6px;
   --radius-menu-item: 6px;
   --radius-panel: 14px;
   --radius-sidebar: 10px;
