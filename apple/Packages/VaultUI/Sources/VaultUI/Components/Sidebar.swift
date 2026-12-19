@@ -15,10 +15,13 @@ public struct FloatingSidebar<Content: View>: View {
         .padding(.horizontal, Tokens.Space.listPadding)
         .frame(width: Tokens.Size.sidebar, alignment: .topLeading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(.token(Tokens.Colors.sidebar), in: shape)
+        .background {
+            shape
+                .fill(.token(Tokens.Colors.sidebar))
+                .shadow(color: .black.opacity(0.05), radius: 9, y: 6)
+                .shadow(color: .black.opacity(0.06), radius: 1.5, y: 1)
+        }
         .overlay(shape.strokeBorder(.token(Tokens.Colors.sidebarEdge)))
-        .shadow(color: .black.opacity(0.05), radius: 9, y: 6)
-        .shadow(color: .black.opacity(0.06), radius: 1.5, y: 1)
         .padding(Tokens.Space.listItemHorizontal)
     }
 }
