@@ -11,7 +11,7 @@ public struct SidebarColumn<Content: View>: View {
         VStack(alignment: .leading, spacing: 2) {
             content
         }
-        .padding(.horizontal, Tokens.Space.listPadding)
+        .padding(.horizontal, Tokens.Size.panelInset)
         .frame(width: Tokens.Size.sidebar, alignment: .topLeading)
         .frame(maxHeight: .infinity, alignment: .top)
     }
@@ -42,7 +42,7 @@ public struct GlassWindow<Sidebar: View, Toolbar: View, Content: View>: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.windowInner, style: .continuous)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 titleLead
@@ -171,7 +171,7 @@ public struct SidebarRow: View {
         .frame(height: Tokens.Size.sidebarRow)
         .background(
             selected ? AnyShapeStyle(.token(Tokens.Colors.sidebarSelection)) : AnyShapeStyle(.clear),
-            in: RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
+            in: RoundedRectangle(cornerRadius: Tokens.Radius.windowInner, style: .continuous)
         )
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
