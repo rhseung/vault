@@ -1,0 +1,208 @@
+#if os(macOS)
+import Foundation
+import Observation
+import VaultKit
+
+public struct PaletteRow: Identifiable, Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case item
+        case code
+        case field(id: String, concealed: Bool)
+    }
+
+    public let id: String
+    public let item: String
+    public let type: String
+    public let title: String
+    public let subtitle: String
+    public let kind: Kind
+
+    public init(item: String, type: String, title: String, subtitle: String, kind: Kind) {
+        switch kind {
+        case .item: id = item
+        case .code: id = "\(item)#otp"
+        case .field(let field, _): id = "\(item)/\(field)"
+        }
+        self.item = item
+        self.type = type
+        self.title = title
+        self.subtitle = subtitle
+        self.kind = kind
+    }
+}
+
+public enum PaletteChoice: Equatable, Sendable {
+    // 받은 fill을 universal-values에 그대로 넘긴다.
+    // remember면 이 앱에 이 항목을 기억해 다음부터 바로 채운다.
+    case fill(item: String, fill: [String: JSONValue], remember: Bool = false)
+    case copy(item: String, fill: [String: JSONValue])
+    case show(item: String, fill: [String: JSONValue], label: String)
+}
+
+public enum PaletteKey: Equatable, Sendable {
+    case up, down, enter, optionEnter, commandEnter, copy, right, left, large
+}
+
+@MainActor
+@Observable
+public final class PaletteModel {
+    public var query = "" {
+        didSet { if query != oldValue { refresh() } }
+    }
+    public private(set) var rows: [PaletteRow] = []
+    public var selected = 0
+    public private(set) var opened: (item: String, title: String)?
+
+    private let daemon: DaemonCalling
+    private let choose: @MainActor (PaletteChoice) -> Void
+    private var task: Task<Void, Never>?
+    private var preset: [PaletteRow]?
+
+    public init(daemon: DaemonCalling, choose: @escaping @MainActor (PaletteChoice) -> Void) {
+        self.daemon = daemon
+        self.choose = choose
+    }
+
+    // 유니버설 자동완성이 후보를 여럿 찾으면 그 후보로 팔레트를 연다.
+    public func present(candidates: [FillCandidate]) {
+        preset = candidates.map { PaletteRow(item: $0.id, type: "login", title: $0.title, subtitle: $0.subtitle, kind: .item) }
+        opened = nil
+        query = ""
+        rows = preset ?? []
+        selected = 0
+    }
+
+    public func reset() {
+        preset = nil
+        opened = nil
+        query = ""
+        refresh()
+    }
+
+    // 유니버설 자동완성 후보로 열렸을 때만 이 앱에 기억할 수 있다.
+    public var linking: Bool { preset != nil && opened == nil }
+
+    public var current: PaletteRow? {
+        rows.indices.contains(selected) ? rows[selected] : nil
+    }
+
+    @discardableResult
+    public func press(_ key: PaletteKey) -> Bool {
+        switch key {
+        case .up: selected = max(0, selected - 1)
+        case .down: selected = min(max(rows.count - 1, 0), selected + 1)
+        case .left:
+            guard opened != nil else { return false }
+            opened = nil
+            query = ""
+            refresh()
+        case .right:
+            guard let row = current, row.kind == .item else { return false }
+            open(row)
+        case .enter: return act(on: current)
+        case .commandEnter:
+            guard linking, let row = current, let fill = Self.fill(for: row, copying: false) else { return false }
+            choose(.fill(item: row.item, fill: fill, remember: true))
+        case .optionEnter:
+            guard let row = current else { return false }
+            choose(.fill(item: row.item, fill: ["fill": .string("one-time-code")]))
+        case .copy:
+            guard let row = current, let fill = Self.fill(for: row, copying: true) else { return false }
+            choose(.copy(item: row.item, fill: fill))
+        case .large:
+            guard let row = current, let fill = Self.fill(for: row, copying: true) else { return false }
+            choose(.show(item: row.item, fill: fill, label: Self.label(row)))
+        }
+        return true
+    }
+
+    public func pick(_ row: PaletteRow) {
+        selected = rows.firstIndex(of: row) ?? selected
+        act(on: row)
+    }
+
+    @discardableResult
+    private func act(on row: PaletteRow?) -> Bool {
+        guard let row else { return false }
+        if row.kind == .item, row.type != "login" {
+            open(row)
+            return true
+        }
+        guard let fill = Self.fill(for: row, copying: false) else { return false }
+        choose(.fill(item: row.item, fill: fill))
+        return true
+    }
+
+    static func fill(for row: PaletteRow, copying: Bool) -> [String: JSONValue]? {
+        switch row.kind {
+        case .item:
+            guard row.type == "login" else { return nil }
+            return ["fill": .string(copying ? "password" : "login")]
+        case .code:
+            return ["fill": .string("one-time-code")]
+        case .field(let id, _):
+            return ["fill": .string("field"), "field": .string(id)]
+        }
+    }
+
+    static func label(_ row: PaletteRow) -> String {
+        switch row.kind {
+        case .item: row.title
+        case .code: "\(row.title) 인증 코드"
+        case .field: row.subtitle.isEmpty ? row.title : row.subtitle
+        }
+    }
+
+    private func open(_ row: PaletteRow) {
+        opened = (row.item, row.title)
+        query = ""
+        refresh()
+    }
+
+    private func refresh() {
+        task?.cancel()
+        let query = query.trimmingCharacters(in: .whitespaces)
+        if let opened {
+            task = Task { await loadFields(of: opened.item, title: opened.title, matching: query) }
+        } else if let preset, query.isEmpty {
+            rows = preset
+            selected = 0
+        } else {
+            task = Task { await search(query) }
+        }
+    }
+
+    private func search(_ query: String) async {
+        var input: [String: JSONValue] = [:]
+        if !query.isEmpty { input["query"] = .string(query) }
+        guard let listed = try? await daemon.call("item.list", input: .object(input)), !Task.isCancelled else { return }
+        var found: [PaletteRow] = []
+        for item in listed["items"]?.array ?? [] {
+            let id = item["id"]?.string ?? ""
+            let type = item["type"]?.string ?? ""
+            let title = item["title"]?.string ?? ""
+            found.append(PaletteRow(item: id, type: type, title: title, subtitle: item["subtitle"]?.string ?? "", kind: .item))
+            if item["two_factor"] == .bool(true) {
+                found.append(PaletteRow(item: id, type: type, title: "\(title) 인증 코드", subtitle: "", kind: .code))
+            }
+        }
+        rows = found
+        selected = 0
+    }
+
+    private func loadFields(of item: String, title: String, matching query: String) async {
+        guard let detail = try? await daemon.call("item.get", input: .object(["id": .string(item)])), !Task.isCancelled else { return }
+        let type = detail["type"]?.string ?? ""
+        rows = (detail["fields"]?.array ?? []).compactMap { field in
+            let id = field["id"]?.string ?? ""
+            let label = field["label"]?.string ?? id
+            let concealed = field["concealed"] == .bool(true)
+            let shown = field["display"]?.strings.first ?? field["value"]?.string ?? ""
+            guard concealed || !shown.isEmpty, field["kind"]?.string != "recovery-codes", field["kind"]?.string != "passkey" else { return nil }
+            guard query.isEmpty || label.localizedCaseInsensitiveContains(query) else { return nil }
+            return PaletteRow(item: item, type: type, title: label, subtitle: concealed ? "" : shown, kind: .field(id: id, concealed: concealed))
+        }
+        selected = 0
+    }
+}
+#endif
