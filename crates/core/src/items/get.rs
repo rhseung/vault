@@ -70,7 +70,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             concealed: field.concealed,
             reauth: field.field.reauth,
             custom: field.template.is_none(),
-            value: (!field.concealed).then(|| field.field.value.expose().to_owned()),
+            value: (!field.concealed).then(|| fill::visible(field.kind, field.field.value.expose())),
             display: if field.concealed {
                 Vec::new()
             } else {

@@ -120,6 +120,8 @@ Vault는 비밀번호 앱이 아니라 "입력해야 하는 모든 비밀과 개
 - 행마다 키, 값, 타입(텍스트, 시크릿, 숫자, 불리언, URL, JSON, 파일)을 가진다. 시크릿 타입만 숨긴다.
 - 환경 프로필(dev, staging, prod)별 값을 한 아이템에 두고, 값이 다른 행만 표시한다.
 - `.env` 텍스트를 붙여넣으면 행으로 나누고 타입을 추측한다(`_KEY`, `_SECRET`, `_TOKEN`은 시크릿). `vault.toml`의 프로필과 그대로 대응한다([developer-secrets.md](developer-secrets.md#3-프로젝트-시크릿-vaulttoml)).
+- 프로필에 값이 없는 행은 `default` 값을 쓴다. 그래서 프로필마다 같은 값을 되풀이해 적지 않는다.
+- 참조는 `vault://<금고>/<묶음>/<KEY>`(아이템의 환경 프로필 값)와 `vault://<금고>/<묶음>/<KEY>@prod`. `item.get`과 검색은 시크릿 행의 값을 빼고 돌려준다.
 
 ### 2.7 데이터베이스 (TablePlus 수준)
 
@@ -127,8 +129,8 @@ Vault는 비밀번호 앱이 아니라 "입력해야 하는 모든 비밀과 개
 - 기본: 연결 이름, 환경 태그와 색(local, dev, staging, prod), 호스트, 포트, 사용자, 비밀번호, DB 이름, 소켓 또는 파일 경로(SQLite).
 - SSL: 모드(disable…verify-full), CA 인증서, 클라이언트 인증서·키(파일 필드).
 - SSH 터널: 호스트, 포트, 사용자, 비밀번호 또는 SSH 키 아이템 참조.
-- 연결 URL: 필드에서 자동으로 만들고, URL을 붙여넣으면 필드로 나눈다. `vault run`은 이것을 `DATABASE_URL`로 넘길 수 있다.
-- "TablePlus에서 열기" 버튼. (추측) TablePlus가 연결 URL로 열기를 지원한다고 보고, 구현할 때 확인한다.
+- 연결 URL: 필드에서 자동으로 만들고(`item.db-url`), URL을 붙여넣으면 필드로 나눈다(`item.db-from-url`). 사용자와 비밀번호는 퍼센트 인코딩한다. `vault://<금고>/<DB>/url`로 참조하므로 `vault run`이 `DATABASE_URL`로 넘길 수 있다.
+- "TablePlus에서 열기" 버튼: TablePlus는 연결 URL을 그대로 연다(`open -a TablePlus <URL>`). 쿼리 `name`, `env`, `statusColor`로 연결 이름과 환경 색을 넘긴다. 맥 앱은 `NSWorkspace`로 열어 URL이 프로세스 인자에 남지 않게 한다.
 
 ### 2.8 Wi-Fi
 

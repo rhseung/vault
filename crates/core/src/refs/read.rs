@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vault_macros::query;
 
-use crate::items::layout;
+use crate::items::{layout, structured};
 use crate::model::{Item, Secret, State};
 use crate::registry::{Address, Env, OpError};
 
@@ -24,14 +24,41 @@ pub struct Output {
 )]
 pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let address = Address::parse(&input.reference).map_err(|_| OpError::Input)?;
-    let (item, field) = locate(state, &address)?;
-    let field = item
-        .fields
-        .get(&field)
-        .ok_or_else(|| OpError::Unresolved(address.to_string()))?;
     Ok(Output {
-        value: field.value.clone(),
+        value: value(state, &address)?,
     })
+}
+
+// 필드에 그대로 있는 값 말고도, env 묶음의 변수(`KEY` 또는 `KEY@프로필`)와 DB 아이템의 `url`을 주소로 읽는다.
+pub fn value(state: &State, address: &Address) -> Result<Secret, OpError> {
+    let unresolved = || OpError::Unresolved(address.to_string());
+    if let (Some(name), true) = (&address.field, address.vault.eq_ignore_ascii_case(state.vault()))
+        && let Some(item) = find_item(state, &address.item)?
+    {
+        if item.item_type == "env-bundle" && !item.fields.contains_key(name.as_str()) {
+            let (key, wanted) = name
+                .split_once('@')
+                .map_or((name.as_str(), None), |(k, p)| (k, Some(p)));
+            let table = structured::env_table(item)?;
+            let profile = structured::profile(item, wanted);
+            if let Some(row) = table.row(key) {
+                return row.value(&profile).cloned().ok_or_else(unresolved);
+            }
+        }
+        if item.item_type == "database" && name == "url" {
+            let db = structured::connection(item)?;
+            return if db.engine().is_some() {
+                Ok(db.url(true))
+            } else {
+                Err(unresolved())
+            };
+        }
+    }
+    let (item, field) = locate(state, address)?;
+    item.fields
+        .get(&field)
+        .map(|f| f.value.clone())
+        .ok_or_else(unresolved)
 }
 
 pub fn locate<'a>(state: &'a State, address: &Address) -> Result<(&'a Item, String), OpError> {
@@ -57,7 +84,7 @@ pub fn locate<'a>(state: &'a State, address: &Address) -> Result<(&'a Item, Stri
 }
 
 // 참조는 ID를 먼저 보고, 없으면 제목을 대소문자 없이 본다. 같은 제목이 둘이면 조용히 하나를 고르지 않는다.
-fn find_item<'a>(state: &'a State, name: &str) -> Result<Option<&'a Item>, OpError> {
+pub(crate) fn find_item<'a>(state: &'a State, name: &str) -> Result<Option<&'a Item>, OpError> {
     if let Some(item) = state.items().find(|i| i.id.0 == name) {
         return Ok(Some(item));
     }
@@ -114,6 +141,47 @@ mod tests {
             Err(OpError::Unresolved(_))
         ));
         assert!(matches!(read("not a ref"), Err(OpError::Input)));
+    }
+
+    #[test]
+    fn reads_env_variables_and_database_urls() {
+        use crate::items::test_support::{apply, bundle};
+        use crate::model::State;
+
+        let mut state = State::default();
+        let id = bundle(&mut state);
+        apply(
+            &mut state,
+            &crate::items::env_paste::SPEC,
+            json!({ "id": id, "text": "API_TOKEN=dev-token\n" }),
+        );
+        apply(
+            &mut state,
+            &crate::items::env_paste::SPEC,
+            json!({ "id": id, "text": "API_TOKEN=prod-token\n", "profile": "prod" }),
+        );
+        apply(
+            &mut state,
+            &crate::items::db_from_url::SPEC,
+            json!({ "title": "orders", "url": "mysql://root:pw@localhost/orders" }),
+        );
+        let read = |reference: &str| {
+            super::SPEC
+                .run(&state, json!({ "ref": reference }), &Env::fixed(Caller::Human))
+                .map(|o| o.output["value"].clone())
+                .ok()
+        };
+        assert_eq!(read("vault://personal/shop/API_TOKEN"), Some(json!("dev-token")));
+        assert_eq!(
+            read("vault://personal/shop/API_TOKEN@prod"),
+            Some(json!("prod-token"))
+        );
+        assert_eq!(read("vault://personal/shop/project"), Some(json!("shop")));
+        assert_eq!(read("vault://personal/shop/MISSING"), None);
+        assert_eq!(
+            read("vault://personal/orders/url"),
+            Some(json!("mysql://root:pw@localhost:3306/orders"))
+        );
     }
 
     #[test]

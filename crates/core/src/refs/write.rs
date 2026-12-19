@@ -2,7 +2,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vault_macros::action;
 
-use super::read::locate;
+use super::read::{find_item, locate};
+use crate::items::structured;
 use crate::model::{Effect, ItemId, Secret, State};
 use crate::registry::{Address, Change, Env, OpError};
 
@@ -26,6 +27,9 @@ pub struct Output {
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
     let address = Address::parse(&input.reference).map_err(|_| OpError::Input)?;
+    if let Some(change) = write_variable(state, &address, &input.value, env)? {
+        return Ok(change);
+    }
     let (item, field) = locate(state, &address)?;
     let mut item = item.clone();
     let slot = item
@@ -43,12 +47,80 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     })
 }
 
+// env 묶음의 이미 있는 변수는 `KEY` 또는 `KEY@프로필` 주소로 바꾼다. 새 변수는 item.env-set으로 만든다.
+fn write_variable(
+    state: &State,
+    address: &Address,
+    value: &Secret,
+    env: &Env,
+) -> Result<Option<Change<Output>>, OpError> {
+    let Some(name) = &address.field else {
+        return Ok(None);
+    };
+    if !address.vault.eq_ignore_ascii_case(state.vault()) {
+        return Ok(None);
+    }
+    let Some(item) = find_item(state, &address.item)? else {
+        return Ok(None);
+    };
+    if item.item_type != "env-bundle" || item.fields.contains_key(name.as_str()) {
+        return Ok(None);
+    }
+    let (key, wanted) = name
+        .split_once('@')
+        .map_or((name.as_str(), None), |(k, p)| (k, Some(p)));
+    let mut table = structured::env_table(item)?;
+    let profile = structured::profile(item, wanted);
+    let Some(row) = table.rows.iter_mut().find(|r| r.key == key) else {
+        return Ok(None);
+    };
+    row.values.insert(profile, value.clone());
+    let mut item = item.clone();
+    structured::set(&mut item, "variables", table.to_value());
+    item.updated_ms = env.now_ms;
+    Ok(Some(Change {
+        output: Output {
+            item: item.id.clone(),
+            field: "variables".into(),
+        },
+        effects: vec![Effect::PutItem(Box::new(item))],
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use crate::items::test_support::login;
     use crate::registry::{Caller, Env, OpError};
+
+    #[test]
+    fn replaces_an_env_variable_for_one_profile() {
+        use crate::items::test_support::{apply, bundle};
+        use crate::model::State;
+
+        let mut state = State::default();
+        let id = bundle(&mut state);
+        apply(
+            &mut state,
+            &crate::items::env_paste::SPEC,
+            json!({ "id": id, "text": "API_TOKEN=old\n" }),
+        );
+        let written = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "ref": "vault://personal/shop/API_TOKEN@prod", "value": "new" }),
+        );
+        assert!(written.is_some());
+        let read = |r: &str| {
+            crate::refs::read::SPEC
+                .run(&state, json!({ "ref": r }), &Env::fixed(Caller::Human))
+                .map(|o| o.output["value"].clone())
+                .ok()
+        };
+        assert_eq!(read("vault://personal/shop/API_TOKEN"), Some(json!("old")));
+        assert_eq!(read("vault://personal/shop/API_TOKEN@prod"), Some(json!("new")));
+    }
 
     #[test]
     fn replaces_the_referenced_field() {
