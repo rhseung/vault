@@ -4,22 +4,23 @@ import SwiftUI
 public struct VaultSwitchStyle: ToggleStyle {
     public init() {}
 
+    // 라벨은 행 제목이 이미 보여 주므로 그리지 않고 손쉬운 사용에만 넘긴다.
     public func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: Tokens.Space.grid) {
-            configuration.label
-            Capsule()
-                .fill(configuration.isOn ? SwiftUI.Color(Tokens.Colors.accent) : SwiftUI.Color(Tokens.Colors.outline))
-                .frame(width: 32, height: 18)
-                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                    Circle()
-                        .fill(.white)
-                        .padding(2)
-                }
-                .animation(.snappy(duration: 0.15), value: configuration.isOn)
-                .contentShape(Capsule())
-                .onTapGesture { configuration.isOn.toggle() }
-                .accessibilityAddTraits(.isButton)
-        }
+        Capsule()
+            .fill(configuration.isOn ? SwiftUI.Color(Tokens.Colors.accent) : SwiftUI.Color(Tokens.Colors.outline))
+            .frame(width: 32, height: 18)
+            .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                Circle()
+                    .fill(.white)
+                    .padding(2)
+            }
+            .animation(.snappy(duration: 0.15), value: configuration.isOn)
+            .contentShape(Capsule())
+            .onTapGesture { configuration.isOn.toggle() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityRepresentation {
+                Toggle(isOn: configuration.$isOn) { configuration.label }
+            }
     }
 }
 
