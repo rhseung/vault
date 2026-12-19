@@ -1,11 +1,10 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 use crate::model::stamp::{self, TAGS, TITLE, TRASHED, TYPE};
-use crate::model::{Field, Hlc, Item, Revision, Secret, Section, Stamp};
+use crate::model::{Field, Hlc, Item, RecoveryCode, Revision, Secret, Section, Stamp};
 use crate::registry::{self, FieldKind, ItemTypeSpec, MergeRule};
 
 pub const HISTORY_PER_FIELD: usize = 20;
@@ -269,13 +268,6 @@ fn extras(
     let mut out = second.clone();
     out.extend(first.iter().map(|(k, v)| (k.clone(), v.clone())));
     out
-}
-
-#[derive(Serialize, Deserialize)]
-struct RecoveryCode {
-    code: Secret,
-    #[serde(default)]
-    used: bool,
 }
 
 // 한 번 쓴 복구 코드는 어느 기기에서 썼든 계속 쓴 것으로 둔다.
