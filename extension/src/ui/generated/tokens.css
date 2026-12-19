@@ -66,7 +66,7 @@
   --size-list-icon: 28px;
   --size-lock-field: 36px;
   --size-panel: 360px;
-  --size-panel-inset: 4px;
+  --size-panel-inset: 6px;
   --size-sidebar: 196px;
   --size-sidebar-row: 30px;
   --size-tag: 20px;
@@ -84,6 +84,7 @@
   --radius-panel: 14px;
   --radius-sidebar: 10px;
   --radius-window: 18px;
+  --radius-window-inner: 12px;
 }
 
 @media (prefers-color-scheme: dark) {

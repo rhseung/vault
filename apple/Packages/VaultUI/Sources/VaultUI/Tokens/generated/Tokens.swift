@@ -64,7 +64,7 @@ public enum Tokens {
         public static let listIcon: Double = 28
         public static let lockField: Double = 36
         public static let panel: Double = 360
-        public static let panelInset: Double = 4
+        public static let panelInset: Double = 6
         public static let sidebar: Double = 196
         public static let sidebarRow: Double = 30
         public static let tag: Double = 20
@@ -85,5 +85,6 @@ public enum Tokens {
         public static let panel: Double = 14
         public static let sidebar: Double = 10
         public static let window: Double = 18
+        public static let windowInner: Double = 12
     }
 }
