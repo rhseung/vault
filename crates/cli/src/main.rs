@@ -154,6 +154,7 @@ fn discovery(name: &str, matches: &clap::ArgMatches) -> ExitCode {
 fn generate_command(sub: &clap::ArgMatches) -> ExitCode {
     generate::run(&generate::Options {
         rules: sub.get_one::<String>("rules").map(String::as_str),
+        site: sub.get_one::<String>("site").map(String::as_str),
         length: sub.get_one::<usize>("length").copied(),
         words: sub.get_one::<usize>("words").copied(),
         pin: sub.get_one::<usize>("pin").copied(),

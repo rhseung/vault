@@ -30,6 +30,7 @@ impl TryCryptoRng for OsRng {}
 #[derive(Debug, Default)]
 pub struct Options<'a> {
     pub rules: Option<&'a str>,
+    pub site: Option<&'a str>,
     pub length: Option<usize>,
     pub words: Option<usize>,
     pub pin: Option<usize>,
@@ -49,11 +50,14 @@ pub fn run(options: &Options<'_>) -> ExitCode {
                 Ok(policy) => policy,
                 Err(error) => return output::fail("usage", &error.to_string(), 2),
             },
-            None => Policy::default(),
+            None => match options.site.and_then(password::sites::rules_for) {
+                Some(rules) => password::parse(rules, options.length.unwrap_or(20)).unwrap_or_default(),
+                None => Policy::default(),
+            },
         };
-        let policy = match (options.length, options.rules) {
-            (Some(length), None) => policy.with_length(length),
-            _ => policy,
+        let policy = match options.length {
+            Some(length) => policy.with_length(length),
+            None => policy,
         };
         Style::Random(if options.no_ambiguous {
             policy.without_ambiguous()

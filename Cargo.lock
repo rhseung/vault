@@ -3018,6 +3018,8 @@ dependencies = [
  "psl",
  "rand_core",
  "regex-lite",
+ "serde",
+ "serde_json",
  "url",
  "vault-core",
 ]
