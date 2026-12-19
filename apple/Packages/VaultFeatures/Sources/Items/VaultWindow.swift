@@ -39,6 +39,7 @@ struct VaultSidebar: View {
 
     var body: some View {
         SidebarColumn {
+            SidebarBrand()
             row("모든 항목", systemImage: "square.grid.2x2.fill", tint: Self.allTint, count: model.allCount, filter: .all)
             SidebarSection("종류")
             ForEach(ItemCategory.allCases, id: \.self) { category in

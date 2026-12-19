@@ -31,6 +31,7 @@ public enum Tokens {
     public enum Fonts {
         public static let body = Token.Font(size: 13, weight: .regular, tabular: false, mono: false)
         public static let bodyStrong = Token.Font(size: 13, weight: .semibold, tabular: false, mono: false)
+        public static let brand = Token.Font(size: 15, weight: .bold, tabular: false, mono: false)
         public static let code = Token.Font(size: 12, weight: .regular, tabular: false, mono: true)
         public static let group = Token.Font(size: 12, weight: .semibold, tabular: false, mono: false)
         public static let itemTitle = Token.Font(size: 20, weight: .bold, tabular: false, mono: false)

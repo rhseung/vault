@@ -108,6 +108,10 @@ weight = "bold"
 size = 20
 weight = "bold"
 
+[font.brand]
+size = 15
+weight = "bold"
+
 [font.group]
 size = 12
 weight = "semibold"
