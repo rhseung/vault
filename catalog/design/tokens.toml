@@ -164,7 +164,8 @@ row-trailing = 8
 row-vertical = 8
 row-label-gap = 2
 row-action-gap = 2
-list-padding = 4
+# 판 안 목록도 사이드바처럼 판 가장자리에서 panel-inset만큼 띄운다.
+list-padding = 6
 list-gap = 4
 list-item-horizontal = 8
 list-item-vertical = 6
@@ -191,7 +192,8 @@ window-min-height = 480
 
 [radius]
 menu-item = 6
-list-item = 8
+# 판 모서리(window-inner 12)와 동심원: 12 − list-padding.
+list-item = 6
 list-icon = 7
 field = 8
 sidebar = 10
