@@ -67,9 +67,9 @@ public struct GlassWindow<Sidebar: View, Toolbar: View, Content: View>: View {
         .ignoresSafeArea(.container, edges: .top)
         .background {
             if opaque {
-                SwiftUI.Color(colorScheme == .light ? Self.opaqueLight : Self.opaqueDark).ignoresSafeArea()
+                SwiftUI.Color(colorScheme == .light ? WindowFrame.opaqueLight : WindowFrame.opaqueDark).ignoresSafeArea()
             } else {
-                SwiftUI.Color(colorScheme == .light ? Self.tintLight : Self.tintDark).ignoresSafeArea()
+                SwiftUI.Color(colorScheme == .light ? WindowFrame.tintLight : WindowFrame.tintDark).ignoresSafeArea()
             }
         }
         .animation(.snappy(duration: 0.25), value: sidebarOpen.wrappedValue)
@@ -82,8 +82,8 @@ public struct GlassWindow<Sidebar: View, Toolbar: View, Content: View>: View {
         HStack(spacing: 8) {
             if opaque {
                 HStack(spacing: 8) {
-                    ForEach(Self.lights, id: \.self) { color in
-                        Circle().fill(SwiftUI.Color(color)).frame(width: 12, height: 12)
+                    ForEach(WindowFrame.lights.indices, id: \.self) { index in
+                        Circle().fill(SwiftUI.Color(WindowFrame.lights[index])).frame(width: 12, height: 12)
                     }
                 }
                 .padding(.leading, 18)
@@ -102,16 +102,15 @@ public struct GlassWindow<Sidebar: View, Toolbar: View, Content: View>: View {
         }
         .padding(.trailing, Tokens.Space.grid * 2)
     }
+}
 
-    private static let lights = [
-        Token.Color(light: "#FF5F57", dark: "#FF5F57"), Token.Color(light: "#FEBC2E", dark: "#FEBC2E"),
-        Token.Color(light: "#28C840", dark: "#28C840"),
-    ]
+private enum WindowFrame {
+    static let lights = ["#FF5F57", "#FEBC2E", "#28C840"].map { Token.Color(light: $0, dark: $0) }
     // Folio의 frameTint를 thinMaterial(라이트), regularMaterial(다크) 위에 얹은 값이다.
-    private static let tintLight = Token.Color(light: "#FFFFFF66", dark: "#FFFFFF66")
-    private static let tintDark = Token.Color(light: "#1B1A195C", dark: "#1B1A195C")
-    private static let opaqueLight = Token.Color(light: "#E9E7E3", dark: "#E9E7E3")
-    private static let opaqueDark = Token.Color(light: "#201F1D", dark: "#201F1D")
+    static let tintLight = Token.Color(light: "#FFFFFF66", dark: "#FFFFFF66")
+    static let tintDark = Token.Color(light: "#1B1A195C", dark: "#1B1A195C")
+    static let opaqueLight = Token.Color(light: "#E9E7E3", dark: "#E9E7E3")
+    static let opaqueDark = Token.Color(light: "#201F1D", dark: "#201F1D")
 }
 
 public struct SidebarSection: View {
@@ -155,7 +154,7 @@ public struct SidebarRow: View {
 
     public var body: some View {
         HStack(spacing: Tokens.Space.listItemHorizontal) {
-            tile
+            glyph
             Text(title)
                 .tokenFont(selected ? Tokens.Fonts.bodyStrong : Tokens.Fonts.body)
                 .foregroundStyle(.token(selected ? Tokens.Colors.accentText : Tokens.Colors.text))
@@ -179,16 +178,13 @@ public struct SidebarRow: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private var tile: some View {
+    private var glyph: some View {
         let color = SwiftUI.Color(tint)
         return Image(systemName: systemImage)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 22, height: 22)
-            .background(
-                LinearGradient(colors: [color.opacity(0.9), color], startPoint: .top, endPoint: .bottom),
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-            )
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(color, color.opacity(0.42), .white)
+            .font(.system(size: 15, weight: .medium))
+            .frame(width: 20, height: 20)
             .accessibilityHidden(true)
     }
 }
