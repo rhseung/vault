@@ -37,12 +37,8 @@ public struct ActivityView: View {
                             Text(Self.remaining(grant))
                                 .foregroundStyle(.token(Tokens.Colors.accentText))
                         } actions: {
-                            if !staticRendering {
-                                Button("끊기") { model.revoke(grant) }
-                                    .buttonStyle(.capsule(.destructive))
-                            } else {
-                                Text("끊기").foregroundStyle(.token(Tokens.Colors.danger))
-                            }
+                            Button("끊기") { model.revoke(grant) }
+                                .buttonStyle(.capsule(.destructive))
                         }
                     }
                 }
@@ -71,27 +67,29 @@ struct ActivityRow: View {
     let entry: ActivityEntry
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.rowLeading) {
-            Text(entry.at.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
-                .tokenFont(Tokens.Fonts.secondary)
-                .monospacedDigit()
-                .foregroundStyle(.token(Tokens.Colors.textTertiary))
-                .frame(width: 40, alignment: .leading)
-            VStack(alignment: .leading, spacing: Tokens.Space.rowLabelGap) {
-                Text(entry.agent ?? "나")
-                    .tokenFont(Tokens.Fonts.label)
+        HStack(spacing: Tokens.Space.rowTrailing) {
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.rowLeading) {
+                Text(entry.at.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+                    .tokenFont(Tokens.Fonts.secondary)
+                    .monospacedDigit()
                     .foregroundStyle(.token(Tokens.Colors.textTertiary))
-                HStack(spacing: Tokens.Space.groupGap) {
-                    Text(verbatim: entry.op)
-                        .tokenFont(Tokens.Fonts.code)
-                        .foregroundStyle(.token(Tokens.Colors.text))
-                    Text(entry.subject)
-                        .tokenFont(Tokens.Fonts.body)
-                        .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                    .frame(width: 40, alignment: .leading)
+                VStack(alignment: .leading, spacing: Tokens.Space.rowLabelGap) {
+                    Text(entry.agent ?? "나")
+                        .tokenFont(Tokens.Fonts.label)
+                        .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                    HStack(spacing: Tokens.Space.groupGap) {
+                        Text(verbatim: entry.op)
+                            .tokenFont(Tokens.Fonts.code)
+                            .foregroundStyle(.token(Tokens.Colors.text))
+                        Text(entry.subject)
+                            .tokenFont(Tokens.Fonts.body)
+                            .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                    }
+                    .lineLimit(1)
                 }
-                .lineLimit(1)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if entry.outcome != "ok" {
                 Text(Self.outcomeTitle(entry.outcome))
                     .tokenFont(Tokens.Fonts.secondary)
@@ -99,7 +97,7 @@ struct ActivityRow: View {
             }
         }
         .padding(.leading, Tokens.Space.rowLeading)
-        .padding(.trailing, Tokens.Space.rowTrailing + 4)
+        .padding(.trailing, Tokens.Space.rowTrailing)
         .padding(.vertical, Tokens.Space.rowVertical)
         .accessibilityElement(children: .combine)
     }

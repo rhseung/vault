@@ -36,7 +36,8 @@ public struct CapsuleButtonStyle: ButtonStyle {
         switch kind {
         case .primary: SwiftUI.Color(Tokens.Colors.accent)
         case .secondary: SwiftUI.Color(Tokens.Colors.fill)
-        case .plain, .destructive: .clear
+        case .destructive: SwiftUI.Color(Tokens.Colors.danger).opacity(0.12)
+        case .plain: .clear
         }
     }
 }
