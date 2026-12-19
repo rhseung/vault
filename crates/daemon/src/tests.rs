@@ -483,3 +483,71 @@ fn imports_many_items_in_one_call_and_logs_no_values() -> TestResult {
     assert!(!log.to_string().contains("gh-secret"));
     Ok(())
 }
+
+#[test]
+fn proxy_sessions_hand_out_fakes_and_close_with_the_grant() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut item = Item::new(ItemId("stripe".into()), "login", "Stripe", 1);
+    item.fields
+        .insert("key".into(), Field::new("sk_live_0123456789abcdefABCD"));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[record]), 1, [0; 16]));
+
+    let entries = json!([
+        { "name": "STRIPE", "ref": "vault://personal/stripe/key", "policy": "proxy" },
+        { "name": "OTHER", "ref": "vault://personal/stripe/key", "policy": "exec" },
+    ]);
+    let start = json!({
+        "project": "/p",
+        "entries": entries,
+        "proxy": { "rules": { "stripe": { "secret": "STRIPE", "host": "api.stripe.com" } } },
+    });
+    let asked = daemon.handle(as_agent("daemon.proxy.start", start.clone()), 2, [1; 16]);
+    assert!(matches!(&asked, Response::NeedsApproval { op, .. } if op == "daemon.proxy.start"));
+
+    let as_values = json!({ "project": "/p", "mode": "proxy", "entries": [entries[0].clone()] });
+    let refused = daemon.handle(request("daemon.use", as_values), 3, [0; 16]);
+    assert!(matches!(
+        refused,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+
+    let grant = ok(daemon.handle(
+        request(
+            "daemon.grant.add",
+            json!({ "project": "/p", "agent": "claude-code", "secrets": ["STRIPE"], "modes": ["proxy"], "for": "30d" }),
+        ),
+        4,
+        [2; 16],
+    ));
+    let started = ok(daemon.handle(as_agent("daemon.proxy.start", start.clone()), 5, [0; 16]));
+    let fake = started["fakes"]["STRIPE"].as_str().unwrap_or_default();
+    assert_eq!(fake.len(), "sk_live_0123456789abcdefABCD".len());
+    assert!(fake.starts_with("sk_live_"));
+    assert!(!started.to_string().contains("sk_live_0123456789abcdefABCD"));
+    assert!(started["fakes"].get("OTHER").is_none());
+    assert!(
+        started["ca"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("BEGIN CERTIFICATE")
+    );
+    assert_eq!(daemon.proxy.as_ref().map(super::proxy::Server::len), Some(1));
+
+    ok(daemon.handle(
+        request("daemon.grant.revoke", json!({ "id": grant["id"] })),
+        6,
+        [0; 16],
+    ));
+    assert_eq!(daemon.proxy.as_ref().map(super::proxy::Server::len), Some(0));
+
+    ok(daemon.handle(request("daemon.proxy.start", start), 7, [3; 16]));
+    assert_eq!(daemon.proxy.as_ref().map(super::proxy::Server::len), Some(1));
+    daemon.lock();
+    assert_eq!(daemon.proxy.as_ref().map(super::proxy::Server::len), Some(0));
+    Ok(())
+}

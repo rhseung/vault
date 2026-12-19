@@ -22,6 +22,7 @@ mod approvals;
 mod audit;
 mod grants;
 mod peer;
+mod proxy;
 mod rng;
 mod sealed;
 
@@ -49,6 +50,7 @@ pub struct Daemon {
     audit: audit::Audit,
     last_used_ms: u64,
     idle_lock_ms: u64,
+    proxy: Option<proxy::Server>,
 }
 
 impl Daemon {
@@ -71,6 +73,7 @@ impl Daemon {
             audit: audit::Audit::default(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
+            proxy: None,
         }
     }
 
@@ -87,6 +90,9 @@ impl Daemon {
     // 잠그면 키와 평문을 버린다. 아직 앱이 가져가지 않은 변경은 봉인해서 들고 있다가 다음 `daemon.changes`로 넘긴다.
     pub fn lock(&mut self) {
         self.seal_changes();
+        if let Some(proxy) = &self.proxy {
+            proxy.clear();
+        }
         if self.keys.take().is_some() {
             self.revision += 1;
         }

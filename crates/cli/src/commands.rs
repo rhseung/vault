@@ -33,6 +33,7 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(grant_command())
+        .subcommand(proxy_command())
         .subcommand(browser_command())
         .subcommand(
             Command::new("docs")
@@ -485,6 +486,30 @@ fn browser_command() -> Command {
                 .arg(browsers()),
         )
         .subcommand(Command::new("status").about("Show which browsers can reach the Vault app"))
+}
+
+fn proxy_command() -> Command {
+    Command::new("proxy")
+        .about("Run an agent with fake values; vaultd swaps in the real ones on allowed hosts")
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("run")
+                .about("Run a command behind the injection proxy from vault.toml [proxy]")
+                .arg(
+                    Arg::new("sandbox")
+                        .long("sandbox")
+                        .help("macOS: block other network and private folders with sandbox-exec")
+                        .action(ArgAction::SetTrue),
+                )
+                .arg(Arg::new("profile").short('p').long("profile"))
+                .arg(
+                    Arg::new("command")
+                        .required(true)
+                        .num_args(1..)
+                        .last(true)
+                        .value_name("COMMAND"),
+                ),
+        )
 }
 
 fn grant_command() -> Command {
