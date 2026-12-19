@@ -106,7 +106,7 @@ impl Core {
     /// Locked, unknown item, or the item is too large for one record.
     pub fn seal_item(&self, id: String, previous_key: Option<Vec<u8>>) -> Result<SealedItem, CoreError> {
         let state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
-        let item = state.item(&ItemId(id.clone())).ok_or(CoreError::NotFound)?;
+        let item = state.record(&ItemId(id.clone())).ok_or(CoreError::NotFound)?;
         let previous = previous_key.map(|key| ItemRecord {
             id: item.id.clone(),
             schema: item.schema,
@@ -272,7 +272,7 @@ impl Core {
     /// A lock was poisoned.
     pub fn item_ids(&self) -> Result<Vec<String>, CoreError> {
         let state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
-        Ok(state.items().map(|i: &Item| i.id.0.clone()).collect())
+        Ok(state.records().map(|i: &Item| i.id.0.clone()).collect())
     }
 
     /// # Errors

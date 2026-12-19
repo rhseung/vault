@@ -18,7 +18,9 @@ pub use device::{Device, DeviceKind};
 pub use effect::Effect;
 pub use env_table::{DEFAULT_PROFILE, Difference, EnvRow, EnvTable, Pasted, ValueKind};
 pub use hlc::{Clock, Hlc, Stamp};
-pub use item::{Field, ITEM_SCHEMA, Item, ItemCodecError, ItemId, Revision, Section};
+pub use item::{
+    Field, ITEM_SCHEMA, Item, ItemCodecError, ItemId, Revision, SETTINGS_ID, SETTINGS_TYPE, Section,
+};
 pub use person_name::{PersonName, Script};
 pub use postal_address::{Labels as AddressLabels, PostalAddress};
 pub use recovery_codes::{RecoveryCode, RecoveryCodes};

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::Effect;
-use super::{Device, Item, ItemId};
+use super::{Device, Item, ItemId, SETTINGS_ID};
 
 pub const DEFAULT_VAULT: &str = "personal";
 // 묘비는 30일 둔다. 그보다 오래 꺼져 있던 기기의 수정은 되살아날 수 있다.
@@ -37,11 +37,24 @@ impl State {
     }
 
     pub fn item(&self, id: &ItemId) -> Option<&Item> {
+        self.items.get(id).filter(|item| !item.is_settings())
+    }
+
+    pub fn record(&self, id: &ItemId) -> Option<&Item> {
         self.items.get(id)
     }
 
+    // 사이트 규칙 같은 설정도 항목 하나로 암호화해 같은 길로 동기화한다. 목록, 검색, 내보내기에는 보이지 않게 여기서 뺀다.
     pub fn items(&self) -> impl Iterator<Item = &Item> {
+        self.items.values().filter(|item| !item.is_settings())
+    }
+
+    pub fn records(&self) -> impl Iterator<Item = &Item> {
         self.items.values()
+    }
+
+    pub fn settings(&self) -> Option<&Item> {
+        self.items.get(&ItemId(SETTINGS_ID.to_owned()))
     }
 
     pub fn is_tombstoned(&self, id: &ItemId) -> bool {
@@ -90,7 +103,18 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::{State, TOMBSTONE_KEEP_MS};
-    use crate::model::{Effect, Item, ItemId};
+    use crate::model::{Effect, Item, ItemId, SETTINGS_ID, SETTINGS_TYPE};
+
+    #[test]
+    fn settings_sync_but_stay_out_of_item_lists() {
+        let mut state = State::default();
+        let settings = Item::new(ItemId(SETTINGS_ID.into()), SETTINGS_TYPE, "Settings", 1);
+        state.apply(&Effect::PutItem(Box::new(settings.clone())));
+        assert_eq!(state.items().count(), 0);
+        assert!(state.item(&settings.id).is_none());
+        assert_eq!(state.records().count(), 1);
+        assert_eq!(state.record(&settings.id), Some(&settings));
+    }
 
     #[test]
     fn tombstones_keep_old_edits_from_coming_back() {

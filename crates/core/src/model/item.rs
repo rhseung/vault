@@ -7,6 +7,8 @@ use zeroize::Zeroizing;
 use super::{Hlc, Secret, Stamp};
 
 pub const ITEM_SCHEMA: u32 = 1;
+pub const SETTINGS_ID: &str = "settings";
+pub const SETTINGS_TYPE: &str = "settings";
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
@@ -140,6 +142,10 @@ pub enum ItemCodecError {
 }
 
 impl Item {
+    pub fn is_settings(&self) -> bool {
+        self.item_type == SETTINGS_TYPE
+    }
+
     // 태그는 줄바꿈 없이 다듬고 대소문자를 가리지 않고 한 번만 둔다.
     pub fn set_tags<I: IntoIterator<Item = S>, S: AsRef<str>>(&mut self, tags: I) {
         let mut out: Vec<String> = Vec::new();

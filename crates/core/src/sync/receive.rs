@@ -25,7 +25,7 @@ pub fn receive(
             clock.observe(at);
         }
     }
-    let merged = match state.item(&remote.id) {
+    let merged = match state.record(&remote.id) {
         Some(local) => merge(local, &remote),
         None => remote.clone(),
     };

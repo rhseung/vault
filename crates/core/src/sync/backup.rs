@@ -103,7 +103,7 @@ impl Backup {
             .get(vault)
             .ok_or_else(|| BackupError::NoVaultKey(vault.to_owned()))?;
         let mut items = Vec::new();
-        for item in state.items() {
+        for item in state.records() {
             let record = ItemRecord::seal(vault, key, item, None, rng)?;
             items.push(ItemEntry {
                 id: record.id.0,
