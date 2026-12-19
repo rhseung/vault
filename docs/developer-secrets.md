@@ -338,6 +338,7 @@ vault grant revoke <id>        # 즉시 효력, 진행 중인 프록시 세션�
 - 에이전트는 grant를 만들 수 없다(`daemon.grant.add`는 승인으로 돌린다). 잠금, 잠금 해제, 변경 가져가기, 요청 목록도 사람과 앱만 한다.
 - CLI는 `CLAUDECODE`, `CODEX_SANDBOX`, `CURSOR_AGENT`, `GEMINI_CLI`가 있으면 에이전트로 알린다. MCP는 `initialize`의 `clientInfo.name`을 에이전트 이름으로 쓴다. 5.5절의 코드 서명·부모 프로세스 확인이 붙으면 이 신고를 검증한다.
 - `get_secret`은 `vault mcp --allow-get-secret`으로 켤 때만 도구 목록에 나온다.
+- 감사 기록: 데몬이 요청마다 `{at_ms, agent, op, outcome, detail}`를 소켓 폴더의 `audit.jsonl`(0600)에 한 줄씩 남긴다. detail에는 시크릿 이름, 항목 id, 명령, 프로젝트만 넣고 값과 참조 주소, 잠금 해제 키는 넣지 않는다. 상태 조회 같은 읽기 전용 제어 요청은 남기지 않는다. 5MB를 넘으면 `audit.jsonl.1`로 돌리고, 최근 5000줄은 메모리에서 `daemon.audit {since_ms, agent, op, limit}`로 읽는다. 에이전트는 읽을 수 없다. `vault audit [--since 1d] [--agent] [--op] [--limit]`은 터미널이면 한 줄씩, 아니면 NDJSON으로 찍는다.
 
 ### 5.4 잠금 상태에서도 쓰는 방법
 

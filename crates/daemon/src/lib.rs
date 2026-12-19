@@ -19,6 +19,7 @@ use vault_core::wire::{ErrorCode, Request, Response};
 use zeroize::{Zeroize as _, Zeroizing};
 
 mod approvals;
+mod audit;
 mod grants;
 mod peer;
 mod rng;
@@ -42,6 +43,7 @@ pub struct Daemon {
     grants: Vec<Grant>,
     grants_file: Option<PathBuf>,
     approvals: Vec<approvals::Approval>,
+    audit: audit::Audit,
     last_used_ms: u64,
     idle_lock_ms: u64,
 }
@@ -61,6 +63,7 @@ impl Daemon {
             grants: Vec::new(),
             grants_file: None,
             approvals: Vec::new(),
+            audit: audit::Audit::default(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
         }
@@ -86,6 +89,31 @@ impl Daemon {
     }
 
     pub fn handle(&mut self, request: Request, now_ms: u64, seed: [u8; 16]) -> Response {
+        let detail = audit::describe(&request.op, &request.input);
+        let op = request.op.clone();
+        let agent = audit::agent(&request.caller);
+        let response = self.dispatch(request, now_ms, seed);
+        if let Some(mut detail) = detail {
+            if let (Response::Ok(out), None) = (&response, detail.get("id"))
+                && let Some(id) = out.get("id").filter(|v| v.is_string())
+            {
+                detail.insert("id".into(), id.clone());
+            }
+            if let Response::NeedsApproval { id: Some(id), .. } = &response {
+                detail.insert("approval_id".into(), json!(id));
+            }
+            self.audit.record(audit::Entry {
+                at_ms: now_ms,
+                agent,
+                op,
+                outcome: audit::outcome(&response).to_owned(),
+                detail,
+            });
+        }
+        response
+    }
+
+    fn dispatch(&mut self, request: Request, now_ms: u64, seed: [u8; 16]) -> Response {
         if request.op == "daemon.dry-run" {
             return self.dry_run(request, now_ms, seed);
         }
@@ -186,6 +214,16 @@ impl Daemon {
             return error(ErrorCode::Denied, "only the Vault app and people can do this");
         }
         match op {
+            "audit" => match caller {
+                Caller::Human => match serde_json::from_value::<audit::Query>(input) {
+                    Ok(query) => Response::Ok(json!({ "entries": self.audit.query(&query) })),
+                    Err(e) => error(ErrorCode::Input, &e.to_string()),
+                },
+                Caller::Agent { .. } => error(
+                    ErrorCode::Denied,
+                    "only people and the Vault app read the audit log",
+                ),
+            },
             "status" => Response::Ok(json!({
                 "locked": !self.is_unlocked(),
                 "vault": self.state.vault(),
@@ -344,6 +382,7 @@ impl Daemon {
                 .mode(0o700)
                 .create(dir)?;
             self.load_grants(dir.join("grants.json"))?;
+            self.audit.open(dir.join("audit.jsonl"))?;
         }
         match std::fs::remove_file(socket) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),

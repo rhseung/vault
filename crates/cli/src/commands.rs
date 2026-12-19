@@ -218,8 +218,19 @@ fn secret_values(props: &[Property]) -> Result<Vec<(String, Value)>, InputError>
         .collect())
 }
 
-fn discovery_commands() -> [Command; 5] {
+fn discovery_commands() -> [Command; 6] {
     [
+        Command::new("audit")
+            .about("Show who used which secrets and when; values are never logged")
+            .arg(Arg::new("since").long("since").help("30m, 12h, 7d, 2w"))
+            .arg(Arg::new("agent").long("agent"))
+            .arg(Arg::new("op").long("op"))
+            .arg(
+                Arg::new("limit")
+                    .long("limit")
+                    .value_parser(clap::value_parser!(usize))
+                    .default_value("100"),
+            ),
         Command::new("generate")
             .about("Generate a password: random by default, or from passwordrules, words or a PIN")
             .arg(
