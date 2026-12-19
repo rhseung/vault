@@ -57,6 +57,24 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "autofill.save-login",
+    "kind": "action",
+    "summary": "Save the user name and password a page was signed in with"
+  },
+  {
+    "access": "read",
+    "id": "autofill.site-accounts",
+    "kind": "query",
+    "summary": "List the accounts saved for a page, without values"
+  },
+  {
+    "access": "reveal",
+    "id": "autofill.site-fill",
+    "kind": "query",
+    "summary": "Hand a page the login or one-time code it was saved for, after Touch ID"
+  },
+  {
+    "access": "write",
     "id": "import.apply",
     "kind": "action",
     "summary": "Import items, merging or skipping duplicates"

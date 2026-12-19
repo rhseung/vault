@@ -1,0 +1,141 @@
+use std::collections::BTreeMap;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use vault_macros::action;
+
+use super::site;
+use crate::import::draft::host;
+use crate::items::structured::text;
+use crate::items::{create, edit};
+use crate::model::{ItemId, Secret, State};
+use crate::registry::{Change, Env, OpError};
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct Input {
+    pub url: String,
+    pub username: String,
+    pub password: Secret,
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Output {
+    pub item: ItemId,
+    pub created: bool,
+    pub changed: bool,
+}
+
+#[action(
+    id = "autofill.save-login",
+    summary = "Save the user name and password a page was signed in with",
+    access = "write"
+)]
+pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
+    let page = host(&input.url);
+    if page.is_empty() || input.password.expose().is_empty() {
+        return Err(OpError::Invalid("a page and a password are needed".into()));
+    }
+    // 같은 아이디의 항목이 있으면 비밀번호만 바꾼다. 옛 비밀번호는 필드 기록에 남는다.
+    if let Some(item) = site::logins(state, &input.url).find(|i| text(i, "username") == input.username) {
+        if text(item, "password") == input.password.expose() {
+            return Ok(Change {
+                effects: Vec::new(),
+                output: Output {
+                    item: item.id.clone(),
+                    created: false,
+                    changed: false,
+                },
+            });
+        }
+        let edited = edit::run(
+            state,
+            edit::Input {
+                id: item.id.clone(),
+                title: None,
+                tags: None,
+                draft: None,
+                favorite: None,
+                fields: BTreeMap::from([("password".to_owned(), input.password)]),
+            },
+            env,
+        )?;
+        return Ok(Change {
+            effects: edited.effects,
+            output: Output {
+                item: item.id.clone(),
+                created: false,
+                changed: true,
+            },
+        });
+    }
+    let made = create::run(
+        state,
+        create::Input {
+            item_type: "login".into(),
+            title: input.title.unwrap_or_else(|| page.clone()),
+            fields: BTreeMap::from([
+                ("username".to_owned(), Secret::new(input.username)),
+                ("password".to_owned(), input.password),
+                ("website".to_owned(), Secret::new(page)),
+            ]),
+            draft: false,
+        },
+        env,
+    )?;
+    Ok(Change {
+        effects: made.effects,
+        output: Output {
+            item: made.output.id,
+            created: true,
+            changed: true,
+        },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::items::test_support::apply;
+    use crate::model::State;
+
+    #[test]
+    fn saves_once_and_updates_the_password_later() {
+        let mut state = State::default();
+        let first = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://login.example.com/in", "username": "octo", "password": "not-real-1" }),
+        );
+        assert_eq!(first.as_ref().map(|o| o["created"].clone()), Some(json!(true)));
+        let accounts = apply(
+            &mut state,
+            &super::super::site_accounts::SPEC,
+            json!({ "url": "https://example.com" }),
+        );
+        assert!(accounts.is_none_or(|o| o["accounts"].as_array().map(Vec::len) == Some(0)));
+        let accounts = apply(
+            &mut state,
+            &super::super::site_accounts::SPEC,
+            json!({ "url": "https://app.login.example.com" }),
+        );
+        assert_eq!(
+            accounts.map(|o| o["accounts"][0]["user"].clone()),
+            Some(json!("octo"))
+        );
+        let same = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://login.example.com", "username": "octo", "password": "not-real-1" }),
+        );
+        assert_eq!(same.map(|o| o["changed"].clone()), Some(json!(false)));
+        let changed = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://login.example.com", "username": "octo", "password": "not-real-2" }),
+        );
+        assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
+        assert_eq!(state.items().count(), 1);
+    }
+}
