@@ -41,7 +41,7 @@ struct VaultApp: App {
 // 앱을 이루는 것들을 한곳에서 만든다. 잠금을 풀면 마지막 사본을 읽고 CloudKit 동기화를 시작한다.
 @MainActor
 final class AppServices {
-    static let appGroup = "group.me.rhseung.vault"
+    static let appGroup = Bundle.main.object(forInfoDictionaryKey: "VaultAppGroup") as? String ?? ""
     let model: ItemsModel
     let session: VaultSession
     let approvals = ApprovalsModel()
