@@ -174,6 +174,9 @@ impl Merger<'_> {
                 .lww(&stamp::field(id, "concealed"), fa.concealed, fb.concealed)
                 .0,
             reauth: self.lww(&stamp::field(id, "reauth"), fa.reauth, fb.reauth).0,
+            fill: self
+                .lww(&stamp::field(id, "fill"), fa.fill.clone(), fb.fill.clone())
+                .0,
             unknown: extras(
                 &fa.unknown,
                 &fb.unknown,

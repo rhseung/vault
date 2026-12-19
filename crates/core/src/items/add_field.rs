@@ -21,6 +21,7 @@ pub struct Input {
     pub concealed: Option<bool>,
     #[serde(default)]
     pub reauth: bool,
+    pub fill: Option<String>,
 }
 
 fn empty() -> Secret {
@@ -58,6 +59,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     if let Some(kind) = &input.kind {
         layout::check_kind(kind)?;
     }
+    if let Some(fill) = &input.fill {
+        layout::check_fill(fill)?;
+    }
     if let Some(section) = &input.section
         && !item.sections.contains_key(section)
     {
@@ -77,6 +81,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     field.position = Some(position);
     field.concealed = input.concealed;
     field.reauth = input.reauth;
+    field.fill = input.fill;
     item.fields.insert(id.clone(), field);
     item.updated_ms = env.now_ms;
 

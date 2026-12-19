@@ -48,6 +48,7 @@ impl Item {
             out.insert(field(id, "position"), Register::MaybeText(f.position.as_deref()));
             out.insert(field(id, "concealed"), Register::MaybeFlag(f.concealed));
             out.insert(field(id, "reauth"), Register::Flag(f.reauth));
+            out.insert(field(id, "fill"), Register::MaybeText(f.fill.as_deref()));
         }
         for (id, s) in &self.sections {
             out.insert(section(id, "label"), Register::MaybeText(s.label.as_deref()));
