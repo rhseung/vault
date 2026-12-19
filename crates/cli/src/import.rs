@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use serde_json::{Value, json};
 use vault_core::wire::{Request, Response};
-use vault_import::{FORMATS, Format, Source};
+use vault_import::{FORMATS, Format, ImportError, Source};
 use zeroize::Zeroizing;
 
 use crate::client::{self, Socket, Transport};
@@ -16,6 +16,7 @@ pub struct Options<'a> {
     pub duplicates: &'a str,
     pub dry_run: bool,
     pub yes: bool,
+    pub password_stdin: bool,
 }
 
 pub fn formats() -> ExitCode {
@@ -48,7 +49,11 @@ pub fn run(options: &Options<'_>) -> ExitCode {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or(options.path);
-    let source = Source { name, bytes: &bytes };
+    let source = Source {
+        name,
+        bytes: &bytes,
+        password: None,
+    };
     let format = match options.format {
         Some(id) => match vault_import::format(id) {
             Some(format) => format,
@@ -72,6 +77,22 @@ pub fn run(options: &Options<'_>) -> ExitCode {
         },
     };
     let parsed = match (format.parse)(&source) {
+        Err(ImportError::NeedsPassword) => {
+            let Some(password) = file_password(options.password_stdin) else {
+                return output::fail(
+                    "import_failed",
+                    "this export needs its file password; pass it with --password-stdin",
+                    2,
+                );
+            };
+            (format.parse)(&Source {
+                password: Some(&password),
+                ..source
+            })
+        }
+        other => other,
+    };
+    let parsed = match parsed {
         Ok(parsed) => parsed,
         Err(error) => return output::fail("import_failed", &error.to_string(), 1),
     };
@@ -208,6 +229,21 @@ fn print_preview(format: &Format, report: &Value) -> ExitCode {
     } else {
         ExitCode::FAILURE
     }
+}
+
+fn file_password(from_stdin: bool) -> Option<Zeroizing<String>> {
+    if from_stdin {
+        let mut line = Zeroizing::new(String::new());
+        io::stdin().lock().read_line(&mut line).ok()?;
+        let trimmed = Zeroizing::new(line.trim_end_matches(['\r', '\n']).to_owned());
+        return Some(trimmed);
+    }
+    if !io::stdin().is_terminal() {
+        return None;
+    }
+    rpassword::prompt_password("Export file password: ")
+        .ok()
+        .map(Zeroizing::new)
 }
 
 fn confirm(question: &str) -> bool {

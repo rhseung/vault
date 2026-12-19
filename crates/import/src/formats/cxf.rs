@@ -81,6 +81,7 @@ mod tests {
         let source = Source {
             name: "export.json",
             bytes: text.as_bytes(),
+            password: None,
         };
         assert!((super::FORMAT.detect)(&source));
         let parsed = (super::FORMAT.parse)(&source).unwrap_or_default();

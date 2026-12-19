@@ -171,6 +171,7 @@ fn import_command(matches: &clap::ArgMatches) -> ExitCode {
             duplicates: arg(file, "duplicates"),
             dry_run: file.get_flag(commands::DRY_RUN),
             yes: file.get_flag("yes"),
+            password_stdin: file.get_flag("password-stdin"),
         }),
         _ => import::formats(),
     }

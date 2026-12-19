@@ -605,6 +605,7 @@ mod tests {
         let source = Source {
             name: "export.1pux",
             bytes: &bytes,
+            password: None,
         };
         assert!((super::FORMAT.detect)(&source));
         let parsed = (super::FORMAT.parse)(&source).unwrap_or_default();

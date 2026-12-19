@@ -349,6 +349,8 @@ iCloud(CloudKit)는 암호화된 값만 보관하고, 암호화·복호화는 �
 - 기본은 합치기, `--duplicates skip|keep`과 항목별 결정으로 바꾼다.
 - 태그는 아이템의 태그 목록으로 옮긴다(동기화는 목록 전체를 LWW).
 - 1PUX: 카테고리를 Vault 타입으로 옮기고(서버 → 로그인, 대응 타입이 없는 회원권·의료 기록 등 → 빈 아이템), 자리가 없는 필드는 1Password 섹션 이름을 그대로 쓴 섹션의 사용자 정의 필드로 둔다. 이전 비밀번호는 "Password history" 섹션의 숨김 필드, 보관된 항목은 `archived` 태그, 금고가 여럿이면 금고 이름 태그. 첨부파일은 512 KB까지 파일 필드에 넣고, 더 큰 것은 보고서에 못 옮긴 항목으로 남긴다.
+- Bitwarden JSON: 폴더는 태그, 숨김 사용자 정의 필드는 숨김, 연결(linked) 필드는 건너뛴다. 패스키는 패스키 필드로(UUID 꼴 ID는 바이트로 바꿔 base64url). 암호로 보호된 내보내기는 파일 암호로 연다(PBKDF2 또는 Argon2id → HKDF → AES-256-CBC + HMAC-SHA256). 계정 키로 잠긴 내보내기는 열 수 없다고 알리고 암호 보호로 다시 내보내라고 안내한다.
+- CSV: Chrome·Arc·Edge·Brave(`name,url,username,password,note`), Apple 암호·Safari(`Title,URL,Username,Password,Notes,OTPAuth`, 2FA 주소 포함), Firefox. 머리글로 감지한다.
 
 내보내기: CXP로 다른 관리자(Apple 암호 포함)에 넘기기(패스키 포함), Vault 암호화 백업 파일(복구 키트로 열림), CSV(비밀번호만, 평문 경고). 패스키는 파일에 넣지 않고 CXP로만 내보낸다.
 
