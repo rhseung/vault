@@ -47,7 +47,7 @@ struct PhoneItemList: View {
                 Menu {
                     ForEach(ItemCategory.allCases, id: \.self) { category in
                         Button(category.title, systemImage: category.systemImage) {
-                            model.create(type: category.types.sorted().first ?? "login", title: "")
+                            model.create(type: category.types.min() ?? "login", title: "")
                         }
                     }
                 } label: {
