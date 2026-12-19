@@ -113,23 +113,59 @@ private enum WindowFrame {
     static let opaqueDark = Token.Color(light: "#201F1D", dark: "#201F1D")
 }
 
-public struct SidebarBrand: View {
-    public init() {}
+public struct SidebarCard: View {
+    private let title: String
+    private let systemImage: String
+    private let tint: Token.Color
+    private let count: Int
+    private let selected: Bool
+
+    public init(_ title: String, systemImage: String, tint: Token.Color, count: Int, selected: Bool = false) {
+        self.title = title
+        self.systemImage = systemImage
+        self.tint = tint
+        self.count = count
+        self.selected = selected
+    }
 
     public var body: some View {
-        HStack(spacing: 8) {
-            VaultLogo()
-                .frame(width: 22, height: 22)
-                .accessibilityHidden(true)
-            Text(verbatim: "Vault")
-                .tokenFont(Tokens.Fonts.brand)
-                .foregroundStyle(.token(Tokens.Colors.text))
+        let color = SwiftUI.Color(tint)
+        let ink = selected ? SwiftUI.Color.white : color
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.windowInner, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center) {
+                Image(systemName: systemImage)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(ink, ink.opacity(0.42))
+                    .font(.system(size: 18, weight: .medium))
+                    .frame(width: 24, height: 24)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                Text(count, format: .number)
+                    .tokenFont(Tokens.Fonts.cardCount)
+                    .monospacedDigit()
+                    .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.token(Tokens.Colors.text)))
+            }
+            Spacer(minLength: 0)
+            Text(title)
+                .tokenFont(Tokens.Fonts.group)
+                .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.token(Tokens.Colors.textSecondary)))
+                .lineLimit(1)
         }
-        .padding(.horizontal, 6)
-        .frame(height: 34)
-        .padding(.bottom, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 62, maxHeight: 62, alignment: .topLeading)
+        .background {
+            if selected {
+                shape.fill(color)
+            } else {
+                shape.fill(.token(Tokens.Colors.sidebarCard))
+                    .overlay(shape.strokeBorder(.token(Tokens.Colors.sidebarCardEdge)))
+            }
+        }
+        .contentShape(shape)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

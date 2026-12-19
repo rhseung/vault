@@ -15,6 +15,8 @@
   --color-selection: #28262212;
   --color-separator: #E3E0D9;
   --color-sidebar: #ECEAE5EB;
+  --color-sidebar-card: #FFFFFF9E;
+  --color-sidebar-card-edge: #2826220F;
   --color-sidebar-edge: #28262214;
   --color-sidebar-selection: #1F7A6326;
   --color-success: #1E7D4F;
@@ -31,8 +33,8 @@
   --font-body-weight: 400;
   --font-body-strong-size: 13px;
   --font-body-strong-weight: 600;
-  --font-brand-size: 15px;
-  --font-brand-weight: 700;
+  --font-card-count-size: 20px;
+  --font-card-count-weight: 700;
   --font-code-size: 12px;
   --font-code-weight: 400;
   --font-group-size: 12px;
@@ -69,7 +71,7 @@
   --size-lock-field: 36px;
   --size-panel: 360px;
   --size-panel-inset: 6px;
-  --size-sidebar: 196px;
+  --size-sidebar: 224px;
   --size-sidebar-row: 30px;
   --size-tag: 20px;
   --size-title-row: 48px;
@@ -105,6 +107,8 @@
     --color-selection: #FFFFFF14;
     --color-separator: #383632;
     --color-sidebar: #2A2826EB;
+    --color-sidebar-card: #FFFFFF12;
+    --color-sidebar-card-edge: #FFFFFF0F;
     --color-sidebar-edge: #FFFFFF14;
     --color-sidebar-selection: #3FC49A26;
     --color-success: #5CCB91;
@@ -130,10 +134,11 @@
   font-weight: var(--font-body-strong-weight);
 }
 
-.text-brand {
+.text-card-count {
   font-family: var(--font-sans);
-  font-size: var(--font-brand-size);
-  font-weight: var(--font-brand-weight);
+  font-size: var(--font-card-count-size);
+  font-weight: var(--font-card-count-weight);
+  font-variant-numeric: tabular-nums;
 }
 
 .text-code {

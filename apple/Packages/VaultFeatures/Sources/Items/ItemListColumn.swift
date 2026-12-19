@@ -55,7 +55,7 @@ struct ItemListToolbar: View {
 }
 
 struct ItemListColumn: View {
-    static let width: CGFloat = 268
+    static let width: CGFloat = 256
     @Bindable var model: ItemsModel
     let staticRendering: Bool
 

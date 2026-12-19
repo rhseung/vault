@@ -21,7 +21,12 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
         Create(
             type: "login",
             title: "GitHub",
-            fields: ["username": "rhseung", "password": "fake-password-1", "website": "https://github.com"]
+            fields: [
+                "username": "rhseung",
+                "password": "fake-password-1",
+                "website": "https://github.com",
+                "otp": "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP",
+            ]
         ),
         Create(type: "login", title: "AWS", fields: ["username": "root", "password": "fake-password-2"]),
         Create(type: "login", title: "카카오", fields: ["username": "test@example.com", "password": "fake-password-3"]),
@@ -34,6 +39,11 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
     }
     let model = ItemsModel(engine: engine, copier: copied)
     model.reload()
+    for title in ["GitHub", "카카오"] {
+        model.selection = model.items.first { $0.title == title }?.id
+        model.toggleFavorite()
+    }
+    model.selection = model.items.first?.id
     return model
 }
 
@@ -43,6 +53,15 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
     #expect(model.items.first?.title == "AWS")
     #expect(model.items.first { $0.title == "GitHub" }?.subtitle == "rhseung")
     #expect(model.categoryCounts[.login] == 3)
+    #expect(model.favoriteCount == 2)
+    #expect(model.twoFactorCount == 1)
+    #expect(model.atRiskCount == 1)
+    model.filter = .favorites
+    #expect(model.items.map(\.title) == ["GitHub", "카카오"])
+    model.filter = .twoFactor
+    #expect(model.items.map(\.title) == ["GitHub"])
+    model.filter = .atRisk
+    #expect(model.items.map(\.title) == ["Supabase"])
     model.filter = .category(.wifi)
     #expect(model.items.map(\.title) == ["GIST-5G"])
     model.filter = .all

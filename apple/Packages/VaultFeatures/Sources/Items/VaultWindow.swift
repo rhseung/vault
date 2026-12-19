@@ -39,8 +39,17 @@ struct VaultSidebar: View {
 
     var body: some View {
         SidebarColumn {
-            SidebarBrand()
-            row("모든 항목", systemImage: "square.grid.2x2.fill", tint: Self.allTint, count: model.allCount, filter: .all)
+            Grid(horizontalSpacing: Tokens.Size.panelInset, verticalSpacing: Tokens.Size.panelInset) {
+                GridRow {
+                    card("모든 항목", systemImage: "square.grid.2x2.fill", tint: "#1F8A6B", count: model.allCount, filter: .all)
+                    card("즐겨찾기", systemImage: "star.fill", tint: "#F2A516", count: model.favoriteCount, filter: .favorites)
+                }
+                GridRow {
+                    card("2단계 인증", systemImage: "checkmark.shield.fill", tint: "#2F7BEF", count: model.twoFactorCount, filter: .twoFactor)
+                    card("보안 점검", systemImage: "exclamationmark.triangle.fill", tint: "#E5484D", count: model.atRiskCount, filter: .atRisk)
+                }
+            }
+            .padding(.top, Tokens.Size.panelInset)
             SidebarSection("종류")
             ForEach(ItemCategory.allCases, id: \.self) { category in
                 row(category.title, systemImage: Self.symbol(category), tint: Self.tint(category), count: nil, filter: .category(category))
@@ -56,8 +65,6 @@ struct VaultSidebar: View {
                 .padding(.bottom, Tokens.Space.listPadding)
         }
     }
-
-    private static let allTint = solid("#1F8A6B")
 
     private static func tint(_ category: ItemCategory) -> Token.Color {
         switch category {
@@ -83,6 +90,15 @@ struct VaultSidebar: View {
 
     private static func solid(_ hex: String) -> Token.Color {
         Token.Color(light: hex, dark: hex)
+    }
+
+    private func card(_ title: String, systemImage: String, tint: String, count: Int, filter: ItemFilter) -> some View {
+        Button {
+            model.filter = filter
+        } label: {
+            SidebarCard(title, systemImage: systemImage, tint: Self.solid(tint), count: count, selected: model.filter == filter)
+        }
+        .buttonStyle(.plain)
     }
 
     private func row(
