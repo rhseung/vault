@@ -216,6 +216,24 @@ public final class ItemsModel {
         }
     }
 
+    func oneTimeCode() -> OneTimeCode? {
+        guard let selection else { return nil }
+        return try? decoder.decode(OneTimeCode.self, from: engine.run("item.otp-code", input: IdInput(id: selection)).output)
+    }
+
+    func copyOneTimeCode() {
+        if let code = oneTimeCode() { copier(code.code, true) }
+    }
+
+    func recoveryCodes(_ field: ItemDetail.Field) -> [RecoveryCode] {
+        guard let raw = revealed[field.id], let data = raw.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([RecoveryCode].self, from: data)) ?? []
+    }
+
+    func copyRaw(_ value: String) {
+        copier(value, true)
+    }
+
     private func loadDetail() {
         guard let selection else {
             detail = nil
@@ -265,6 +283,25 @@ private struct ListOutput: Decodable {
 private struct RevealInput: Encodable {
     let id: String
     let field: String?
+}
+
+struct OneTimeCode: Decodable, Equatable {
+    let code: String
+    let remainingSeconds: Double
+    let period: Double
+}
+
+struct RecoveryCode: Decodable, Equatable {
+    let code: String
+    let used: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        code = try container.decode(String.self, forKey: .code)
+        used = try container.decodeIfPresent(Bool.self, forKey: .used) ?? false
+    }
+
+    private enum CodingKeys: String, CodingKey { case code, used }
 }
 
 private struct RevealOutput: Decodable {

@@ -16,17 +16,25 @@ public struct ListSurface<Content: View>: View {
     }
 }
 
-public struct ListRow<Icon: View>: View {
+public struct ListRow<Icon: View, Trailing: View>: View {
     private let title: String
     private let subtitle: String?
     private let selected: Bool
     private let icon: Icon
+    private let trailing: Trailing
 
-    public init(_ title: String, subtitle: String? = nil, selected: Bool = false, @ViewBuilder icon: () -> Icon) {
+    public init(
+        _ title: String,
+        subtitle: String? = nil,
+        selected: Bool = false,
+        @ViewBuilder icon: () -> Icon,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
         self.title = title
         self.subtitle = subtitle
         self.selected = selected
         self.icon = icon()
+        self.trailing = trailing()
     }
 
     public var body: some View {
@@ -46,6 +54,7 @@ public struct ListRow<Icon: View>: View {
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
         }
         .padding(.horizontal, Tokens.Space.listItemHorizontal)
         .padding(.vertical, Tokens.Space.listItemVertical)
@@ -55,6 +64,12 @@ public struct ListRow<Icon: View>: View {
         )
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+extension ListRow where Trailing == EmptyView {
+    public init(_ title: String, subtitle: String? = nil, selected: Bool = false, @ViewBuilder icon: () -> Icon) {
+        self.init(title, subtitle: subtitle, selected: selected, icon: icon) { EmptyView() }
     }
 }
 

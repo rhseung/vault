@@ -27,7 +27,7 @@ struct ItemDetailColumn: View {
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
         } else if let detail = model.detail {
-            ItemDetailView(model: model, detail: detail)
+            ItemDetailView(model: model, detail: detail, staticRendering: staticRendering)
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
         }
@@ -100,6 +100,7 @@ struct ItemActionsMenu: View {
 struct ItemDetailView: View {
     let model: ItemsModel
     let detail: ItemDetail
+    var staticRendering = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
@@ -122,7 +123,7 @@ struct ItemDetailView: View {
             ForEach(groups) { group in
                 FieldGroup(group.title) {
                     ForEach(group.fields) { field in
-                        DetailFieldRow(model: model, field: field)
+                        DetailFieldRow(model: model, field: field, staticRendering: staticRendering)
                     }
                 }
             }
@@ -156,13 +157,166 @@ struct DetailGroup: Identifiable {
 struct DetailFieldRow: View {
     let model: ItemsModel
     let field: ItemDetail.Field
+    var staticRendering = false
 
     var body: some View {
-        if field.concealed {
-            let shown = model.revealed[field.id]
-            ConcealedFieldRow(label: field.label, value: shown, copy: { model.copy(field) }, toggle: { model.toggleReveal(field) })
+        switch field.kind {
+        case "totp":
+            OneTimeCodeRow(model: model, label: field.label, staticRendering: staticRendering)
+        case "recovery-codes":
+            RecoveryCodesRow(model: model, field: field)
+        case "passkey":
+            FieldRow(field.label) {
+                Text(field.text.isEmpty ? "패스키" : field.text)
+            } actions: {
+                Image(systemName: "person.badge.key.fill")
+                    .foregroundStyle(.token(Tokens.Colors.accentIcon))
+                    .frame(width: 28, height: 28)
+                    .accessibilityHidden(true)
+            }
+        case "url":
+            WebsiteRow(label: field.label, value: field.text) { model.copy(field) }
+        default:
+            if field.concealed {
+                let shown = model.revealed[field.id]
+                ConcealedFieldRow(label: field.label, value: shown, copy: { model.copy(field) }, toggle: { model.toggleReveal(field) })
+            } else {
+                CopyFieldRow(field.label, value: field.text) { model.copy(field) }
+            }
+        }
+    }
+}
+
+struct OneTimeCodeRow: View {
+    let model: ItemsModel
+    let label: String
+    let staticRendering: Bool
+
+    var body: some View {
+        if staticRendering {
+            row(model.oneTimeCode())
         } else {
-            CopyFieldRow(field.label, value: field.text) { model.copy(field) }
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                row(model.oneTimeCode())
+            }
+        }
+    }
+
+    private func row(_ code: OneTimeCode?) -> some View {
+        CopyingRow(label: label, copy: model.copyOneTimeCode) {
+            Text(code.map { OneTimeCodeFormat.grouped($0.code) } ?? "")
+                .tokenFont(Tokens.Fonts.number)
+        } actions: {
+            if let code {
+                HStack(spacing: Tokens.Space.grid * 1.5) {
+                    Text("\(Int(code.remainingSeconds))")
+                        .tokenFont(Tokens.Fonts.secondary)
+                        .monospacedDigit()
+                        .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                    CountdownRing(remaining: code.remainingSeconds, period: code.period)
+                }
+                .padding(.trailing, Tokens.Space.grid)
+            }
+        }
+    }
+}
+
+struct WebsiteRow: View {
+    let label: String
+    let value: String
+    let copy: @MainActor () -> Void
+
+    var body: some View {
+        CopyingRow(label: label, copy: copy) {
+            Text(host)
+                .foregroundStyle(.token(Tokens.Colors.accentText))
+        } actions: {
+            if let url = URL(string: value), url.scheme != nil {
+                Link(destination: url) {
+                    Image(systemName: "globe")
+                }
+                .buttonStyle(.icon)
+                .accessibilityLabel("열기")
+            }
+        }
+    }
+
+    private var host: String {
+        URL(string: value)?.host() ?? value
+    }
+}
+
+struct RecoveryCodesRow: View {
+    let model: ItemsModel
+    let field: ItemDetail.Field
+
+    var body: some View {
+        let open = model.revealed[field.id] != nil
+        VStack(spacing: 0) {
+            FieldRow(field.label) {
+                Text(field.text)
+                    .monospacedDigit()
+            } actions: {
+                Image(systemName: "chevron.right")
+                    .rotationEffect(.degrees(open ? 90 : 0))
+                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                    .frame(width: 28, height: 28)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { model.toggleReveal(field) }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(open ? "복구 코드 접기" : "복구 코드 펼치기")
+            if open {
+                ForEach(Array(model.recoveryCodes(field).enumerated()), id: \.offset) { index, code in
+                    Hairline()
+                    CopyFieldRow("\(index + 1)", value: code.code) { model.copyRaw(code.code) }
+                        .strikethrough(code.used)
+                        .opacity(code.used ? 0.45 : 1)
+                }
+            }
+        }
+    }
+}
+
+// 누르면 복사하고 라벨 자리에 잠깐 복사됨을 보인다. 값이 숨김이 아니어도 미리 받지 않는 행이 쓴다.
+struct CopyingRow<Value: View, Actions: View>: View {
+    let label: String
+    let copy: @MainActor () -> Void
+    let value: Value
+    let actions: Actions
+    @State private var copied = false
+
+    init(
+        label: String,
+        copy: @escaping @MainActor () -> Void,
+        @ViewBuilder value: () -> Value,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        self.label = label
+        self.copy = copy
+        self.value = value()
+        self.actions = actions()
+    }
+
+    var body: some View {
+        FieldRow(copied ? "복사됨" : label, highlighted: copied) {
+            value
+        } actions: {
+            actions
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: perform)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: "복사", perform)
+    }
+
+    private func perform() {
+        copy()
+        copied = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.2))
+            copied = false
         }
     }
 }

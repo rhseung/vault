@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import VaultKit
+import VaultUI
 
 @testable import Items
 
@@ -93,6 +94,24 @@ final class Copies {
     #expect(model.revealed["password"] == "fake-password-1")
     model.selection = nil
     #expect(model.revealed.isEmpty)
+}
+
+@Test @MainActor func showsAndCopiesTheCurrentOneTimeCode() throws {
+    let copies = Copies()
+    let model = try seededModel { text, concealed in
+        copies.texts.append(text)
+        copies.concealed.append(concealed)
+    }
+    model.selection = model.items.first { $0.title == "GitHub" }?.id
+    let code = try #require(model.oneTimeCode())
+    #expect(code.code.count == 6)
+    #expect(code.period == 30)
+    #expect((1...30).contains(code.remainingSeconds))
+    model.copyOneTimeCode()
+    #expect(copies.concealed.last == true)
+    #expect(copies.texts.last?.count == 6)
+    #expect(OneTimeCodeFormat.grouped("482913") == "482 913")
+    #expect(OneTimeCodeFormat.grouped("12345678") == "1234 5678")
 }
 
 @Test @MainActor func editsTitleAndFields() throws {
