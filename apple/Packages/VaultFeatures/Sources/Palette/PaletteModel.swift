@@ -89,6 +89,14 @@ public final class PaletteModel {
     @discardableResult
     public func press(_ key: PaletteKey) -> Bool {
         switch key {
+        case .up, .down, .left, .right: move(key)
+        case .enter: act(on: current)
+        case .commandEnter, .optionEnter, .copy, .large: shortcut(key)
+        }
+    }
+
+    private func move(_ key: PaletteKey) -> Bool {
+        switch key {
         case .up: selected = max(0, selected - 1)
         case .down: selected = min(max(rows.count - 1, 0), selected + 1)
         case .left:
@@ -96,21 +104,26 @@ public final class PaletteModel {
             opened = nil
             query = ""
             refresh()
-        case .right:
+        default:
             guard let row = current, row.kind == .item else { return false }
             open(row)
-        case .enter: return act(on: current)
+        }
+        return true
+    }
+
+    private func shortcut(_ key: PaletteKey) -> Bool {
+        guard let row = current else { return false }
+        switch key {
         case .commandEnter:
-            guard linking, let row = current, let fill = Self.fill(for: row, copying: false) else { return false }
+            guard linking, let fill = Self.fill(for: row, copying: false) else { return false }
             choose(.fill(item: row.item, fill: fill, remember: true))
         case .optionEnter:
-            guard let row = current else { return false }
             choose(.fill(item: row.item, fill: ["fill": .string("one-time-code")]))
         case .copy:
-            guard let row = current, let fill = Self.fill(for: row, copying: true) else { return false }
+            guard let fill = Self.fill(for: row, copying: true) else { return false }
             choose(.copy(item: row.item, fill: fill))
-        case .large:
-            guard let row = current, let fill = Self.fill(for: row, copying: true) else { return false }
+        default:
+            guard let fill = Self.fill(for: row, copying: true) else { return false }
             choose(.show(item: row.item, fill: fill, label: Self.label(row)))
         }
         return true

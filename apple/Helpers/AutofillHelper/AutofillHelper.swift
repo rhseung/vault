@@ -58,7 +58,11 @@ final class Shortcut {
     }
 
     func pressed(palette: Bool) {
-        Task { palette ? await runner.palette() : await runner.run() }
+        if palette {
+            runner.palette()
+        } else {
+            Task { await runner.run() }
+        }
     }
 }
 
@@ -98,7 +102,7 @@ final class Runner {
     }
 
     // 팔레트는 칸을 못 읽어도 연다. 그때는 고른 값을 복사만 한다.
-    func palette() async {
+    func palette() {
         let context = AccessibilityWriter.isTrusted ? writer.read() : nil
         palettePanel.show(context: context, plan: nil)
     }
