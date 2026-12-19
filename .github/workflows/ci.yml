@@ -95,7 +95,7 @@ jobs:
     needs: pick
     if: ${{ !cancelled() && needs.pick.outputs.apple != 'false' }}
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - run: brew install swiftlint
@@ -133,3 +133,12 @@ jobs:
             echo "snapshot-end"
           done
       - run: brew install xcodegen && xcodegen generate --spec apple/project.yml
+      # 패키지 테스트는 앱 타깃을 컴파일하지 않아 앱의 동시성 오류와 서명 설정을 놓쳤다. 서명 없이 맥 앱을 끝까지 빌드한다.
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile && pnpm --dir extension run build:safari
+      - name: build Mac app
+        run: xcodebuild -project apple/Vault.xcodeproj -target Vault -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
