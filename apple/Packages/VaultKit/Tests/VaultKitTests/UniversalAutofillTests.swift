@@ -8,12 +8,12 @@ private final class FakeDaemon: DaemonCalling, @unchecked Sendable {
     var calls: [(String, JSONValue)] = []
     var plan: JSONValue = .object([:])
 
-    func call(_ op: String, input: JSONValue) async throws -> JSONValue {
+    func call(_ op: String, input: JSONValue) throws -> JSONValue {
         calls.append((op, input))
         return op == "autofill.universal-plan" ? plan : .object([:])
     }
 
-    func callApproved(_ op: String, input: JSONValue, timeout: Duration) async throws -> JSONValue {
+    func callApproved(_ op: String, input: JSONValue, timeout: Duration) throws -> JSONValue {
         calls.append((op, input))
         return .object([
             "steps": .array([

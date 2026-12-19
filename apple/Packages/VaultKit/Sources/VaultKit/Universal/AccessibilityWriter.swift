@@ -72,31 +72,34 @@ public final class AccessibilityWriter: FieldWriter {
         let targets = targets(for: steps, focused: focused)
         guard targets.count == steps.count else { return false }
         let before = targets.map(length)
+        guard write(steps, into: targets, with: method) else { return false }
+        // 키 입력은 비동기로 들어가므로 잠깐 기다렸다 읽는다.
+        if method != .ax { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
+        let after = targets.map(length)
+        return zip(before, after).allSatisfy { $0 != $1 } || zip(steps, after).allSatisfy { $0.value.count == $1 }
+    }
+
+    private func write(_ steps: [FillStep], into targets: [AXUIElement], with method: FillMethod) -> Bool {
         switch method {
         case .ax:
-            for (step, element) in zip(steps, targets) {
-                guard AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, step.value as CFString) == .success else {
-                    return false
-                }
+            return zip(steps, targets).allSatisfy { step, element in
+                AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, step.value as CFString) == .success
             }
         case .keys:
             if IsSecureEventInputEnabled() { return false }
             focus(targets[0])
-            for step in steps {
+            steps.forEach { step in
                 type(step.value)
                 if step.tabAfter { press(CGKeyCode(kVK_Tab)) }
             }
         case .paste:
             focus(targets[0])
-            for step in steps {
+            steps.forEach { step in
                 paste(step.value)
                 if step.tabAfter { press(CGKeyCode(kVK_Tab)) }
             }
         }
-        // 키 입력은 비동기로 들어가므로 잠깐 기다렸다 읽는다.
-        if method != .ax { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
-        let after = targets.map(length)
-        return zip(before, after).allSatisfy { $0 != $1 } || zip(steps, after).allSatisfy { $0.value.count == $1 }
+        return true
     }
 
     private func targets(for steps: [FillStep], focused: AXUIElement) -> [AXUIElement] {
