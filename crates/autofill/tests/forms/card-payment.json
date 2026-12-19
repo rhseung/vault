@@ -1,0 +1,12 @@
+{
+  "host": "pay.example.co.kr",
+  "fields": [
+    { "type": "text", "name": "cardNo1", "label": "카드 번호", "maxlength": 4, "expect": "cc-number" },
+    { "type": "text", "name": "cardNo2", "maxlength": 4, "expect": "cc-number" },
+    { "type": "password", "name": "cardNo3", "maxlength": 4, "expect": "cc-number" },
+    { "type": "password", "name": "cardNo4", "maxlength": 4, "expect": "cc-number" },
+    { "type": "select-one", "name": "expMonth", "label": "유효 기간", "expect": "cc-exp" },
+    { "type": "select-one", "name": "expYear", "expect": "cc-exp" },
+    { "type": "password", "name": "cvc", "label": "CVC", "maxlength": 3, "expect": "cc-csc" }
+  ]
+}

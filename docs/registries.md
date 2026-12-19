@@ -13,6 +13,9 @@
 | 필드 종류   | `FieldKind` (`crates/core/src/registry/field_kind.rs`)       | 열거형                          | 아이템 타입, 숨김 여부, 병합 규칙                    |
 | 채울 종류   | `catalog/fill-kinds/*.toml`                                  | `crates/core/build.rs`          | autofill 분류기, 확장, 아이템 타입의 `fill`          |
 | 가져오기    | `crates/import/src/formats/<형식>.rs`의 `FORMAT`             | `crates/import/build.rs`        | 가져오기 화면, `vault import`                        |
+| 폼 휴리스틱 | `crates/autofill/src/heuristics/<이름>.rs`의 `HEURISTIC`     | `crates/autofill/build.rs`      | `analyze`(확장, 맥, iOS)                             |
+| 사이트 파일 | `catalog/sites/<도메인>.toml`                                | `crates/autofill/build.rs`      | `analyze`                                            |
+| 폼 스냅숏   | `crates/autofill/tests/forms/<이름>.json`                    | 테스트가 폴더를 읽는다          | 회귀 테스트                                          |
 | 주소        | `vault://<금고>/<아이템>/<필드>` (`Address`)                 | 파서 하나                       | CLI, `vault.toml`, 딥 링크, MCP                      |
 | 접근        | `#[action(access = ...)]`의 `read`·`write`·`reveal`          | `OpSpec::run`                   | 에이전트 승인, 거부                                  |
 | 승인 요청   | `ApprovalRequest`                                            | `OpSpec::run`이 만든다          | 맥 패널, 아이폰, 워치                                |
@@ -40,3 +43,18 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
 - `id`는 `<영역>.<동작>`이고 CLI에서는 `vault <영역> <동작>`, MCP에서는 `<영역>_<동작>`이 된다.
 - 입력과 출력 타입은 `serde`와 `schemars`를 붙인다. 오류 문구에 입력 값을 넣지 않는다.
 - 영역 폴더의 다른 파일(공용 타입 등)도 모듈이 되지만, `#[action(`·`#[query(`가 있는 파일만 레지스트리에 오른다.
+
+## 사이트 파일 쓰기
+
+```toml
+hosts = ["example.co.kr"] # 하위 도메인 포함
+
+[[fields]]
+name = "mem_id" # id, name, label, class 중 적은 것이 모두 맞아야 한다
+kind = "username" # 채울 종류. 없는 종류면 테스트가 실패한다
+
+[[fields]]
+id = "pwd"
+keypad = true # 보안 키패드 칸: 채우지 않고 보기 전용
+never = true
+```

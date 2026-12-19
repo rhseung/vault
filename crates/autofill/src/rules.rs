@@ -1,7 +1,7 @@
 use vault_core::autofill::rule::{SiteRule, Target};
 use vault_core::registry;
 
-use crate::classify::{FieldHints, Guess, Source};
+use crate::classify::FieldHints;
 use crate::text;
 
 // 숫자가 길게 이어진 id는 페이지를 열 때마다 새로 만드는 값이라 칸을 다시 찾는 데 쓸 수 없다.
@@ -65,23 +65,6 @@ pub fn lookup<'r>(host: &str, fields: &[FieldHints<'_>], rules: &'r [SiteRule]) 
         .collect()
 }
 
-// 사이트 규칙은 사용자가 직접 고른 것이라 분류 결과보다 앞선다.
-pub fn apply(guesses: &mut [Option<Guess>], learned: &[Option<Learned<'_>>]) {
-    for (guess, learned) in guesses.iter_mut().zip(learned) {
-        match learned {
-            Some(Learned::Never) => *guess = None,
-            Some(Learned::Kind(kind)) => {
-                *guess = Some(Guess {
-                    kind,
-                    score: u32::MAX,
-                    source: Source::Rule,
-                });
-            }
-            Some(Learned::Field(_)) | None => {}
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Picked {
     // 팔레트나 인라인 메뉴에서 필드를 직접 골라 넣었다.
@@ -113,8 +96,9 @@ mod tests {
     use vault_core::autofill::rule::{SiteRule, Target};
     use vault_core::model::ItemId;
 
-    use super::{Learn, Learned, Picked, after_fill, apply, lookup, signature};
-    use crate::classify::{FieldHints, Source, classify_form};
+    use super::{Learn, Learned, Picked, after_fill, signature};
+    use crate::analyze::analyze;
+    use crate::classify::{FieldHints, Source};
 
     fn rule(signature: &str, target: Target) -> SiteRule {
         SiteRule {
@@ -174,9 +158,8 @@ mod tests {
                 },
             ),
         ];
-        let learned = lookup("Portal.example.", &fields, &rules);
-        let mut guesses = classify_form(&fields);
-        apply(&mut guesses, &learned);
+        let analysis = analyze(Some("Portal.example."), &fields, &rules);
+        let (guesses, learned) = (analysis.guesses, analysis.learned);
         assert_eq!(
             guesses[0].map(|g| (g.kind, g.source)),
             Some(("student-id", Source::Rule))

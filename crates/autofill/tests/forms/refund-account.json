@@ -1,0 +1,8 @@
+{
+  "host": "store.example.co.kr",
+  "fields": [
+    { "type": "select-one", "name": "refundBank", "label": "환불 은행", "expect": "bank" },
+    { "type": "text", "name": "refundAccount", "label": "계좌번호", "expect": "bank-account" },
+    { "type": "text", "name": "refundOwner", "label": "예금주", "expect": "account-holder" }
+  ]
+}
