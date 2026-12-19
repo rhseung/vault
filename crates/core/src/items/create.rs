@@ -15,6 +15,8 @@ pub struct Input {
     pub title: String,
     #[serde(default)]
     pub fields: BTreeMap<String, Secret>,
+    #[serde(default)]
+    pub draft: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -34,6 +36,7 @@ pub fn run(_state: &State, input: Input, env: &Env) -> Result<Change<Output>, Op
     }
     let id = ItemId(env.fresh_id());
     let mut item = Item::new(id.clone(), spec.id, input.title, env.now_ms);
+    item.draft = input.draft;
     item.fields = input
         .fields
         .into_iter()

@@ -18,6 +18,9 @@ pub struct Input {
     // true면 휴지통만, 아니면 휴지통 밖만.
     #[serde(default)]
     pub trashed: bool,
+    // true면 초안만, 아니면 초안 밖만.
+    #[serde(default)]
+    pub drafts: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -57,7 +60,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     }
     let mut items: Vec<Summary> = state
         .items()
-        .filter(|item| item.trashed_ms.is_some() == input.trashed)
+        .filter(|item| item.trashed_ms.is_some() == input.trashed && item.draft == input.drafts)
         .filter(|item| input.item_type.as_ref().is_none_or(|t| &item.item_type == t))
         .filter(|item| {
             input

@@ -6,6 +6,7 @@ pub const TITLE: &str = "title";
 pub const TYPE: &str = "type";
 pub const TAGS: &str = "tags";
 pub const TRASHED: &str = "trashed";
+pub const DRAFT: &str = "draft";
 pub const FAVORITE: &str = "favorite";
 
 pub fn field(id: &str, attr: &str) -> String {
@@ -41,6 +42,7 @@ impl Item {
         out.insert(TYPE.to_owned(), Register::Text(&self.item_type));
         out.insert(TAGS.to_owned(), Register::List(&self.tags));
         out.insert(TRASHED.to_owned(), Register::MaybeNumber(self.trashed_ms));
+        out.insert(DRAFT.to_owned(), Register::Flag(self.draft));
         out.insert(FAVORITE.to_owned(), Register::Flag(self.favorite));
         for (id, f) in &self.fields {
             out.insert(field(id, "value"), Register::Text(f.value.expose()));

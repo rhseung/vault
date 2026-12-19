@@ -14,6 +14,8 @@ pub struct Input {
     pub title: Option<String>,
     // 주면 태그 전체를 이것으로 바꾼다.
     pub tags: Option<Vec<String>>,
+    // false로 주면 초안을 정식 항목으로 바꾼다.
+    pub draft: Option<bool>,
     pub favorite: Option<bool>,
     #[serde(default)]
     pub fields: BTreeMap<String, Secret>,
@@ -50,6 +52,12 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         if item.tags != before {
             changed.push("tags".to_owned());
         }
+    }
+    if let Some(draft) = input.draft
+        && draft != item.draft
+    {
+        item.draft = draft;
+        changed.push("draft".to_owned());
     }
     if let Some(favorite) = input.favorite
         && favorite != item.favorite
@@ -124,5 +132,33 @@ mod tests {
             &env,
         );
         assert!(same.is_ok_and(|o| o.effects.is_empty()));
+    }
+
+    #[test]
+    fn drafts_stay_out_of_the_list_until_finished() {
+        let mut state = State::default();
+        let env = Env::fixed(Caller::Human);
+        let created = crate::items::create::SPEC.run(
+            &state,
+            json!({ "type": "login", "title": "example.com", "fields": { "password": "fake-generated" }, "draft": true }),
+            &env,
+        );
+        for effect in created.map_or_default(|o| o.effects) {
+            state.apply(&effect);
+        }
+        let list = |state: &State, drafts: bool| {
+            crate::items::list::SPEC
+                .run(state, json!({ "drafts": drafts }), &env)
+                .map_or_default(|o| o.output["items"].as_array().map_or(0, Vec::len))
+        };
+        assert_eq!((list(&state, false), list(&state, true)), (0, 1));
+        let Some(id) = state.items().next().map(|i| i.id.0.clone()) else {
+            unreachable!("the draft was saved");
+        };
+        let finished = super::SPEC.run(&state, json!({ "id": id, "draft": false }), &env);
+        for effect in finished.map_or_default(|o| o.effects) {
+            state.apply(&effect);
+        }
+        assert_eq!((list(&state, false), list(&state, true)), (1, 0));
     }
 }

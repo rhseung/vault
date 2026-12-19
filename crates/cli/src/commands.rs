@@ -296,6 +296,13 @@ fn discovery_commands() -> [Command; 6] {
                     .help("Apple passwordrules, e.g. \"minlength: 8; required: upper; allowed: [!@#]\""),
             )
             .arg(
+                Arg::new("site")
+                    .long("site")
+                    .value_name("HOST")
+                    .conflicts_with("rules")
+                    .help("Use the site's known password rules"),
+            )
+            .arg(
                 Arg::new("length")
                     .long("length")
                     .value_parser(clap::value_parser!(usize)),
