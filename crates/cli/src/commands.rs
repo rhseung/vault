@@ -9,6 +9,7 @@ use crate::schema::{self, Property, Shape};
 
 pub const DRY_RUN: &str = "dry-run";
 pub const FORCE: &str = "force";
+pub const REVEAL: &str = "reveal";
 
 pub fn command() -> Command {
     let mut root = Command::new("vault")
@@ -112,6 +113,14 @@ fn op_command(spec: &OpSpec) -> Command {
     let name = spec.id.rsplit('.').next().unwrap_or(spec.id).to_owned();
     let input = (spec.input_schema)().to_value();
     let mut command = Command::new(name).about(spec.summary);
+    if spec.id == "item.get" {
+        command = command.arg(
+            Arg::new(REVEAL)
+                .long(REVEAL)
+                .action(ArgAction::SetTrue)
+                .help("Include concealed values (people only)"),
+        );
+    }
     if matches!(spec.access, Access::Write | Access::Destroy) {
         command = command.arg(
             Arg::new(DRY_RUN)
@@ -209,8 +218,46 @@ fn secret_values(props: &[Property]) -> Result<Vec<(String, Value)>, InputError>
         .collect())
 }
 
-fn discovery_commands() -> [Command; 4] {
+fn discovery_commands() -> [Command; 5] {
     [
+        Command::new("generate")
+            .about("Generate a password: random by default, or from passwordrules, words or a PIN")
+            .arg(
+                Arg::new("rules")
+                    .long("rules")
+                    .help("Apple passwordrules, e.g. \"minlength: 8; required: upper; allowed: [!@#]\""),
+            )
+            .arg(
+                Arg::new("length")
+                    .long("length")
+                    .value_parser(clap::value_parser!(usize)),
+            )
+            .arg(
+                Arg::new("words")
+                    .long("words")
+                    .value_parser(clap::value_parser!(usize))
+                    .conflicts_with_all(["rules", "pin"]),
+            )
+            .arg(
+                Arg::new("pin")
+                    .long("pin")
+                    .value_name("DIGITS")
+                    .value_parser(clap::value_parser!(usize))
+                    .conflicts_with("rules"),
+            )
+            .arg(
+                Arg::new("no-ambiguous")
+                    .long("no-ambiguous")
+                    .action(ArgAction::SetTrue)
+                    .help("Leave out 0 O 1 l I and quotes"),
+            )
+            .arg(Arg::new("json").long("json").action(ArgAction::SetTrue))
+            .arg(
+                Arg::new("no-newline")
+                    .short('n')
+                    .long("no-newline")
+                    .action(ArgAction::SetTrue),
+            ),
         Command::new("request")
             .about("Ask the person to add a missing secret in Vault; you only learn that it was saved")
             .arg(Arg::new("name").required(true))

@@ -4,6 +4,7 @@ mod commands;
 mod config;
 mod discover;
 mod env;
+mod generate;
 mod grant;
 mod mcp;
 mod output;
@@ -72,6 +73,15 @@ fn main() -> ExitCode {
         Some(("hook-env", sub)) => env::hook_env(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("docs", sub)) => agent::docs(arg(sub, "topic")),
         Some((name @ ("cli" | "commands" | "approval" | "request"), sub)) => discovery(name, sub),
+        Some(("generate", sub)) => generate::run(&generate::Options {
+            rules: sub.get_one::<String>("rules").map(String::as_str),
+            length: sub.get_one::<usize>("length").copied(),
+            words: sub.get_one::<usize>("words").copied(),
+            pin: sub.get_one::<usize>("pin").copied(),
+            no_ambiguous: sub.get_flag("no-ambiguous"),
+            json: sub.get_flag("json"),
+            no_newline: sub.get_flag("no-newline"),
+        }),
         Some(("agent", sub)) => match sub.subcommand() {
             Some(("setup", setup)) => agent::setup(arg(setup, "agent"), !setup.get_flag("no-grant"))
                 .unwrap_or_else(refs::Failure::exit),
@@ -195,6 +205,12 @@ fn run(matches: &clap::ArgMatches) -> ExitCode {
             2,
         );
     }
+    let reveal = leaf.try_get_one::<bool>(commands::REVEAL).ok().flatten() == Some(&true);
+    let (id, input) = if reveal {
+        ("item.reveal".to_owned(), input)
+    } else {
+        (id, input)
+    };
     let request = if dry_run {
         Request {
             op: "daemon.dry-run".into(),

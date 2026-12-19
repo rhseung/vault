@@ -1,3 +1,5 @@
+pub mod password;
+
 use vault_core::registry;
 
 #[derive(Debug, Default, Clone)]
