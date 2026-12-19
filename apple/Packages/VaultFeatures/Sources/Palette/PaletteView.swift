@@ -28,6 +28,7 @@ public struct PaletteView: View {
                         PaletteRowView(row: row, selected: index == model.selected)
                             .contentShape(Rectangle())
                             .onTapGesture { model.pick(row) }
+                            .accessibilityAddTraits(.isButton)
                     }
                 }
                 .padding(Tokens.Space.listPadding)
