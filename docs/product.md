@@ -250,7 +250,7 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
 - **Apple 암호 앱 대체**: 시스템 설정의 자동 완성 및 암호에서 Vault를 켜고 Apple 암호를 끄면 Safari와 모든 앱의 비밀번호·패스키·인증 코드 제안이 Vault로 온다. 첫 실행 때 단계별로 안내하고(`ASSettingsHelper`로 켜기 요청), 상태가 잘못되면 경고한다.
 - **유니버설 자동완성**: 4.2 참고.
 - Touch ID·Apple Watch로 잠금 해제.
-- 개발자 탭: SSH 에이전트, CLI 연동, 로컬 MCP 서버, 활성 grant와 감사 기록.
+- 개발자 창(윈도 메뉴, ⌥⌘D): SSH 키 목록(공개키 복사, `vault ssh git-setup` 복사), SSH 에이전트 소켓(`SSH_AUTH_SOCK` 줄 복사), CLI·Claude Code·MCP·셸 훅 명령. 활성 grant와 감사 기록은 활동 기록 창(⇧⌘Y)에 있다.
 - 보안 점검: 재사용·약한·유출된 비밀번호, 2FA를 켤 수 있는데 안 켠 사이트, 남은 복구 코드 2개 이하, 곧 만료되는 신분증·카드·토큰.
 
 ### 4.2 맥 유니버설 자동완성 (단축키)
