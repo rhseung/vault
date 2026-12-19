@@ -258,9 +258,31 @@ public actor VaultSync: CKSyncEngineDelegate {
     }
 }
 
-// MARK: Devices and tombstones
+// MARK: Devices, tombstones and key rotation
 
 extension VaultSync {
+    // 최신 판을 받은 뒤 교체한다. 새 KeyBundle을 저장한 다음에 레코드를 보내야 다른 기기가 새 레코드를 열 수 있다.
+    public func rotateVaultKey(rootKey: Data, account: String, saveBundle: @Sendable (Data) async throws -> Void) async throws {
+        try await engine?.fetchChanges()
+        let now = UInt64(Date.now.timeIntervalSince1970 * 1000)
+        let rotated = try handle.core.rotateVaultKey(rootKey: rootKey, account: account, nowMs: now)
+        try await saveBundle(rotated.bundle)
+        for item in rotated.items {
+            let entry = RecordCache.Entry(
+                systemFields: cache.entry(item.id)?.systemFields,
+                schema: item.schema,
+                key: item.key,
+                content: item.content
+            )
+            try cache.store(entry, for: item.id)
+        }
+        let saves =
+            rotated.items.map { CKSyncEngine.PendingRecordZoneChange.saveRecord(recordID($0.id)) }
+            + rotated.devices.map { CKSyncEngine.PendingRecordZoneChange.saveRecord(recordID(Self.devicePrefix + $0.id)) }
+        engine?.state.add(pendingRecordZoneChanges: saves)
+        try await engine?.sendChanges()
+    }
+
     // 30일 지난 묘비는 레코드째 지운다. 그보다 오래 꺼져 있던 기기의 수정은 다시 살아날 수 있다.
     private func pruneTombstones() {
         let now = UInt64(Date.now.timeIntervalSince1970 * 1000)

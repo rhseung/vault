@@ -42,7 +42,10 @@ key_type!(VaultKey);
 key_type!(ItemKey);
 
 const BUNDLE_RECORD: &str = "keybundle";
-const BUNDLE_LAYOUT: u8 = 1;
+const BUNDLE_LAYOUT_V1: u8 = 1;
+const BUNDLE_LAYOUT: u8 = 2;
+// 교체한 옛 금고 키는 이만큼 둔다. 교체를 모르고 옛 키로 봉인한 다른 기기의 레코드를 열어 새 키로 다시 올리기 위해서다.
+pub const RETIRED_KEY_KEEP_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 
 impl RootKey {
     fn keybundle_key(&self) -> Result<SymmetricKey, CryptoError> {
@@ -151,6 +154,7 @@ fn content_context<'a>(vault: &'a str, item: &'a str) -> Context<'a> {
     }
 }
 
+#[derive(Clone)]
 pub struct AccountKeys {
     exchange: StaticSecret,
     signing: SigningKey,
@@ -210,13 +214,56 @@ impl AccountPublicKeys {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
+pub struct RetiredKey {
+    pub retired_ms: u64,
+    pub key: VaultKey,
+}
+
+#[derive(Debug, Clone)]
 pub struct KeyBundle {
     pub vaults: BTreeMap<String, VaultKey>,
+    pub retired: BTreeMap<String, Vec<RetiredKey>>,
     pub account: AccountKeys,
 }
 
 impl KeyBundle {
+    pub fn new(account: AccountKeys) -> Self {
+        Self {
+            vaults: BTreeMap::new(),
+            retired: BTreeMap::new(),
+            account,
+        }
+    }
+
+    // 지금 키 다음에 옛 키를 새것부터 내놓는다.
+    pub fn vault_keys<'a>(&'a self, vault: &str) -> impl Iterator<Item = &'a VaultKey> + 'a {
+        let current = self.vaults.get(vault);
+        let retired = self
+            .retired
+            .get(vault)
+            .into_iter()
+            .flatten()
+            .rev()
+            .map(|r| &r.key);
+        current.into_iter().chain(retired)
+    }
+
+    // 새 금고 키를 넣고 지금 키는 옛 키로 옮긴다. 보관 기간이 지난 옛 키는 버린다.
+    pub fn replace_vault_key(&mut self, vault: &str, key: VaultKey, now_ms: u64) {
+        let retired = self.retired.entry(vault.to_owned()).or_default();
+        if let Some(old) = self.vaults.insert(vault.to_owned(), key) {
+            retired.push(RetiredKey {
+                retired_ms: now_ms,
+                key: old,
+            });
+        }
+        retired.retain(|r| now_ms.saturating_sub(r.retired_ms) < RETIRED_KEY_KEEP_MS);
+        if retired.is_empty() {
+            self.retired.remove(vault);
+        }
+    }
+
     pub fn seal<R: TryCryptoRng + ?Sized>(
         &self,
         root: &RootKey,
@@ -236,6 +283,7 @@ impl KeyBundle {
     }
 
     // 평문 배치: 배치 판(1) | X25519 비밀(32) | Ed25519 비밀(32) | 금고 수(u16) | (ID 길이(u16) | ID | 금고 키(32))*
+    //   | 옛 키 수(u16) | (ID 길이(u16) | ID | 교체 시각(u64) | 금고 키(32))*   ← 배치 판 2부터
     // 범용 직렬화기를 거치면 키가 지울 수 없는 버퍼에 복사되므로 직접 쓴다.
     fn encode(&self) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
         let mut out = Zeroizing::new(Vec::with_capacity(67 + self.vaults.len() * 64));
@@ -250,12 +298,27 @@ impl KeyBundle {
             out.extend_from_slice(id.as_bytes());
             out.extend_from_slice(key.expose());
         }
+        let retired: Vec<(&String, &RetiredKey)> = self
+            .retired
+            .iter()
+            .flat_map(|(id, keys)| keys.iter().map(move |k| (id, k)))
+            .collect();
+        let count = u16::try_from(retired.len()).map_err(|_| CryptoError::IdTooLong)?;
+        out.extend_from_slice(&count.to_be_bytes());
+        for (id, retired) in retired {
+            let len = u16::try_from(id.len()).map_err(|_| CryptoError::IdTooLong)?;
+            out.extend_from_slice(&len.to_be_bytes());
+            out.extend_from_slice(id.as_bytes());
+            out.extend_from_slice(&retired.retired_ms.to_be_bytes());
+            out.extend_from_slice(retired.key.expose());
+        }
         Ok(out)
     }
 
     fn decode(bytes: &[u8]) -> Result<Self, CryptoError> {
         let mut reader = Reader(bytes);
-        if reader.take(1)? != [BUNDLE_LAYOUT] {
+        let layout = reader.take(1)?[0];
+        if layout != BUNDLE_LAYOUT && layout != BUNDLE_LAYOUT_V1 {
             return Err(CryptoError::Decrypt);
         }
         let mut exchange = Zeroizing::new([0u8; 32]);
@@ -268,11 +331,25 @@ impl KeyBundle {
             let id = std::str::from_utf8(reader.take(len)?).map_err(|_| CryptoError::Decrypt)?;
             vaults.insert(id.to_owned(), VaultKey::from_slice(reader.take(KEY_LEN)?)?);
         }
+        let mut retired: BTreeMap<String, Vec<RetiredKey>> = BTreeMap::new();
+        if layout == BUNDLE_LAYOUT {
+            for _ in 0..reader.u16()? {
+                let len = usize::from(reader.u16()?);
+                let id = std::str::from_utf8(reader.take(len)?).map_err(|_| CryptoError::Decrypt)?;
+                let retired_ms = reader.u64()?;
+                let key = VaultKey::from_slice(reader.take(KEY_LEN)?)?;
+                retired
+                    .entry(id.to_owned())
+                    .or_default()
+                    .push(RetiredKey { retired_ms, key });
+            }
+        }
         if !reader.0.is_empty() {
             return Err(CryptoError::Decrypt);
         }
         Ok(Self {
             vaults,
+            retired,
             account: AccountKeys::from_secrets(&exchange, &signing),
         })
     }
@@ -302,6 +379,12 @@ impl<'a> Reader<'a> {
         let bytes = self.take(2)?;
         Ok(u16::from_be_bytes([bytes[0], bytes[1]]))
     }
+
+    fn u64(&mut self) -> Result<u64, CryptoError> {
+        let mut bytes = [0u8; 8];
+        bytes.copy_from_slice(self.take(8)?);
+        Ok(u64::from_be_bytes(bytes))
+    }
 }
 
 #[cfg(test)]
@@ -318,8 +401,46 @@ mod tests {
         vaults.insert("family".to_owned(), VaultKey::generate(rng)?);
         Ok(KeyBundle {
             vaults,
+            retired: BTreeMap::new(),
             account: AccountKeys::generate(rng)?,
         })
+    }
+
+    #[test]
+    fn keybundle_keeps_retired_keys_for_a_while() -> Result<(), CryptoError> {
+        let mut rng = Counter::default();
+        let root = RootKey::generate(&mut rng)?;
+        let mut original = bundle(&mut rng)?;
+        let old = original.vaults.get("personal").cloned();
+        original.replace_vault_key("personal", VaultKey::generate(&mut rng)?, 100);
+        let sealed = original.seal(&root, "account-1", &mut rng)?;
+        let mut opened = KeyBundle::open(&root, "account-1", &sealed)?;
+        let keys: Vec<[u8; 32]> = opened.vault_keys("personal").map(|k| *k.expose()).collect();
+        assert_eq!(keys.len(), 2);
+        assert_eq!(Some(keys[1]), old.map(|k| *k.expose()));
+        assert_eq!(opened.retired.get("personal").map(|r| r[0].retired_ms), Some(100));
+
+        opened.replace_vault_key(
+            "personal",
+            VaultKey::generate(&mut rng)?,
+            100 + super::RETIRED_KEY_KEEP_MS,
+        );
+        assert_eq!(opened.vault_keys("personal").count(), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn keybundle_reads_the_first_layout() -> Result<(), CryptoError> {
+        let mut rng = Counter::default();
+        let original = bundle(&mut rng)?;
+        let mut v2 = original.encode()?;
+        v2[0] = super::BUNDLE_LAYOUT_V1;
+        let len = v2.len();
+        v2.truncate(len - 2);
+        let opened = KeyBundle::decode(&v2)?;
+        assert_eq!(opened.vaults.len(), 2);
+        assert!(opened.retired.is_empty());
+        Ok(())
     }
 
     #[test]
