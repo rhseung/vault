@@ -130,7 +130,7 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
     let mut detail = Map::new();
     match op {
         "daemon.status" | "daemon.changes" | "daemon.requests" | "daemon.approval" | "daemon.audit"
-        | "daemon.dry-run" | "daemon.grant.list" => return None,
+        | "daemon.dry-run" | "daemon.grant.list" | "daemon.agents" => return None,
         "daemon.use" => {
             copy(&mut detail, input, &["project", "command", "mode"]);
             let names: Vec<&str> = input
