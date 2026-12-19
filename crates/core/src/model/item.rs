@@ -22,6 +22,11 @@ pub struct Item {
     pub fields: BTreeMap<String, Field>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sections: BTreeMap<String, Section>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    // 휴지통에 넣은 시각. 비우면 휴지통 밖이다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trashed_ms: Option<u64>,
     pub updated_ms: u64,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub stamps: BTreeMap<String, Stamp>,
@@ -130,6 +135,18 @@ pub enum ItemCodecError {
 }
 
 impl Item {
+    // 태그는 줄바꿈 없이 다듬고 대소문자를 가리지 않고 한 번만 둔다.
+    pub fn set_tags<I: IntoIterator<Item = S>, S: AsRef<str>>(&mut self, tags: I) {
+        let mut out: Vec<String> = Vec::new();
+        for tag in tags {
+            let tag = tag.as_ref().replace(['\n', '\r'], " ").trim().to_owned();
+            if !tag.is_empty() && !out.iter().any(|t| t.eq_ignore_ascii_case(&tag)) {
+                out.push(tag);
+            }
+        }
+        self.tags = out;
+    }
+
     pub fn new(id: ItemId, item_type: impl Into<String>, title: impl Into<String>, updated_ms: u64) -> Self {
         Self {
             schema: ITEM_SCHEMA,
@@ -138,6 +155,8 @@ impl Item {
             title: title.into(),
             fields: BTreeMap::new(),
             sections: BTreeMap::new(),
+            tags: Vec::new(),
+            trashed_ms: None,
             updated_ms,
             stamps: BTreeMap::new(),
             removed: BTreeMap::new(),
@@ -212,21 +231,18 @@ mod tests {
         let mut newer: Value =
             ciborium::from_reader(github().to_cbor()?.as_slice()).map_err(|_| ItemCodecError::Decode)?;
         if let Some(map) = newer.as_map_mut() {
-            map.push((
-                Value::Text("tags".into()),
-                Value::Array(vec![Value::Text("work".into())]),
-            ));
+            map.push((Value::Text("pinned".into()), Value::Bool(true)));
         }
         let mut bytes = Vec::new();
         ciborium::into_writer(&newer, &mut bytes).map_err(|_| ItemCodecError::Encode)?;
 
         let item = Item::from_cbor(&bytes)?;
-        assert!(item.unknown.contains_key("tags"));
+        assert!(item.unknown.contains_key("pinned"));
         let again: Value =
             ciborium::from_reader(item.to_cbor()?.as_slice()).map_err(|_| ItemCodecError::Decode)?;
         let kept = again
             .as_map()
-            .is_some_and(|map| map.iter().any(|(k, _)| k.as_text() == Some("tags")));
+            .is_some_and(|map| map.iter().any(|(k, _)| k.as_text() == Some("pinned")));
         assert!(kept);
         Ok(())
     }

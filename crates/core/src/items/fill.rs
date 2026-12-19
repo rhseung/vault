@@ -1,4 +1,4 @@
-use crate::model::{PersonName, PostalAddress, Script};
+use crate::model::{EnvTable, PersonName, PostalAddress, Script};
 use crate::registry::FieldKind;
 
 // 필드 하나가 폼의 여러 칸을 채울 수 있다(이름 → 성, 이름, 전체 이름). 폼 칸의 autocomplete 토큰과 표기로 값을 고른다.
@@ -10,8 +10,26 @@ pub fn value(kind: FieldKind, raw: &str, token: &str, script: Script) -> Option<
     }
 }
 
+// 숨김이 아닌 필드라도 env 묶음처럼 안에 숨김 값을 품은 것은 그 부분을 빼고 보낸다.
+pub fn visible(kind: FieldKind, raw: &str) -> String {
+    match kind {
+        FieldKind::KeyValue => EnvTable::parse(raw).map_or_default(|t| t.masked().to_string()),
+        _ => raw.to_owned(),
+    }
+}
+
 pub fn display(kind: FieldKind, raw: &str) -> Vec<String> {
     match kind {
+        FieldKind::KeyValue => EnvTable::parse(raw).map_or_default(|table| {
+            table
+                .rows
+                .iter()
+                .map(|row| match row.value(crate::model::DEFAULT_PROFILE) {
+                    Some(value) if !row.kind.concealed() => format!("{}={}", row.key, value.expose()),
+                    _ => row.key.clone(),
+                })
+                .collect()
+        }),
         FieldKind::Name => PersonName::parse(raw)
             .map_or_default(|name| dedupe(vec![name.full(Script::Hangul), name.full(Script::Latin)])),
         FieldKind::Address => PostalAddress::parse(raw).map_or_default(|address| {

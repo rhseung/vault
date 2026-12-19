@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vault_macros::query;
 
-use super::layout;
+use super::{fill, layout};
 use crate::model::{ItemId, State};
 use crate::registry::{Env, OpError};
 
@@ -12,6 +12,10 @@ pub struct Input {
     pub item_type: Option<String>,
     // 제목과 숨기지 않은 필드 값에서 찾는다. 대소문자는 가리지 않는다.
     pub query: Option<String>,
+    pub tag: Option<String>,
+    // true면 휴지통만, 아니면 휴지통 밖만.
+    #[serde(default)]
+    pub trashed: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -25,6 +29,8 @@ pub struct Summary {
     #[serde(rename = "type")]
     pub item_type: String,
     pub title: String,
+    pub tags: Vec<String>,
+    pub trashed_ms: Option<u64>,
     pub updated_ms: u64,
 }
 
@@ -37,14 +43,24 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let query = input.query.as_deref().map(str::to_lowercase);
     let mut items: Vec<Summary> = state
         .items()
+        .filter(|item| item.trashed_ms.is_some() == input.trashed)
         .filter(|item| input.item_type.as_ref().is_none_or(|t| &item.item_type == t))
+        .filter(|item| {
+            input
+                .tag
+                .as_ref()
+                .is_none_or(|tag| item.tags.iter().any(|t| t.eq_ignore_ascii_case(tag)))
+        })
         .filter(|item| {
             query.as_ref().is_none_or(|q| {
                 item.title.to_lowercase().contains(q)
                     || layout::spec(item).is_ok_and(|spec| {
-                        layout::ordered(item, spec)
-                            .iter()
-                            .any(|f| !f.concealed && f.field.value.expose().to_lowercase().contains(q))
+                        layout::ordered(item, spec).iter().any(|f| {
+                            !f.concealed
+                                && fill::visible(f.kind, f.field.value.expose())
+                                    .to_lowercase()
+                                    .contains(q)
+                        })
                     })
             })
         })
@@ -52,6 +68,8 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             id: item.id.clone(),
             item_type: item.item_type.clone(),
             title: item.title.clone(),
+            tags: item.tags.clone(),
+            trashed_ms: item.trashed_ms,
             updated_ms: item.updated_ms,
         })
         .collect();

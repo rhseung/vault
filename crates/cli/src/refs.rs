@@ -16,7 +16,7 @@ use vault_core::wire::{Request, Response};
 use zeroize::Zeroizing;
 
 use crate::client::{self, Socket, Transport};
-use crate::{output, project};
+use crate::{output, project, sealed};
 
 #[derive(Debug)]
 pub enum Failure {
@@ -169,10 +169,8 @@ pub fn prepare(
                 Source::Value(value) => {
                     prepared.plain.insert(name.to_owned(), value);
                 }
-                Source::Sealed(_) => {
-                    return Err(Failure::Usage(format!(
-                        "`{name}` is sealed for teammates; sealed values are read with the team keys (vault env seal)"
-                    )));
+                Source::Sealed(armored) => {
+                    entries.push(json!({ "name": name, "sealed": armored, "policy": entry.agent }));
                 }
                 Source::Missing => {}
             }
@@ -211,6 +209,42 @@ pub fn prepare(
     }
 }
 
+// 데몬 없이 sealed와 value만으로 실행한다. Linux, CI, Vault가 없는 팀원이 쓰는 길이다.
+fn prepare_locally(
+    identities: &[Box<dyn age::Identity>],
+    profile: Option<&str>,
+) -> Result<Prepared, Failure> {
+    let mut prepared = Prepared::default();
+    let cwd = std::env::current_dir().map_err(Failure::Io)?;
+    let Some(found) = project::find(&cwd)? else {
+        return Ok(prepared);
+    };
+    for (name, entry) in found
+        .manifest
+        .env_for(profile)
+        .map_err(|e| Failure::Usage(e.to_string()))?
+    {
+        match entry.source() {
+            Source::Value(value) => {
+                prepared.plain.insert(name.to_owned(), value);
+            }
+            Source::Sealed(armored) => {
+                prepared
+                    .secrets
+                    .insert(name.to_owned(), sealed::open_local(identities, name, armored)?);
+            }
+            Source::Reference(_) if !entry.required => {}
+            Source::Reference(_) => {
+                return Err(Failure::Usage(format!(
+                    "`{name}` lives in Vault and vaultd is not running here; seal it with `vault env seal {name}`"
+                )));
+            }
+            Source::Missing => {}
+        }
+    }
+    Ok(prepared)
+}
+
 pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result<ExitCode, Failure> {
     let Some((program, args)) = command_line.split_first() else {
         return Err(Failure::Usage("vault run -- <command>".into()));
@@ -218,9 +252,12 @@ pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result
     let caller = client::caller();
     // 에이전트는 가리기를 끌 수 없다.
     let mask = mask || matches!(caller, Caller::Agent { .. });
-    let prepared = match Socket::from_env() {
+    let prepared = match Socket::from_env().and_then(|socket| socket.ping().map(|()| socket)) {
         Ok(mut socket) => prepare(&mut socket, caller, command_line, profile)?,
-        Err(_) => return Err(Failure::Daemon),
+        Err(_) => match sealed::local_identities()? {
+            Some(identities) => prepare_locally(&identities, profile)?,
+            None => return Err(Failure::Daemon),
+        },
     };
     let mut command = Command::new(program);
     command.args(args);

@@ -120,6 +120,8 @@ Vault는 비밀번호 앱이 아니라 "입력해야 하는 모든 비밀과 개
 - 행마다 키, 값, 타입(텍스트, 시크릿, 숫자, 불리언, URL, JSON, 파일)을 가진다. 시크릿 타입만 숨긴다.
 - 환경 프로필(dev, staging, prod)별 값을 한 아이템에 두고, 값이 다른 행만 표시한다.
 - `.env` 텍스트를 붙여넣으면 행으로 나누고 타입을 추측한다(`_KEY`, `_SECRET`, `_TOKEN`은 시크릿). `vault.toml`의 프로필과 그대로 대응한다([developer-secrets.md](developer-secrets.md#3-프로젝트-시크릿-vaulttoml)).
+- 프로필에 값이 없는 행은 `default` 값을 쓴다. 그래서 프로필마다 같은 값을 되풀이해 적지 않는다.
+- 참조는 `vault://<금고>/<묶음>/<KEY>`(아이템의 환경 프로필 값)와 `vault://<금고>/<묶음>/<KEY>@prod`. `item.get`과 검색은 시크릿 행의 값을 빼고 돌려준다.
 
 ### 2.7 데이터베이스 (TablePlus 수준)
 
@@ -127,8 +129,8 @@ Vault는 비밀번호 앱이 아니라 "입력해야 하는 모든 비밀과 개
 - 기본: 연결 이름, 환경 태그와 색(local, dev, staging, prod), 호스트, 포트, 사용자, 비밀번호, DB 이름, 소켓 또는 파일 경로(SQLite).
 - SSL: 모드(disable…verify-full), CA 인증서, 클라이언트 인증서·키(파일 필드).
 - SSH 터널: 호스트, 포트, 사용자, 비밀번호 또는 SSH 키 아이템 참조.
-- 연결 URL: 필드에서 자동으로 만들고, URL을 붙여넣으면 필드로 나눈다. `vault run`은 이것을 `DATABASE_URL`로 넘길 수 있다.
-- "TablePlus에서 열기" 버튼. (추측) TablePlus가 연결 URL로 열기를 지원한다고 보고, 구현할 때 확인한다.
+- 연결 URL: 필드에서 자동으로 만들고(`item.db-url`), URL을 붙여넣으면 필드로 나눈다(`item.db-from-url`). 사용자와 비밀번호는 퍼센트 인코딩한다. `vault://<금고>/<DB>/url`로 참조하므로 `vault run`이 `DATABASE_URL`로 넘길 수 있다.
+- "TablePlus에서 열기" 버튼: TablePlus는 연결 URL을 그대로 연다(`open -a TablePlus <URL>`). 쿼리 `name`, `env`, `statusColor`로 연결 이름과 환경 색을 넘긴다. 맥 앱은 `NSWorkspace`로 열어 URL이 프로세스 인자에 남지 않게 한다.
 
 ### 2.8 Wi-Fi
 
@@ -339,6 +341,16 @@ iCloud(CloudKit)는 암호화된 값만 보관하고, 암호화·복호화는 �
 2. 미리보기에서 타입별 개수, Vault 타입으로 바뀐 내역, 못 옮기는 항목을 보여 준다.
 3. 중복은 URL+아이디로 찾아 합치기·건너뛰기·둘 다 두기 중 고른다. Bitwarden은 중복을 확인하지 않으므로 차별점이다.
 4. 끝나면 결과 보고서를 보여 주고, 내보낸 평문 파일(CSV·1PUX)을 지우라고 알려 준다.
+
+구현: 형식마다 `crates/import/src/formats/<형식>.rs`가 파일을 초안(Vault 타입, 필드 ID, 자리가 없는 값은 사용자 정의 필드와 섹션, URL, 태그, 원래 타입 이름)으로 바꾼다. 미리보기(`import.preview`)와 적용(`import.apply`)은 코어 동작이라 CLI(`vault import file`), 맥 앱, CXP가 같이 쓴다.
+
+- 중복: 같은 타입에서 웹사이트 호스트(`www.` 무시)와 아이디(대소문자 무시)가 같으면 같은 항목. 둘 다 없으면 타입과 제목. 같은 파일 안의 중복도 잡는다.
+- 합치기: 빈 필드는 채우고, 값이 다르면 원래 값을 두고 들어온 값을 필드 기록에 남긴다. 사용자 정의 필드는 라벨과 종류가 같으면 같은 필드. 태그는 합친다. 같은 파일을 두 번 가져와도 바뀌지 않는다.
+- 기본은 합치기, `--duplicates skip|keep`과 항목별 결정으로 바꾼다.
+- 태그는 아이템의 태그 목록으로 옮긴다(동기화는 목록 전체를 LWW).
+- 1PUX: 카테고리를 Vault 타입으로 옮기고(서버 → 로그인, 대응 타입이 없는 회원권·의료 기록 등 → 빈 아이템), 자리가 없는 필드는 1Password 섹션 이름을 그대로 쓴 섹션의 사용자 정의 필드로 둔다. 이전 비밀번호는 "Password history" 섹션의 숨김 필드, 보관된 항목은 `archived` 태그, 금고가 여럿이면 금고 이름 태그. 첨부파일은 512 KB까지 파일 필드에 넣고, 더 큰 것은 보고서에 못 옮긴 항목으로 남긴다.
+- Bitwarden JSON: 폴더는 태그, 숨김 사용자 정의 필드는 숨김, 연결(linked) 필드는 건너뛴다. 패스키는 패스키 필드로(UUID 꼴 ID는 바이트로 바꿔 base64url). 암호로 보호된 내보내기는 파일 암호로 연다(PBKDF2 또는 Argon2id → HKDF → AES-256-CBC + HMAC-SHA256). 계정 키로 잠긴 내보내기는 열 수 없다고 알리고 암호 보호로 다시 내보내라고 안내한다.
+- CSV: Chrome·Arc·Edge·Brave(`name,url,username,password,note`), Apple 암호·Safari(`Title,URL,Username,Password,Notes,OTPAuth`, 2FA 주소 포함), Firefox. 머리글로 감지한다.
 
 내보내기: CXP로 다른 관리자(Apple 암호 포함)에 넘기기(패스키 포함), Vault 암호화 백업 파일(복구 키트로 열림), CSV(비밀번호만, 평문 경고). 패스키는 파일에 넣지 않고 CXP로만 내보낸다.
 

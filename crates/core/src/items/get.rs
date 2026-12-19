@@ -17,6 +17,8 @@ pub struct Output {
     #[serde(rename = "type")]
     pub item_type: String,
     pub title: String,
+    pub tags: Vec<String>,
+    pub trashed_ms: Option<u64>,
     pub sections: Vec<SectionView>,
     pub fields: Vec<FieldView>,
 }
@@ -75,7 +77,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             custom: field.template.is_none(),
             fill: field.fill.map(str::to_owned),
             url_match: field.field.url_match.clone(),
-            value: (!field.concealed).then(|| field.field.value.expose().to_owned()),
+            value: (!field.concealed).then(|| fill::visible(field.kind, field.field.value.expose())),
             display: if field.concealed {
                 Vec::new()
             } else {
@@ -87,6 +89,8 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         id: item.id.clone(),
         item_type: item.item_type.clone(),
         title: item.title.clone(),
+        tags: item.tags.clone(),
+        trashed_ms: item.trashed_ms,
         sections,
         fields,
     })
