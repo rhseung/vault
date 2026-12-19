@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use crate::model::stamp::{self, TITLE, TYPE};
+use crate::model::stamp::{self, TAGS, TITLE, TYPE};
 use crate::model::{Field, Hlc, Item, Revision, Secret, Section, Stamp};
 use crate::registry::{self, FieldKind, ItemTypeSpec, MergeRule};
 
@@ -26,6 +26,7 @@ pub fn merge(a: &Item, b: &Item) -> Item {
         a.updated_ms.max(b.updated_ms),
     );
     out.schema = a.schema.max(b.schema);
+    out.tags = m.lww(TAGS, a.tags.clone(), b.tags.clone()).0;
     out.removed = tombstones(a, b);
     let spec = registry::item_type(&out.item_type);
     let mut fields = BTreeMap::new();

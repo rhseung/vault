@@ -2768,6 +2768,7 @@ dependencies = [
  "ureq",
  "vault-autofill",
  "vault-core",
+ "vault-import",
  "zeroize",
 ]
 
@@ -2828,6 +2829,11 @@ dependencies = [
 [[package]]
 name = "vault-import"
 version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "thiserror 2.0.21",
+ "vault-core",
+]
 
 [[package]]
 name = "vault-macros"

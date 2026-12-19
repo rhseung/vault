@@ -7,6 +7,7 @@ mod discover;
 mod env;
 mod generate;
 mod grant;
+mod import;
 mod mcp;
 mod output;
 mod project;
@@ -75,21 +76,16 @@ fn main() -> ExitCode {
         Some(("hook-env", sub)) => env::hook_env(arg(sub, "shell")).unwrap_or_else(refs::Failure::exit),
         Some(("docs", sub)) => agent::docs(arg(sub, "topic")),
         Some((name @ ("cli" | "commands" | "approval" | "request"), sub)) => discovery(name, sub),
+        Some(("import", sub)) if matches!(sub.subcommand_name(), Some("file" | "formats")) => {
+            import_command(sub)
+        }
         Some(("audit", sub)) => audit::run(&audit::Options {
             since: sub.get_one::<String>("since").map(String::as_str),
             agent: sub.get_one::<String>("agent").map(String::as_str),
             op: sub.get_one::<String>("op").map(String::as_str),
             limit: sub.get_one::<usize>("limit").copied().unwrap_or(100),
         }),
-        Some(("generate", sub)) => generate::run(&generate::Options {
-            rules: sub.get_one::<String>("rules").map(String::as_str),
-            length: sub.get_one::<usize>("length").copied(),
-            words: sub.get_one::<usize>("words").copied(),
-            pin: sub.get_one::<usize>("pin").copied(),
-            no_ambiguous: sub.get_flag("no-ambiguous"),
-            json: sub.get_flag("json"),
-            no_newline: sub.get_flag("no-newline"),
-        }),
+        Some(("generate", sub)) => generate_command(sub),
         Some(("agent", sub)) => match sub.subcommand() {
             Some(("setup", setup)) => agent::setup(arg(setup, "agent"), !setup.get_flag("no-grant"))
                 .unwrap_or_else(refs::Failure::exit),
@@ -152,6 +148,31 @@ fn discovery(name: &str, matches: &clap::ArgMatches) -> ExitCode {
             Duration::from_secs(wait.get_one::<u64>("timeout").copied().unwrap_or(120)),
         ),
         _ => output::fail("usage", "unknown command", 2),
+    }
+}
+
+fn generate_command(sub: &clap::ArgMatches) -> ExitCode {
+    generate::run(&generate::Options {
+        rules: sub.get_one::<String>("rules").map(String::as_str),
+        length: sub.get_one::<usize>("length").copied(),
+        words: sub.get_one::<usize>("words").copied(),
+        pin: sub.get_one::<usize>("pin").copied(),
+        no_ambiguous: sub.get_flag("no-ambiguous"),
+        json: sub.get_flag("json"),
+        no_newline: sub.get_flag("no-newline"),
+    })
+}
+
+fn import_command(matches: &clap::ArgMatches) -> ExitCode {
+    match matches.subcommand() {
+        Some(("file", file)) => import::run(&import::Options {
+            path: arg(file, "path"),
+            format: file.get_one::<String>("format").map(String::as_str),
+            duplicates: arg(file, "duplicates"),
+            dry_run: file.get_flag(commands::DRY_RUN),
+            yes: file.get_flag("yes"),
+        }),
+        _ => import::formats(),
     }
 }
 

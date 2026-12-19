@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 vault-core.workspace = true
 vault-autofill.workspace = true
+vault-import.workspace = true
 getrandom.workspace = true
 rand_core.workspace = true
 serde_json.workspace = true

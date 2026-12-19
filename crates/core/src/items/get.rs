@@ -17,6 +17,7 @@ pub struct Output {
     #[serde(rename = "type")]
     pub item_type: String,
     pub title: String,
+    pub tags: Vec<String>,
     pub sections: Vec<SectionView>,
     pub fields: Vec<FieldView>,
 }
@@ -82,6 +83,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         id: item.id.clone(),
         item_type: item.item_type.clone(),
         title: item.title.clone(),
+        tags: item.tags.clone(),
         sections,
         fields,
     })
