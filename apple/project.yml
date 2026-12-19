@@ -117,6 +117,9 @@ targets:
       path: Apps/Watch/Info.plist
       properties:
         CFBundleDisplayName: Vault
+        # iOS 앱에 넣을 때 검사가 펼치지 않은 $(PRODUCT_BUNDLE_IDENTIFIER)를 읽어 실패한다.
+        CFBundleIdentifier: me.rhseung.vault.watchkitapp
+        WKApplication: true
         WKCompanionAppBundleIdentifier: me.rhseung.vault
     settings:
       base:
