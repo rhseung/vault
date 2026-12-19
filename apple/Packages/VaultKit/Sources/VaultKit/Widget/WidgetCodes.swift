@@ -13,10 +13,16 @@ public struct WidgetCode: Codable, Equatable, Sendable, Identifiable {
         self.uri = uri
     }
 
-    public func code(at date: Date) -> (code: String, remaining: Int, period: Int)? {
+    public func code(at date: Date) -> WidgetCodeNow? {
         guard let now = try? totpCode(uri: uri, unixSeconds: UInt64(max(0, date.timeIntervalSince1970))) else { return nil }
-        return (now.code, Int(now.remaining), Int(now.period))
+        return WidgetCodeNow(code: now.code, remaining: Int(now.remaining), period: Int(now.period))
     }
+}
+
+public struct WidgetCodeNow: Sendable {
+    public let code: String
+    public let remaining: Int
+    public let period: Int
 }
 
 #if os(iOS)

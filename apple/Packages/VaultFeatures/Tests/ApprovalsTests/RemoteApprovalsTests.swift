@@ -6,10 +6,17 @@ import VaultUI
 
 @testable import Approvals
 
+private struct Answer {
+    let id: String
+    let approve: Bool
+    let scope: String
+    let duration: String
+}
+
 @MainActor
 private final class FakeResponder: ApprovalAnswering {
     var waiting: [RemoteApprovalRequest]
-    var answers: [(String, Bool, String, String)] = []
+    var answers: [Answer] = []
 
     init(_ waiting: [RemoteApprovalRequest]) {
         self.waiting = waiting
@@ -20,7 +27,7 @@ private final class FakeResponder: ApprovalAnswering {
     }
 
     func answer(_ id: String, approve: Bool, scope: String, duration: String) {
-        answers.append((id, approve, scope, duration))
+        answers.append(Answer(id: id, approve: approve, scope: scope, duration: duration))
         waiting.removeAll { $0.id == id }
     }
 }
@@ -57,9 +64,9 @@ private let sample = [
     #expect(model.requests.map(\.id) == ["a1"])
     #expect(model.requests.first?.title == "OPENAI_API_KEY를 쓰려고 합니다")
     await model.approve(try #require(model.requests.first), scope: .hours8)
-    #expect(fake.answers.first?.0 == "a1")
-    #expect(fake.answers.first?.2 == "grant")
-    #expect(fake.answers.first?.3 == "8h")
+    #expect(fake.answers.first?.id == "a1")
+    #expect(fake.answers.first?.scope == "grant")
+    #expect(fake.answers.first?.duration == "8h")
     #expect(model.requests.isEmpty)
 }
 
