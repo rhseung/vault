@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import VaultKit
 import VaultUI
@@ -354,4 +353,3 @@ struct ConcealedFieldRow: View {
         }
     }
 }
-#endif

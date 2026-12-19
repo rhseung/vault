@@ -85,6 +85,8 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         NSUserActivityTypes: [ASCredentialExchangeActivityType]
+        NSFaceIDUsageDescription: 금고를 열 때 Face ID로 본인을 확인합니다.
+        VaultAppGroup: $(APP_GROUP)
     entitlements:
       path: Apps/iOS/Vault.entitlements
       properties:
@@ -101,6 +103,8 @@ targets:
     dependencies:
       - package: VaultFeatures
         product: Items
+      - package: VaultUI
+      - package: VaultKit
       - target: CredentialProvider_iOS
       - target: Vault-watchOS
 

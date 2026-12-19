@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import VaultKit
 import VaultUI
@@ -134,4 +133,3 @@ struct StatCard: View {
         .accessibilityElement(children: .combine)
     }
 }
-#endif

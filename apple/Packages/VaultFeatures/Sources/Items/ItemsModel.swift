@@ -34,13 +34,13 @@ public final class ItemsModel {
     private(set) var revealed: [String: String] = [:]
     var draft: ItemDraft?
     private var breachRanges: [String: String] = [:]
-    private var summaries: [String: ItemSummary] = [:]
+    var summaries: [String: ItemSummary] = [:]
 
-    private let engine: VaultEngine
+    let engine: VaultEngine
     private let record: @MainActor ([Data]) -> Void
-    private let copier: @MainActor (String, Bool) -> Void
+    let copier: @MainActor (String, Bool) -> Void
     private let breaches: BreachRanges?
-    private let decoder: JSONDecoder = {
+    let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
@@ -229,7 +229,7 @@ public final class ItemsModel {
 
     func oneTimeCode() -> OneTimeCode? {
         guard let selection else { return nil }
-        return try? decoder.decode(OneTimeCode.self, from: engine.run("item.otp-code", input: IdInput(id: selection)).output)
+        return oneTimeCode(for: selection)
     }
 
     func copyOneTimeCode() {
