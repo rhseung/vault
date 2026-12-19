@@ -282,6 +282,16 @@ impl KeyBundle {
         Self::decode(&open(&root.keybundle_key()?, &bundle_context(account), sealed)?)
     }
 
+    // 기기 사본은 Secure Enclave 키로 한 번 더 감싸 이 기기 키체인에만 둔다(architecture.md 3.4).
+    // 그 감싸기는 플랫폼이 하므로 여기서는 평문 배치를 그대로 내준다.
+    pub fn to_device_copy(&self) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
+        self.encode()
+    }
+
+    pub fn from_device_copy(bytes: &[u8]) -> Result<Self, CryptoError> {
+        Self::decode(bytes)
+    }
+
     // 평문 배치: 배치 판(1) | X25519 비밀(32) | Ed25519 비밀(32) | 금고 수(u16) | (ID 길이(u16) | ID | 금고 키(32))*
     //   | 옛 키 수(u16) | (ID 길이(u16) | ID | 교체 시각(u64) | 금고 키(32))*   ← 배치 판 2부터
     // 범용 직렬화기를 거치면 키가 지울 수 없는 버퍼에 복사되므로 직접 쓴다.
