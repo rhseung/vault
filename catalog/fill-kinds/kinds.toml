@@ -107,3 +107,43 @@ en = ["employee id", "employee number"]
 [military-id]
 ko = ["군번"]
 en = ["military id", "service number"]
+
+[bank]
+ko = ["은행", "은행명", "입금 은행", "환불 은행"]
+en = ["bank", "bank name"]
+
+[account-holder]
+ko = ["예금주", "예금주명"]
+en = ["account holder", "account name"]
+
+[license-number]
+ko = ["운전면허번호", "면허번호", "운전면허 번호"]
+en = ["driver license number", "license number", "licence number"]
+
+[license-serial]
+ko = ["암호일련번호", "일련번호"]
+en = ["license serial"]
+
+[passport-number]
+ko = ["여권번호", "여권 번호"]
+en = ["passport number", "passport no"]
+
+[name-latin]
+ko = ["영문 이름", "영문 성명", "영문명"]
+en = ["name in english", "english name", "romanized name"]
+
+[nationality]
+ko = ["국적"]
+en = ["nationality"]
+
+[sex]
+ko = ["성별"]
+en = ["sex", "gender"]
+
+[id-issue-date]
+ko = ["발급일", "발급일자", "발행일"]
+en = ["issue date", "date of issue"]
+
+[id-expiry]
+ko = ["만료일", "기간만료일", "유효기간 만료일"]
+en = ["expiry date", "date of expiry", "expiration date"]

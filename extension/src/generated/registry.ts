@@ -337,7 +337,7 @@ export const ITEM_TYPES = [
       {
         "id": "bank",
         "kind": "choice",
-        "fill": null,
+        "fill": "bank",
         "cxf": null,
         "section": null,
         "label": {
@@ -359,7 +359,7 @@ export const ITEM_TYPES = [
       {
         "id": "holder",
         "kind": "text",
-        "fill": null,
+        "fill": "account-holder",
         "cxf": null,
         "section": null,
         "label": {
@@ -739,7 +739,7 @@ export const ITEM_TYPES = [
       {
         "id": "name",
         "kind": "text",
-        "fill": null,
+        "fill": "name",
         "cxf": "drivers-license.fullName",
         "section": null,
         "label": {
@@ -750,7 +750,7 @@ export const ITEM_TYPES = [
       {
         "id": "birthday",
         "kind": "date",
-        "fill": null,
+        "fill": "bday",
         "cxf": "drivers-license.birthDate",
         "section": null,
         "label": {
@@ -761,7 +761,7 @@ export const ITEM_TYPES = [
       {
         "id": "number",
         "kind": "text",
-        "fill": null,
+        "fill": "license-number",
         "cxf": "drivers-license.licenseNumber",
         "section": null,
         "label": {
@@ -783,7 +783,7 @@ export const ITEM_TYPES = [
       {
         "id": "serial",
         "kind": "concealed",
-        "fill": null,
+        "fill": "license-serial",
         "cxf": null,
         "section": null,
         "label": {
@@ -794,7 +794,7 @@ export const ITEM_TYPES = [
       {
         "id": "issue-date",
         "kind": "date",
-        "fill": null,
+        "fill": "id-issue-date",
         "cxf": "drivers-license.issueDate",
         "section": null,
         "label": {
@@ -805,7 +805,7 @@ export const ITEM_TYPES = [
       {
         "id": "renewal-date",
         "kind": "date",
-        "fill": null,
+        "fill": "id-expiry",
         "cxf": "drivers-license.expiryDate",
         "section": null,
         "label": {
@@ -1071,7 +1071,7 @@ export const ITEM_TYPES = [
       {
         "id": "number",
         "kind": "text",
-        "fill": null,
+        "fill": "passport-number",
         "cxf": "passport.passportNumber",
         "section": null,
         "label": {
@@ -1082,7 +1082,7 @@ export const ITEM_TYPES = [
       {
         "id": "name-latin",
         "kind": "text",
-        "fill": null,
+        "fill": "name-latin",
         "cxf": "passport.fullName",
         "section": null,
         "label": {
@@ -1093,7 +1093,7 @@ export const ITEM_TYPES = [
       {
         "id": "nationality",
         "kind": "text",
-        "fill": null,
+        "fill": "nationality",
         "cxf": "passport.nationality",
         "section": null,
         "label": {
@@ -1115,7 +1115,7 @@ export const ITEM_TYPES = [
       {
         "id": "birthday",
         "kind": "date",
-        "fill": null,
+        "fill": "bday",
         "cxf": "passport.birthDate",
         "section": null,
         "label": {
@@ -1126,7 +1126,7 @@ export const ITEM_TYPES = [
       {
         "id": "sex",
         "kind": "text",
-        "fill": null,
+        "fill": "sex",
         "cxf": "passport.sex",
         "section": null,
         "label": {
@@ -1137,7 +1137,7 @@ export const ITEM_TYPES = [
       {
         "id": "issue-date",
         "kind": "date",
-        "fill": null,
+        "fill": "id-issue-date",
         "cxf": "passport.issueDate",
         "section": null,
         "label": {
@@ -1148,7 +1148,7 @@ export const ITEM_TYPES = [
       {
         "id": "expiry-date",
         "kind": "date",
-        "fill": null,
+        "fill": "id-expiry",
         "cxf": "passport.expiryDate",
         "section": null,
         "label": {
@@ -1195,7 +1195,7 @@ export const ITEM_TYPES = [
       {
         "id": "name",
         "kind": "text",
-        "fill": null,
+        "fill": "name",
         "cxf": "identity-document.fullName",
         "section": null,
         "label": {
@@ -1228,7 +1228,7 @@ export const ITEM_TYPES = [
       {
         "id": "issue-date",
         "kind": "date",
-        "fill": null,
+        "fill": "id-issue-date",
         "cxf": "identity-document.issueDate",
         "section": null,
         "label": {
@@ -1522,10 +1522,12 @@ export const ITEM_TYPES = [
 export type ItemTypeId = (typeof ITEM_TYPES)[number]["id"];
 
 export const FILL_KINDS = [
+  "account-holder",
   "address-level1",
   "address-level2",
   "address-line1",
   "address-line2",
+  "bank",
   "bank-account",
   "bday",
   "cc-csc",
@@ -1538,13 +1540,21 @@ export const FILL_KINDS = [
   "employee-id",
   "family-name",
   "given-name",
+  "id-expiry",
+  "id-issue-date",
+  "license-number",
+  "license-serial",
   "military-id",
   "name",
+  "name-latin",
+  "nationality",
   "new-password",
   "one-time-code",
+  "passport-number",
   "postal-code",
   "rrn-back",
   "rrn-front",
+  "sex",
   "street-address",
   "student-id",
   "tel",

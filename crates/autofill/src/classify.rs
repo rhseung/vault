@@ -12,6 +12,8 @@ pub struct FieldHints<'a> {
     pub aria_label: Option<&'a str>,
     pub placeholder: Option<&'a str>,
     pub max_length: Option<u32>,
+    pub class_name: Option<&'a str>,
+    pub read_only: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +32,7 @@ pub struct Guess {
 }
 
 const AUTOCOMPLETE: u32 = 100;
-const SURE: u32 = 40;
+pub(crate) const SURE: u32 = 40;
 
 // autocomplete 값 앞에는 section-*, shipping, billing, home 같은 범위 토큰이 붙는다. 종류는 마지막 토큰이다.
 fn autocomplete_kind(hints: &FieldHints<'_>) -> Option<&'static str> {
@@ -146,7 +148,7 @@ fn is_secret(kind: &str) -> bool {
     )
 }
 
-fn is_password(hints: &FieldHints<'_>) -> bool {
+pub(crate) fn is_password(hints: &FieldHints<'_>) -> bool {
     hints
         .input_type
         .is_some_and(|t| t.eq_ignore_ascii_case("password"))
@@ -154,13 +156,14 @@ fn is_password(hints: &FieldHints<'_>) -> bool {
 
 pub fn classify_form(fields: &[FieldHints<'_>]) -> Vec<Option<Guess>> {
     let mut out: Vec<Option<Guess>> = fields.iter().map(|f| score(f).first().copied()).collect();
+    crate::split::extend(fields, &mut out);
     passwords(fields, &mut out);
     resident_number(fields, &mut out);
     username_before_password(fields, &mut out);
     out
 }
 
-fn context(kind: &'static str) -> Guess {
+pub(crate) fn context(kind: &'static str) -> Guess {
     Guess {
         kind,
         score: SURE,
@@ -176,7 +179,8 @@ fn passwords(fields: &[FieldHints<'_>], out: &mut [Option<Guess>]) {
         .filter(|(i, f)| {
             is_password(f)
                 && out[*i].is_none_or(|g| {
-                    g.source != Source::Autocomplete && g.kind != "one-time-code" && g.kind != "rrn-back"
+                    g.source != Source::Autocomplete
+                        && !matches!(g.kind, "one-time-code" | "rrn-back" | "cc-number")
                 })
         })
         .map(|(i, _)| i)

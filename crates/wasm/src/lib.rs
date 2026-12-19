@@ -6,3 +6,4 @@ pub use vault_autofill::{
     Saved, Source, Strength, Submission, UrlMatch, candidates, classify, classify_form, decide, lookalike,
     rank, suggest_fill,
 };
+pub use vault_autofill::{Choice, Fill, Group, Slot, choose, groups, parts, virtual_keypad};

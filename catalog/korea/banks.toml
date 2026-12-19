@@ -1,0 +1,101 @@
+# 금융결제원 표준 금융기관 코드. 드롭다운 값이 이 코드인 사이트가 많고, 글자는 사이트마다 달라 별칭으로 맞춘다.
+
+[[banks]]
+code = "002"
+names = ["KDB산업은행", "산업은행", "산업", "KDB"]
+
+[[banks]]
+code = "003"
+names = ["IBK기업은행", "기업은행", "기업", "IBK"]
+
+[[banks]]
+code = "004"
+names = ["KB국민은행", "국민은행", "국민", "KB", "KB국민"]
+
+[[banks]]
+code = "007"
+names = ["Sh수협은행", "수협은행", "수협"]
+
+[[banks]]
+code = "011"
+names = ["NH농협은행", "농협은행", "농협", "NH", "NH농협"]
+
+[[banks]]
+code = "012"
+names = ["지역농축협", "농축협", "단위농협", "지역농협"]
+
+[[banks]]
+code = "020"
+names = ["우리은행", "우리"]
+
+[[banks]]
+code = "023"
+names = ["SC제일은행", "제일은행", "SC제일", "SC은행", "SC"]
+
+[[banks]]
+code = "027"
+names = ["한국씨티은행", "씨티은행", "씨티", "시티은행", "Citi"]
+
+[[banks]]
+code = "031"
+names = ["iM뱅크", "아이엠뱅크", "대구은행", "DGB대구은행", "대구"]
+
+[[banks]]
+code = "032"
+names = ["BNK부산은행", "부산은행", "부산"]
+
+[[banks]]
+code = "034"
+names = ["광주은행", "광주"]
+
+[[banks]]
+code = "035"
+names = ["제주은행", "제주"]
+
+[[banks]]
+code = "037"
+names = ["JB전북은행", "전북은행", "전북"]
+
+[[banks]]
+code = "039"
+names = ["BNK경남은행", "경남은행", "경남"]
+
+[[banks]]
+code = "045"
+names = ["MG새마을금고", "새마을금고", "새마을"]
+
+[[banks]]
+code = "048"
+names = ["신협", "신용협동조합"]
+
+[[banks]]
+code = "050"
+names = ["저축은행", "상호저축은행"]
+
+[[banks]]
+code = "064"
+names = ["산림조합", "산림조합중앙회"]
+
+[[banks]]
+code = "071"
+names = ["우체국", "우체국예금"]
+
+[[banks]]
+code = "081"
+names = ["하나은행", "KEB하나은행", "하나", "KEB하나"]
+
+[[banks]]
+code = "088"
+names = ["신한은행", "신한"]
+
+[[banks]]
+code = "089"
+names = ["케이뱅크", "K뱅크", "kbank"]
+
+[[banks]]
+code = "090"
+names = ["카카오뱅크", "카카오", "kakaobank"]
+
+[[banks]]
+code = "092"
+names = ["토스뱅크", "토스", "tossbank"]

@@ -6,6 +6,7 @@ cxf = ["custom-fields", "note"]
 [[fields]]
 id = "bank"
 kind = "choice"
+fill = "bank"
 label = { ko = "은행", en = "Bank" }
 
 [[fields]]
@@ -17,6 +18,7 @@ label = { ko = "계좌번호", en = "Account number" }
 [[fields]]
 id = "holder"
 kind = "text"
+fill = "account-holder"
 label = { ko = "예금주", en = "Account holder" }
 
 [[fields]]

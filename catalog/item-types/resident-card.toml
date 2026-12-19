@@ -6,6 +6,7 @@ cxf = ["identity-document"]
 [[fields]]
 id = "name"
 kind = "text"
+fill = "name"
 cxf = "identity-document.fullName"
 label = { ko = "이름", en = "Name" }
 
@@ -24,6 +25,7 @@ label = { ko = "주민등록번호 뒷자리", en = "Number (second part)" }
 [[fields]]
 id = "issue-date"
 kind = "date"
+fill = "id-issue-date"
 cxf = "identity-document.issueDate"
 label = { ko = "발급일", en = "Issued" }
 
