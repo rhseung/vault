@@ -12,7 +12,7 @@ let package = Package(
             name: "VaultUI",
             resources: [
                 .copy("Resources/Fonts"),
-                .process("Resources/Assets.xcassets"),
+                .copy("Resources/Brand"),
             ]
         ),
         .testTarget(name: "VaultUITests", dependencies: ["VaultUI"]),

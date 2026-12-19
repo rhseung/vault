@@ -52,6 +52,7 @@ targets:
       - package: VaultFeatures
         product: Items
       - package: VaultUI
+      - package: VaultKit
       - target: CredentialProvider_macOS
       - target: SafariWebExtension
       - target: AutofillHelper

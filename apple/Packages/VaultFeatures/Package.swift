@@ -25,7 +25,15 @@ let package = Package(
     targets: features.flatMap { feature -> [Target] in
         let target = Target.target(name: feature, dependencies: ["VaultKit", "VaultUI"])
         guard tests.contains("\(feature)Tests") else { return [target] }
-        return [target, .testTarget(name: "\(feature)Tests", dependencies: [.target(name: feature)])]
+        let testTarget = Target.testTarget(
+            name: "\(feature)Tests",
+            dependencies: [
+                .target(name: feature),
+                .product(name: "VaultKit", package: "VaultKit"),
+                .product(name: "VaultUI", package: "VaultUI"),
+            ]
+        )
+        return [target, testTarget]
     },
     swiftLanguageModes: [.v6]
 )

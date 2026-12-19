@@ -16,7 +16,10 @@ public enum Tokens {
         public static let selection = Token.Color(light: "#28262212", dark: "#FFFFFF14")
         public static let separator = Token.Color(light: "#E3E0D9", dark: "#383632")
         public static let sidebar = Token.Color(light: "#ECEAE5EB", dark: "#2A2826EB")
+        public static let sidebarCard = Token.Color(light: "#FFFFFF9E", dark: "#FFFFFF12")
+        public static let sidebarCardEdge = Token.Color(light: "#2826220F", dark: "#FFFFFF0F")
         public static let sidebarEdge = Token.Color(light: "#28262214", dark: "#FFFFFF14")
+        public static let sidebarSelection = Token.Color(light: "#1F7A6326", dark: "#3FC49A26")
         public static let success = Token.Color(light: "#1E7D4F", dark: "#5CCB91")
         public static let successSoft = Token.Color(light: "#E1F2E9", dark: "#5CCB9124")
         public static let text = Token.Color(light: "#1F1E1C", dark: "#F2F0EC")
@@ -30,6 +33,7 @@ public enum Tokens {
     public enum Fonts {
         public static let body = Token.Font(size: 13, weight: .regular, tabular: false, mono: false)
         public static let bodyStrong = Token.Font(size: 13, weight: .semibold, tabular: false, mono: false)
+        public static let cardCount = Token.Font(size: 20, weight: .bold, tabular: true, mono: false)
         public static let code = Token.Font(size: 12, weight: .regular, tabular: false, mono: true)
         public static let group = Token.Font(size: 12, weight: .semibold, tabular: false, mono: false)
         public static let itemTitle = Token.Font(size: 20, weight: .bold, tabular: false, mono: false)
@@ -46,7 +50,7 @@ public enum Tokens {
         public static let listGap: Double = 4
         public static let listItemHorizontal: Double = 8
         public static let listItemVertical: Double = 6
-        public static let listPadding: Double = 4
+        public static let listPadding: Double = 6
         public static let row: Double = 52
         public static let rowActionGap: Double = 2
         public static let rowLabelGap: Double = 2
@@ -63,9 +67,11 @@ public enum Tokens {
         public static let listIcon: Double = 28
         public static let lockField: Double = 36
         public static let panel: Double = 360
-        public static let sidebar: Double = 184
-        public static let sidebarRow: Double = 28
+        public static let panelInset: Double = 6
+        public static let sidebar: Double = 224
+        public static let sidebarRow: Double = 30
         public static let tag: Double = 20
+        public static let titleRow: Double = 48
         public static let toast: Double = 36
         public static let windowHeight: Double = 620
         public static let windowMinHeight: Double = 480
@@ -77,10 +83,11 @@ public enum Tokens {
         public static let card: Double = 12
         public static let field: Double = 8
         public static let listIcon: Double = 7
-        public static let listItem: Double = 8
+        public static let listItem: Double = 6
         public static let menuItem: Double = 6
         public static let panel: Double = 14
         public static let sidebar: Double = 10
         public static let window: Double = 18
+        public static let windowInner: Double = 12
     }
 }
