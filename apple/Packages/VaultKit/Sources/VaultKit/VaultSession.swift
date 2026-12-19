@@ -90,7 +90,7 @@ public final class VaultSession {
     }
 
     // 이미 KeyBundle이 있으면(다른 기기에서 만든 금고) 새로 만들지 않고 그것으로 연다.
-    // 루트 키만 남아 있으면 그 키로 마저 만든다. 다른 기기가 같은 루트 키를 이미 받았을 수 있어 바꾸지 않는다.
+    // KeyBundle이 어디에도 없는데 루트 키만 있으면 만들다 멈춘 흔적이라 지우고 새 키로 만든다. 그 키로 잠근 것은 아무것도 없다.
     public func createAccount() async throws {
         var existing = try bundles.load() != nil
         if !existing { existing = try await cloud?.fetch() != nil }
@@ -98,13 +98,12 @@ public final class VaultSession {
             try await unlock(reason: "금고 열기")
             return
         }
-        let root: Data
-        if let saved = try rootKeys.load() {
-            root = saved
-        } else {
-            root = try Self.newRootKey()
-            try rootKeys.save(root)
+        if try rootKeys.load() != nil {
+            log.info("discarding root key left by an unfinished vault creation")
+            try rootKeys.delete()
         }
+        let root = try Self.newRootKey()
+        try rootKeys.save(root)
         let sealed = try engine.createAccount(rootKey: root, account: account)
         try bundles.save(sealed)
         try await cloud?.save(sealed)
