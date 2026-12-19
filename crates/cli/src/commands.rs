@@ -33,6 +33,7 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(grant_command())
+        .subcommand(browser_command())
         .subcommand(
             Command::new("docs")
                 .about("Print built-in docs: agent (the guide vault agent setup installs), grant, policy, vault-toml, exit-codes")
@@ -451,6 +452,39 @@ fn agent_command() -> Command {
                 .arg(Arg::new("no-grant").long("no-grant").action(ArgAction::SetTrue)),
         )
         .subcommand(Command::new("hook").hide(true))
+}
+
+fn browser_command() -> Command {
+    let browsers = || {
+        Arg::new("browser")
+            .long("browser")
+            .action(ArgAction::Append)
+            .help("chrome, chrome-beta, chrome-canary, chromium, brave, edge, arc, vivaldi, firefox. Default: every one installed")
+    };
+    Command::new("browser")
+        .about("Connect the browser extension to the Vault app")
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("install")
+                .about("Register the native messaging host with browsers")
+                .arg(browsers())
+                .arg(
+                    Arg::new("host")
+                        .long("host")
+                        .help("Path of vault-native-host. Default: next to vault"),
+                )
+                .arg(
+                    Arg::new("extension-id")
+                        .long("extension-id")
+                        .help("Allow an unpacked build with another id"),
+                ),
+        )
+        .subcommand(
+            Command::new("uninstall")
+                .about("Remove the native messaging host")
+                .arg(browsers()),
+        )
+        .subcommand(Command::new("status").about("Show which browsers can reach the Vault app"))
 }
 
 fn grant_command() -> Command {

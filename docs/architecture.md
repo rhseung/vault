@@ -54,6 +54,10 @@ UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레�
 
 **브라우저 확장 연결**: Safari는 Safari Web Extension을 앱 번들에 넣고, Chrome·Arc·Firefox도 같은 WebExtension 코드를 쓴다. 확장은 네이티브 메시징으로 맥 앱과 대화하고, 앱이 Touch ID로 확인한 뒤 필요한 값 하나만 돌려준다. Safari에서 패스키는 시스템 제공자가 처리하고, Chromium·Firefox에서는 확장이 페이지 스크립트로 `navigator.credentials.create/get`을 가로채 맥 앱에 서명을 맡긴다. 앱이 없거나 응답하지 않으면 확장은 설치 안내만 보인다.
 
+- Chromium 계열과 Firefox는 네이티브 메시징 호스트 `me.rhseung.vault`(`vault-native-host`)를 거친다. `vault browser install`이 설치된 브라우저마다 호스트 매니페스트를 쓴다. 확장 id는 매니페스트 공개 키로 고정한다(`extension/identity.json`, Firefox는 `vault@rhseung.me`).
+- Safari 확장은 앱 확장 핸들러(`BrowserBridge`)가 같은 일을 한다. 샌드박스 임시 예외로 `~/.vault` 소켓에만 닿는다.
+- 확장이 부를 수 있는 동작은 `vault-core`의 `wire::browser` 허용 목록 하나로 정한다. 호출자는 늘 사람으로 보내고, 잠금 해제 요청은 입력을 비워 앱이 Touch ID를 띄우게만 한다.
+
 **폼 분류 파이프라인**(`vault-autofill`): 사이트마다 다른 폼에 대응하려고 판단을 층으로 나누고, 층마다 파일 하나로 끼울 수 있게 한다. 확장(WASM), 맥 유니버설 자동완성, iOS가 같은 코드를 쓴다.
 
 | 순서 | 층               | 선언                                                             | 하는 일                                                                                                                             |

@@ -3030,12 +3030,14 @@ name = "vault-cli"
 version = "0.0.0"
 dependencies = [
  "age",
+ "base64",
  "clap",
  "getrandom 0.4.4",
  "nix",
  "rand_core",
  "rpassword",
  "serde_json",
+ "sha2",
  "signal-hook",
  "toml_edit",
  "ureq",

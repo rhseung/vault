@@ -28,5 +28,9 @@ age.workspace = true
 ureq.workspace = true
 signal-hook.workspace = true
 
+[dev-dependencies]
+base64.workspace = true
+sha2.workspace = true
+
 [lints]
 workspace = true

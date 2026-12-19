@@ -158,6 +158,15 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.safari
+    entitlements:
+      path: Extensions/SafariWebExtension/SafariWebExtension.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        # vaultd 소켓은 실제 홈의 ~/.vault에 있다. 앱 스토어로 배포하지 않으므로 임시 예외를 쓴다.
+        com.apple.security.temporary-exception.files.home-relative-path.read-write: [/.vault/]
+    dependencies:
+      - package: VaultKit
 
   AutofillHelper:
     type: application
