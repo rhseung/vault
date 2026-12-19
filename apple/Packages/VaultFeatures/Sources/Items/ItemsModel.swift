@@ -37,7 +37,7 @@ public final class ItemsModel {
     var summaries: [String: ItemSummary] = [:]
 
     let engine: VaultEngine
-    private let record: @MainActor ([Data]) -> Void
+    let record: @MainActor ([Data]) -> Void
     let copier: @MainActor (String, Bool) -> Void
     private let breaches: BreachRanges?
     let decoder: JSONDecoder = {
@@ -196,7 +196,7 @@ public final class ItemsModel {
         perform { try run("item.purge", id: id) }
     }
 
-    private func perform(_ body: () throws -> Void) {
+    func perform(_ body: () throws -> Void) {
         do {
             try body()
             failure = nil

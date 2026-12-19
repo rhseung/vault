@@ -27,6 +27,15 @@ import VaultUI
             .frame(width: 393, height: 852, alignment: .top)
             .background(.token(Tokens.Colors.background))
     }
+    let scanned = try #require(
+        model.readScannedText(["SAMPLE BANK", "4242 4242 4242 4242", "VALID THRU 04/28", "HONG GILDONG"], kind: .card)
+    )
+    try write("ios-scan-review", to: folder) {
+        ScanReviewView(draft: scanned, save: { _ in }, retake: {})
+            .padding(.top, 54)
+            .frame(width: 393, height: 852, alignment: .top)
+            .background(.token(Tokens.Colors.background))
+    }
     try write("ios-locked", to: folder) {
         PhoneLockedView(needsAccount: false, unlock: {}, create: {})
             .frame(width: 393, height: 852)
