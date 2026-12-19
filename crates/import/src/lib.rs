@@ -1,3 +1,5 @@
+pub mod convert;
+
 use vault_core::import::draft::Draft;
 
 #[derive(Debug)]
