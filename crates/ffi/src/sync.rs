@@ -1,8 +1,8 @@
 use rand_core::{TryCryptoRng, TryRng};
 use vault_core::crypto::{AccountKeys, KeyBundle, RootKey, VaultKey};
-use vault_core::model::{Effect, Item, ItemId};
+use vault_core::model::{Device, Effect, Item, ItemId};
 use vault_core::sync::receive::{ReceiveError, receive};
-use vault_core::sync::record::ItemRecord;
+use vault_core::sync::record::{DeviceRecord, ItemRecord};
 
 use crate::{Core, CoreError};
 
@@ -116,13 +116,76 @@ impl Core {
         Ok(Received { id, needs_upload })
     }
 
-    /// For a record deleted in `CloudKit` or a `Tombstone`.
+    /// For a record deleted in `CloudKit` with no `Tombstone` to say when.
     ///
     /// # Errors
     /// A lock was poisoned.
     pub fn forget_item(&self, id: String) -> Result<(), CoreError> {
+        self.receive_tombstone(id, 0)
+    }
+
+    /// Removes the item and remembers the deletion so that older edits from other devices stay deleted.
+    ///
+    /// # Errors
+    /// A lock was poisoned.
+    pub fn receive_tombstone(&self, id: String, deleted_ms: u64) -> Result<(), CoreError> {
         let mut state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
-        state.apply(&Effect::DeleteItem { id: ItemId(id) });
+        state.apply(&Effect::DeleteItem {
+            id: ItemId(id),
+            deleted_ms,
+        });
+        Ok(())
+    }
+
+    /// Drops tombstones older than 30 days. Returns their item ids so their `Tombstone` records can go too.
+    ///
+    /// # Errors
+    /// A lock was poisoned.
+    pub fn prune_tombstones(&self, now_ms: u64) -> Result<Vec<String>, CoreError> {
+        let mut state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
+        let before: Vec<ItemId> = state.tombstones().map(|(id, _)| id.clone()).collect();
+        state.prune_tombstones(now_ms);
+        Ok(before
+            .into_iter()
+            .filter(|id| !state.is_tombstoned(id))
+            .map(|id| id.0)
+            .collect())
+    }
+
+    /// Seals a device record (`device-<id>`) with the vault key.
+    ///
+    /// # Errors
+    /// Locked or unknown device.
+    pub fn seal_device(&self, id: &str) -> Result<Vec<u8>, CoreError> {
+        let state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
+        let device = state.device(id).ok_or(CoreError::NotFound)?;
+        self.with_vault_key(state.vault(), |vault, key| {
+            DeviceRecord::seal(vault, key, device, &mut OsRng).map_err(|e| CoreError::Op(e.to_string()))
+        })
+        .map(|record| record.sealed)
+    }
+
+    /// # Errors
+    /// Locked, or the record does not open with this vault key.
+    pub fn receive_device(&self, id: String, sealed: Vec<u8>) -> Result<(), CoreError> {
+        let mut state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
+        let record = DeviceRecord {
+            id,
+            layout: 1,
+            sealed,
+        };
+        let device: Device = self.with_vault_key(state.vault(), |vault, key| {
+            record.open(vault, key).map_err(|e| CoreError::Op(e.to_string()))
+        })?;
+        state.apply(&Effect::PutDevice(device));
+        Ok(())
+    }
+
+    /// # Errors
+    /// A lock was poisoned.
+    pub fn forget_device(&self, id: String) -> Result<(), CoreError> {
+        let mut state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
+        state.apply(&Effect::RemoveDevice { id });
         Ok(())
     }
 

@@ -199,6 +199,7 @@ fn hands_sealed_changes_to_the_app_even_across_a_lock() -> TestResult {
     ok(daemon.handle(fixture.unlock(&[record]), 6, [0; 16]));
     daemon.track(&Effect::DeleteItem {
         id: ItemId(id.clone()),
+        deleted_ms: 7,
     });
     let deleted = ok(daemon.handle(request("daemon.changes", json!({})), 8, [0; 16]));
     assert_eq!(deleted["deleted"], json!([id]));

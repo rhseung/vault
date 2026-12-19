@@ -5,6 +5,7 @@ use super::{Hlc, Item, Secret, Stamp};
 pub const TITLE: &str = "title";
 pub const TYPE: &str = "type";
 pub const TAGS: &str = "tags";
+pub const TRASHED: &str = "trashed";
 
 pub fn field(id: &str, attr: &str) -> String {
     format!("f/{id}/{attr}")
@@ -29,6 +30,7 @@ pub enum Register<'a> {
     MaybeFlag(Option<bool>),
     Flag(bool),
     List(&'a [String]),
+    MaybeNumber(Option<u64>),
 }
 
 impl Item {
@@ -37,6 +39,7 @@ impl Item {
         out.insert(TITLE.to_owned(), Register::Text(&self.title));
         out.insert(TYPE.to_owned(), Register::Text(&self.item_type));
         out.insert(TAGS.to_owned(), Register::List(&self.tags));
+        out.insert(TRASHED.to_owned(), Register::MaybeNumber(self.trashed_ms));
         for (id, f) in &self.fields {
             out.insert(field(id, "value"), Register::Text(f.value.expose()));
             out.insert(field(id, "kind"), Register::MaybeText(f.kind.as_deref()));

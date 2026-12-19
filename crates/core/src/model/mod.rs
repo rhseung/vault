@@ -1,4 +1,5 @@
 mod db_connection;
+mod device;
 mod effect;
 mod env_table;
 mod hlc;
@@ -11,6 +12,7 @@ pub mod stamp;
 mod state;
 
 pub use db_connection::{DbConnection, DbUrlError, ENGINES, Engine, engine_named};
+pub use device::{Device, DeviceKind};
 pub use effect::Effect;
 pub use env_table::{DEFAULT_PROFILE, Difference, EnvRow, EnvTable, Pasted, ValueKind};
 pub use hlc::{Clock, Hlc, Stamp};
@@ -18,4 +20,4 @@ pub use item::{Field, ITEM_SCHEMA, Item, ItemCodecError, ItemId, Revision, Secti
 pub use person_name::{PersonName, Script};
 pub use postal_address::{Labels as AddressLabels, PostalAddress};
 pub use secret::Secret;
-pub use state::{DEFAULT_VAULT, State};
+pub use state::{DEFAULT_VAULT, State, TOMBSTONE_KEEP_MS};

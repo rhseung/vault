@@ -108,6 +108,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
 pub fn existing_keys(state: &State) -> BTreeMap<String, (ItemId, String)> {
     state
         .items()
+        .filter(|item| item.trashed_ms.is_none())
         .map(|item| (draft::duplicate_key(item), (item.id.clone(), item.title.clone())))
         .collect()
 }

@@ -1,7 +1,7 @@
 use rand_core::TryCryptoRng;
 
 use crate::crypto::{CryptoError, ItemKey, VaultKey};
-use crate::model::{Item, ItemCodecError, ItemId};
+use crate::model::{Device, Item, ItemCodecError, ItemId};
 
 // CloudKit 레코드는 자산을 빼고 1 MB까지다. 시스템 필드와 키 필드 몫을 남겨 항목 내용은 이보다 작아야 한다.
 pub const MAX_RECORD_BYTES: usize = 1_000_000;
@@ -163,6 +163,43 @@ impl ItemRecord {
     }
 }
 
+pub const DEVICE_PREFIX: &str = "device-";
+pub const TOMBSTONE_PREFIX: &str = "tomb-";
+const DEVICE_LAYOUT: u8 = 1;
+
+// Device 레코드: 이름이 `device-<기기 ID>`, 필드 `layout`과 `sealed`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceRecord {
+    pub id: String,
+    pub layout: u8,
+    pub sealed: Vec<u8>,
+}
+
+impl DeviceRecord {
+    pub fn seal<R: TryCryptoRng + ?Sized>(
+        vault: &str,
+        vault_key: &VaultKey,
+        device: &Device,
+        rng: &mut R,
+    ) -> Result<Self, RecordError> {
+        let plaintext = serde_json::to_vec(device).map_err(|_| ItemCodecError::Encode)?;
+        Ok(Self {
+            id: device.id.clone(),
+            layout: DEVICE_LAYOUT,
+            sealed: vault_key.seal_device(vault, &device.id, &plaintext, rng)?,
+        })
+    }
+
+    pub fn open(&self, vault: &str, vault_key: &VaultKey) -> Result<Device, RecordError> {
+        let plaintext = vault_key.open_device(vault, &self.id, &self.sealed)?;
+        let device: Device = serde_json::from_slice(&plaintext).map_err(|_| ItemCodecError::Decode)?;
+        if device.id != self.id {
+            return Err(RecordError::Mismatch);
+        }
+        Ok(device)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tombstone {
     pub item: ItemId,
@@ -180,6 +217,32 @@ mod tests {
         let mut item = Item::new(ItemId("item-1".into()), "login", "GitHub", 1);
         item.fields.insert("password".into(), Field::new("hunter2"));
         item
+    }
+
+    #[test]
+    fn seals_and_opens_a_device() -> Result<(), RecordError> {
+        use super::DeviceRecord;
+        use crate::model::{Device, DeviceKind};
+
+        let mut rng = Counter::default();
+        let key = VaultKey::generate(&mut rng)?;
+        let device = Device {
+            id: "d1".into(),
+            name: "MacBook Pro".into(),
+            kind: DeviceKind::Mac,
+            signing_key: vec![1, 2, 3],
+            added_ms: 1,
+            seen_ms: 2,
+        };
+        let record = DeviceRecord::seal("v1", &key, &device, &mut rng)?;
+        assert!(!record.sealed.windows(7).any(|w| w == b"MacBook"));
+        assert_eq!(record.open("v1", &key)?, device);
+        let moved = DeviceRecord {
+            id: "d2".into(),
+            ..record
+        };
+        assert!(moved.open("v1", &key).is_err());
+        Ok(())
     }
 
     #[test]
