@@ -7,7 +7,8 @@ import VaultKit
 @MainActor
 @Test func readsACardPhotoIntoADraftAndSavesIt() throws {
     let model = try seededModel()
-    let draft = try #require(model.readScannedText(["SAMPLE BANK", "4242 4242 4242 4242", "VALID THRU 04/28", "HONG GILDONG"], kind: .card))
+    let lines = ["SAMPLE BANK", "4242 4242 4242 4242", "VALID THRU 04/28", "HONG GILDONG"]
+    let draft = try #require(model.readScannedText(lines, kind: .card))
     #expect(draft.type == "card")
     #expect(draft.fields.first { $0.id == "number" }?.value == "4242424242424242")
     #expect(draft.fields.first { $0.id == "expiry" }?.value == "2028-04")
