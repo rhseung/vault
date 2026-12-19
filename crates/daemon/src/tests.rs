@@ -483,3 +483,80 @@ fn imports_many_items_in_one_call_and_logs_no_values() -> TestResult {
     assert!(!log.to_string().contains("gh-secret"));
     Ok(())
 }
+
+#[test]
+fn a_phone_answer_counts_only_with_the_phone_signature() -> TestResult {
+    use vault_core::sync::remote_approval::{RemoteAnswer, device_key};
+
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let (secret, public) = device_key(&[7; 32]);
+    ok(daemon.handle(
+        request(
+            "device.register",
+            json!({ "name": "iPhone", "kind": "iphone", "signing_key": STANDARD.encode(public) }),
+        ),
+        1,
+        [3; 16],
+    ));
+
+    let asked = daemon.handle(
+        as_agent("item.create", json!({ "type": "login", "title": "GitHub" })),
+        2,
+        [1; 16],
+    );
+    let id = approval_id(&asked);
+    let records = ok(daemon.handle(request("daemon.remote-records", json!({})), 3, [0; 16]));
+    assert_eq!(records["records"][0]["id"], id.as_str());
+    assert_eq!(records["records"][0]["mac"], "test");
+    let denied = daemon.handle(as_agent("daemon.remote-records", json!({})), 3, [0; 16]);
+    assert!(matches!(
+        denied,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+
+    let (other, _) = device_key(&[8; 32]);
+    let forged = RemoteAnswer::sign(&id, true, "once", None, "test", 3, &other);
+    let refused = daemon.handle(
+        request("daemon.decide-remote", json!({ "answer": forged })),
+        4,
+        [0; 16],
+    );
+    assert!(matches!(
+        refused,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    let still = ok(daemon.handle(as_agent("daemon.approval", json!({ "id": id })), 4, [0; 16]));
+    assert_eq!(still["status"], "pending");
+
+    let answer = RemoteAnswer::sign(&id, true, "once", None, "test", 3, &secret);
+    let decided = ok(daemon.handle(
+        request("daemon.decide-remote", json!({ "answer": answer.clone() })),
+        4,
+        [2; 16],
+    ));
+    assert_eq!(decided["approved_by"], "iPhone");
+    let done = ok(daemon.handle(as_agent("daemon.approval", json!({ "id": id })), 5, [0; 16]));
+    assert_eq!(done["status"], "approved");
+
+    let replayed = daemon.handle(
+        request("daemon.decide-remote", json!({ "answer": answer })),
+        6,
+        [0; 16],
+    );
+    assert!(matches!(
+        replayed,
+        Response::Error {
+            code: ErrorCode::NotFound,
+            ..
+        }
+    ));
+    Ok(())
+}
