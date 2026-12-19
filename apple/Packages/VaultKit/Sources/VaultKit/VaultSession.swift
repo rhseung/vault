@@ -51,6 +51,15 @@ public final class VaultSession {
         self.onUnlock = onUnlock
     }
 
+    // 이 기기에 열쇠가 하나도 없으면 처음부터 금고 만들기를 보여 준다. 그전에는 암호 칸을 눌러도 물어볼 사본이 없어 생체 인증이 뜨지 않는다.
+    // CloudKit의 KeyBundle은 보지 않는다. 새 기기에서는 잠금 해제를 눌렀을 때 가져온다.
+    public func prepare() {
+        guard !deviceCopy.exists else { return }
+        let root = try? rootKeys.load()
+        let bundle = try? bundles.load()
+        needsAccount = root == nil && bundle == nil
+    }
+
     public func unlock(reason: String) async throws {
         if deviceCopy.exists {
             // 사본이 있는데 생체 인증이 취소되면 여기서 멈춘다. 루트 키로 넘어가면 생체 인증을 건너뛰게 된다.

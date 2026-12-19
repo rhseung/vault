@@ -9,6 +9,7 @@ public struct VaultRoot: View {
     private let model: ItemsModel
     private let session: VaultSession
     @State private var password = ""
+    @State private var failure: String?
 
     public init(model: ItemsModel, session: VaultSession) {
         self.model = model
@@ -44,7 +45,11 @@ public struct VaultRoot: View {
                 model.reload()
             }
         }
+        .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("확인", role: .cancel) {}
+        }
         .task {
+            session.prepare()
             lock.observeSystem()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(15))
@@ -57,7 +62,11 @@ public struct VaultRoot: View {
     private func unlock() {
         password = ""
         Task { @MainActor in
-            try? await session.unlock(reason: "금고 열기")
+            do {
+                try await session.unlock(reason: "금고 열기")
+            } catch {
+                failure = Self.message(error)
+            }
         }
     }
 
@@ -68,7 +77,21 @@ public struct VaultRoot: View {
 
     private func createAccount() {
         Task { @MainActor in
-            try? await session.createAccount()
+            do {
+                try await session.createAccount()
+            } catch {
+                failure = Self.message(error)
+            }
+        }
+    }
+
+    // 사용자가 취소한 것과 금고가 아직 없는 것은 화면이 이미 말해 주므로 알리지 않는다.
+    private static func message(_ error: Error) -> String? {
+        switch error {
+        case VaultSessionError.cancelled, VaultSessionError.noAccount: nil
+        case VaultSessionError.noRootKey: "이 기기에 열쇠가 없어요. 복구 키트로 여세요."
+        case VaultSessionError.noKeyBundle: "iCloud에서 금고를 찾지 못했어요."
+        default: error.localizedDescription
         }
     }
 }
