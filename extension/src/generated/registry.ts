@@ -8,6 +8,12 @@ export const OPS = [
     "summary": "Import items, merging or skipping duplicates"
   },
   {
+    "access": "reveal",
+    "id": "export.csv",
+    "kind": "query",
+    "summary": "Export logins as a plaintext CSV for other password managers"
+  },
+  {
     "access": "read",
     "id": "import.preview",
     "kind": "query",
