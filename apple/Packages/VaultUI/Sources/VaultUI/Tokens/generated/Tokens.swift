@@ -16,6 +16,8 @@ public enum Tokens {
         public static let selection = Token.Color(light: "#28262212", dark: "#FFFFFF14")
         public static let separator = Token.Color(light: "#E3E0D9", dark: "#383632")
         public static let sidebar = Token.Color(light: "#ECEAE5EB", dark: "#2A2826EB")
+        public static let sidebarCard = Token.Color(light: "#FFFFFF9E", dark: "#FFFFFF12")
+        public static let sidebarCardEdge = Token.Color(light: "#2826220F", dark: "#FFFFFF0F")
         public static let sidebarEdge = Token.Color(light: "#28262214", dark: "#FFFFFF14")
         public static let sidebarSelection = Token.Color(light: "#1F7A6326", dark: "#3FC49A26")
         public static let success = Token.Color(light: "#1E7D4F", dark: "#5CCB91")
@@ -31,7 +33,7 @@ public enum Tokens {
     public enum Fonts {
         public static let body = Token.Font(size: 13, weight: .regular, tabular: false, mono: false)
         public static let bodyStrong = Token.Font(size: 13, weight: .semibold, tabular: false, mono: false)
-        public static let brand = Token.Font(size: 15, weight: .bold, tabular: false, mono: false)
+        public static let cardCount = Token.Font(size: 20, weight: .bold, tabular: true, mono: false)
         public static let code = Token.Font(size: 12, weight: .regular, tabular: false, mono: true)
         public static let group = Token.Font(size: 12, weight: .semibold, tabular: false, mono: false)
         public static let itemTitle = Token.Font(size: 20, weight: .bold, tabular: false, mono: false)
@@ -66,7 +68,7 @@ public enum Tokens {
         public static let lockField: Double = 36
         public static let panel: Double = 360
         public static let panelInset: Double = 6
-        public static let sidebar: Double = 196
+        public static let sidebar: Double = 224
         public static let sidebarRow: Double = 30
         public static let tag: Double = 20
         public static let titleRow: Double = 48

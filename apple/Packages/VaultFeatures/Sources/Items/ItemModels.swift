@@ -6,6 +6,9 @@ public struct ItemSummary: Decodable, Identifiable, Equatable, Sendable {
     public let title: String
     public let subtitle: String?
     public let tags: [String]
+    public let favorite: Bool
+    public let twoFactor: Bool
+    public let atRisk: Bool
     public let trashedMs: UInt64?
 }
 
@@ -92,6 +95,9 @@ public enum ItemCategory: String, CaseIterable, Sendable {
 
 public enum ItemFilter: Hashable, Sendable {
     case all
+    case favorites
+    case twoFactor
+    case atRisk
     case category(ItemCategory)
     case tag(String)
     case trash
