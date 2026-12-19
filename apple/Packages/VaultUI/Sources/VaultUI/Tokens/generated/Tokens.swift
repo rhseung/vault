@@ -66,7 +66,7 @@ public enum Tokens {
         public static let panel: Double = 360
         public static let panelInset: Double = 4
         public static let sidebar: Double = 196
-        public static let sidebarRow: Double = 28
+        public static let sidebarRow: Double = 30
         public static let tag: Double = 20
         public static let titleRow: Double = 48
         public static let toast: Double = 36
