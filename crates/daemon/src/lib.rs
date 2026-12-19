@@ -14,14 +14,16 @@ use vault_core::grants::grant::Grant;
 use vault_core::model::{Clock, Effect, ItemId, State};
 use vault_core::registry::{self, Caller, Env, OpError};
 use vault_core::sync::receive::receive;
-use vault_core::sync::record::ItemRecord;
+use vault_core::sync::record::{DeviceRecord, ItemRecord};
 use vault_core::wire::{ErrorCode, Request, Response};
 use zeroize::{Zeroize as _, Zeroizing};
 
 mod approvals;
+mod audit;
 mod grants;
 mod peer;
 mod rng;
+mod sealed;
 
 use rng::OsRng;
 
@@ -37,11 +39,14 @@ pub struct Daemon {
     changed: BTreeSet<ItemId>,
     pending: BTreeSet<ItemId>,
     deleted: BTreeSet<ItemId>,
+    changed_devices: BTreeSet<String>,
+    removed_devices: BTreeSet<String>,
     unlock_requested: bool,
     revision: u64,
     grants: Vec<Grant>,
     grants_file: Option<PathBuf>,
     approvals: Vec<approvals::Approval>,
+    audit: audit::Audit,
     last_used_ms: u64,
     idle_lock_ms: u64,
 }
@@ -56,11 +61,14 @@ impl Daemon {
             changed: BTreeSet::new(),
             pending: BTreeSet::new(),
             deleted: BTreeSet::new(),
+            changed_devices: BTreeSet::new(),
+            removed_devices: BTreeSet::new(),
             unlock_requested: false,
             revision: 0,
             grants: Vec::new(),
             grants_file: None,
             approvals: Vec::new(),
+            audit: audit::Audit::default(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
         }
@@ -86,6 +94,31 @@ impl Daemon {
     }
 
     pub fn handle(&mut self, request: Request, now_ms: u64, seed: [u8; 16]) -> Response {
+        let detail = audit::describe(&request.op, &request.input);
+        let op = request.op.clone();
+        let agent = audit::agent(&request.caller);
+        let response = self.dispatch(request, now_ms, seed);
+        if let Some(mut detail) = detail {
+            if let (Response::Ok(out), None) = (&response, detail.get("id"))
+                && let Some(id) = out.get("id").filter(|v| v.is_string())
+            {
+                detail.insert("id".into(), id.clone());
+            }
+            if let Response::NeedsApproval { id: Some(id), .. } = &response {
+                detail.insert("approval_id".into(), json!(id));
+            }
+            self.audit.record(audit::Entry {
+                at_ms: now_ms,
+                agent,
+                op,
+                outcome: audit::outcome(&response).to_owned(),
+                detail,
+            });
+        }
+        response
+    }
+
+    fn dispatch(&mut self, request: Request, now_ms: u64, seed: [u8; 16]) -> Response {
         if request.op == "daemon.dry-run" {
             return self.dry_run(request, now_ms, seed);
         }
@@ -163,7 +196,13 @@ impl Daemon {
                             "id": item.id.0,
                             "title": item.title,
                         }),
-                        Effect::DeleteItem { id } => json!({ "change": "delete", "id": id.0 }),
+                        Effect::DeleteItem { id, .. } => json!({ "change": "delete", "id": id.0 }),
+                        Effect::PutDevice(device) => json!({
+                            "change": if self.state.device(&device.id).is_some() { "update-device" } else { "add-device" },
+                            "id": device.id,
+                            "name": device.name,
+                        }),
+                        Effect::RemoveDevice { id } => json!({ "change": "remove-device", "id": id }),
                     })
                     .collect();
                 Response::Ok(json!({ "dry_run": true, "op": op, "changes": changes }))
@@ -186,6 +225,17 @@ impl Daemon {
             return error(ErrorCode::Denied, "only the Vault app and people can do this");
         }
         match op {
+            "age.identity" => self.age_identity(caller, now_ms, seed),
+            "audit" => match caller {
+                Caller::Human => match serde_json::from_value::<audit::Query>(input) {
+                    Ok(query) => Response::Ok(json!({ "entries": self.audit.query(&query) })),
+                    Err(e) => error(ErrorCode::Input, &e.to_string()),
+                },
+                Caller::Agent { .. } => error(
+                    ErrorCode::Denied,
+                    "only people and the Vault app read the audit log",
+                ),
+            },
             "status" => Response::Ok(json!({
                 "locked": !self.is_unlocked(),
                 "vault": self.state.vault(),
@@ -292,10 +342,19 @@ impl Daemon {
                 self.deleted.remove(&item.id);
                 self.changed.insert(item.id.clone());
             }
-            Effect::DeleteItem { id } => {
+            Effect::DeleteItem { id, .. } => {
                 self.changed.remove(id);
+                self.pending.remove(id);
                 self.records.remove(id);
                 self.deleted.insert(id.clone());
+            }
+            Effect::PutDevice(device) => {
+                self.removed_devices.remove(&device.id);
+                self.changed_devices.insert(device.id.clone());
+            }
+            Effect::RemoveDevice { id } => {
+                self.changed_devices.remove(id);
+                self.removed_devices.insert(id.clone());
             }
         }
     }
@@ -331,9 +390,35 @@ impl Daemon {
                 })
             })
             .collect();
+        let devices = self.sealed_devices();
         let deleted: Vec<&str> = self.deleted.iter().map(|id| id.0.as_str()).collect();
-        let out = json!({ "put": put, "deleted": deleted });
+        let removed: Vec<&str> = self.removed_devices.iter().map(String::as_str).collect();
+        let out = json!({ "put": put, "deleted": deleted, "devices": devices, "removed_devices": removed });
         self.deleted.clear();
+        self.removed_devices.clear();
+        out
+    }
+
+    fn sealed_devices(&mut self) -> Vec<Value> {
+        let changed = std::mem::take(&mut self.changed_devices);
+        let Some(keys) = &self.keys else { return Vec::new() };
+        let vault = self.state.vault();
+        let Some(key) = keys.vaults.get(vault) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for id in changed {
+            let Some(device) = self.state.device(&id) else {
+                continue;
+            };
+            if let Ok(record) = DeviceRecord::seal(vault, key, device, &mut OsRng) {
+                out.push(json!({
+                    "id": record.id,
+                    "layout": record.layout,
+                    "sealed": STANDARD.encode(&record.sealed),
+                }));
+            }
+        }
         out
     }
 
@@ -344,6 +429,7 @@ impl Daemon {
                 .mode(0o700)
                 .create(dir)?;
             self.load_grants(dir.join("grants.json"))?;
+            self.audit.open(dir.join("audit.jsonl"))?;
         }
         match std::fs::remove_file(socket) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),

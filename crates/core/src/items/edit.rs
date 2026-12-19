@@ -12,6 +12,8 @@ use crate::registry::{Change, Env, OpError};
 pub struct Input {
     pub id: ItemId,
     pub title: Option<String>,
+    // 주면 태그 전체를 이것으로 바꾼다.
+    pub tags: Option<Vec<String>>,
     #[serde(default)]
     pub fields: BTreeMap<String, Secret>,
 }
@@ -40,6 +42,13 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     {
         item.title = title;
         changed.push("title".to_owned());
+    }
+    if let Some(tags) = input.tags {
+        let before = item.tags.clone();
+        item.set_tags(tags);
+        if item.tags != before {
+            changed.push("tags".to_owned());
+        }
     }
     for (id, value) in input.fields {
         if !item.fields.contains_key(&id) && spec.field(&id).is_some() {

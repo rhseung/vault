@@ -3,6 +3,18 @@
 export const OPS = [
   {
     "access": "write",
+    "id": "import.apply",
+    "kind": "action",
+    "summary": "Import items, merging or skipping duplicates"
+  },
+  {
+    "access": "read",
+    "id": "import.preview",
+    "kind": "query",
+    "summary": "Count what an import would bring in and find duplicates, without values"
+  },
+  {
+    "access": "write",
     "id": "item.add-field",
     "kind": "action",
     "summary": "Add a field to an item"
@@ -21,6 +33,18 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "item.db-from-url",
+    "kind": "action",
+    "summary": "Fill a database item from a connection URL"
+  },
+  {
+    "access": "reveal",
+    "id": "item.db-url",
+    "kind": "query",
+    "summary": "Build the connection URL of a database item"
+  },
+  {
+    "access": "write",
     "id": "item.edit",
     "kind": "action",
     "summary": "Change an item's title and field values"
@@ -36,6 +60,36 @@ export const OPS = [
     "id": "item.edit-section",
     "kind": "action",
     "summary": "Rename a section"
+  },
+  {
+    "access": "destroy",
+    "id": "item.empty-trash",
+    "kind": "action",
+    "summary": "Delete the items in the trash for good"
+  },
+  {
+    "access": "read",
+    "id": "item.env-diff",
+    "kind": "query",
+    "summary": "Compare two profiles of an environment variable bundle by name, without values"
+  },
+  {
+    "access": "write",
+    "id": "item.env-paste",
+    "kind": "action",
+    "summary": "Paste a .env file into an environment variable bundle"
+  },
+  {
+    "access": "write",
+    "id": "item.env-set",
+    "kind": "action",
+    "summary": "Set one variable in an environment variable bundle"
+  },
+  {
+    "access": "destroy",
+    "id": "item.env-unset",
+    "kind": "action",
+    "summary": "Remove a variable, or one profile's value, from an environment variable bundle"
   },
   {
     "access": "read",
@@ -63,6 +117,12 @@ export const OPS = [
   },
   {
     "access": "destroy",
+    "id": "item.purge",
+    "kind": "action",
+    "summary": "Delete an item for good on every device"
+  },
+  {
+    "access": "destroy",
     "id": "item.remove-field",
     "kind": "action",
     "summary": "Remove a field from an item"
@@ -74,10 +134,22 @@ export const OPS = [
     "summary": "Remove a section and the fields in it"
   },
   {
+    "access": "write",
+    "id": "item.restore",
+    "kind": "action",
+    "summary": "Take an item back out of the trash"
+  },
+  {
     "access": "reveal",
     "id": "item.reveal",
     "kind": "query",
     "summary": "Show an item's concealed values"
+  },
+  {
+    "access": "write",
+    "id": "item.trash",
+    "kind": "action",
+    "summary": "Move an item to the trash"
   },
   {
     "access": "reveal",
@@ -90,6 +162,30 @@ export const OPS = [
     "id": "ref.write",
     "kind": "action",
     "summary": "Replace the value a vault:// reference points to"
+  },
+  {
+    "access": "read",
+    "id": "device.list",
+    "kind": "query",
+    "summary": "List the devices that share this vault"
+  },
+  {
+    "access": "write",
+    "id": "device.register",
+    "kind": "action",
+    "summary": "Add this device to the device list"
+  },
+  {
+    "access": "destroy",
+    "id": "device.remove",
+    "kind": "action",
+    "summary": "Remove a device from the device list"
+  },
+  {
+    "access": "write",
+    "id": "device.rename",
+    "kind": "action",
+    "summary": "Rename a device"
   }
 ] as const;
 

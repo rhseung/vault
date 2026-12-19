@@ -35,6 +35,10 @@ pub fn find(start: &Path) -> Result<Option<Project>, Failure> {
     Ok(None)
 }
 
+pub fn read_manifest(file: &Path) -> Result<Manifest, Failure> {
+    parse(file)
+}
+
 fn parse(file: &Path) -> Result<Manifest, Failure> {
     let text = fs::read_to_string(file).map_err(Failure::Io)?;
     Manifest::parse(&text).map_err(|e| Failure::Usage(format!("{}: {e}", file.display())))
@@ -168,6 +172,7 @@ pub fn call(socket: &mut Socket, op: &str, input: Value) -> Result<Value, Failur
 pub enum EntryValue<'a> {
     Reference(&'a str),
     Plain(&'a str),
+    Sealed { armored: &'a str, from: Option<&'a str> },
 }
 
 pub fn write_entry(
@@ -189,9 +194,12 @@ fn with_entry(
     name: &str,
     value: EntryValue<'_>,
 ) -> Result<String, Failure> {
-    let (key, text_value, others) = match value {
-        EntryValue::Reference(r) => ("ref", r, ["value", "sealed"]),
-        EntryValue::Plain(v) => ("value", v, ["ref", "sealed"]),
+    let (key, text_value, others, from) = match value {
+        EntryValue::Reference(r) => ("ref", r, ["value", "sealed", "from"].as_slice(), None),
+        EntryValue::Plain(v) => ("value", v, ["ref", "sealed", "from"].as_slice(), None),
+        EntryValue::Sealed { armored, from } => {
+            ("sealed", armored, ["ref", "value", "from"].as_slice(), from)
+        }
     };
     let mut doc: DocumentMut = text
         .parse()
@@ -210,6 +218,9 @@ fn with_entry(
                 entry.remove(other);
             }
             entry.insert(key, text_value.into());
+            if let Some(from) = from {
+                entry.insert("from", from.into());
+            }
             entry.fmt();
         }
         Some(Item::Table(entry)) => {
@@ -217,10 +228,16 @@ fn with_entry(
                 entry.remove(other);
             }
             entry.insert(key, toml_edit::value(text_value));
+            if let Some(from) = from {
+                entry.insert("from", toml_edit::value(from));
+            }
         }
         _ => {
             let mut entry = InlineTable::new();
             entry.insert(key, text_value.into());
+            if let Some(from) = from {
+                entry.insert("from", from.into());
+            }
             env.insert(name, Item::Value(entry.into()));
         }
     }

@@ -199,6 +199,7 @@ fn hands_sealed_changes_to_the_app_even_across_a_lock() -> TestResult {
     ok(daemon.handle(fixture.unlock(&[record]), 6, [0; 16]));
     daemon.track(&Effect::DeleteItem {
         id: ItemId(id.clone()),
+        deleted_ms: 7,
     });
     let deleted = ok(daemon.handle(request("daemon.changes", json!({})), 8, [0; 16]));
     assert_eq!(deleted["deleted"], json!([id]));
@@ -389,5 +390,95 @@ fn dry_runs_change_nothing() -> TestResult {
     assert_eq!(preview["changes"][0]["title"], "GitHub");
     let status = ok(daemon.handle(request("daemon.status", json!({})), 3, [0; 16]));
     assert_eq!(status["items"], 0);
+    Ok(())
+}
+
+#[test]
+fn audit_keeps_who_did_what_without_values() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut item = Item::new(ItemId("db".into()), "login", "Supabase", 1);
+    item.fields.insert("password".into(), Field::new("pg-secret"));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[record]), 1, [0; 16]));
+    let wanted = json!({
+        "project": "/p",
+        "mode": "exec",
+        "entries": [{ "name": "DATABASE_URL", "ref": "vault://personal/db/password", "policy": "exec" }],
+    });
+    let _ = daemon.handle(as_agent("daemon.use", wanted.clone()), 2, [1; 16]);
+    ok(daemon.handle(request("daemon.use", wanted), 3, [0; 16]));
+    ok(daemon.handle(request("daemon.status", json!({})), 4, [0; 16]));
+
+    let log = ok(daemon.handle(request("daemon.audit", json!({})), 5, [0; 16]));
+    let entries = log["entries"].as_array().cloned().unwrap_or_default();
+    let ops: Vec<&str> = entries.iter().filter_map(|e| e["op"].as_str()).collect();
+    assert_eq!(ops, ["daemon.unlock", "daemon.use", "daemon.use"]);
+    assert_eq!(entries[1]["agent"], "claude-code");
+    assert_eq!(entries[1]["outcome"], "approval_required");
+    assert_eq!(entries[2]["detail"]["secrets"], json!(["DATABASE_URL"]));
+    assert!(!log.to_string().contains("pg-secret"));
+    let denied = daemon.handle(as_agent("daemon.audit", json!({})), 6, [0; 16]);
+    assert!(matches!(
+        denied,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    Ok(())
+}
+
+#[test]
+fn sealed_values_open_with_the_age_key_in_vault() -> TestResult {
+    use std::str::FromStr as _;
+
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let first = ok(daemon.handle(request("daemon.age.identity", json!({})), 2, [7; 16]));
+    assert_eq!(first["created"], true);
+    let again = ok(daemon.handle(request("daemon.age.identity", json!({})), 3, [8; 16]));
+    assert_eq!(again["recipient"], first["recipient"]);
+
+    #[allow(deprecated)]
+    let recipient = age::x25519::Recipient::from_str(first["recipient"].as_str().unwrap_or_default())?;
+    let armored = age::encrypt_and_armor(&recipient, b"sentry-dsn")?;
+    let wanted = json!({
+        "project": "/p",
+        "mode": "exec",
+        "entries": [{ "name": "SENTRY_DSN", "sealed": armored, "policy": "exec" }],
+    });
+    let used = ok(daemon.handle(request("daemon.use", wanted), 4, [0; 16]));
+    assert_eq!(used["values"]["SENTRY_DSN"], "sentry-dsn");
+    let refused = daemon.handle(as_agent("daemon.age.identity", json!({})), 5, [0; 16]);
+    assert!(matches!(
+        refused,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    Ok(())
+}
+
+#[test]
+fn imports_many_items_in_one_call_and_logs_no_values() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let items = json!([
+        { "type": "login", "title": "GitHub", "fields": { "username": "octo", "password": "gh-secret" }, "urls": ["https://github.com"] },
+        { "type": "login", "title": "GitHub again", "fields": { "username": "octo", "password": "other" }, "urls": ["https://www.github.com/x"] },
+        { "type": "secure-note", "title": "Note", "fields": { "notes": "hello" } }
+    ]);
+    let preview = ok(daemon.handle(request("import.preview", json!({ "items": items })), 2, [1; 16]));
+    assert_eq!(preview["duplicates"][0]["index"], 1);
+    let applied = ok(daemon.handle(request("import.apply", json!({ "items": items })), 3, [2; 16]));
+    assert_eq!(applied["created"].as_array().map(Vec::len), Some(2));
+    let status = ok(daemon.handle(request("daemon.status", json!({})), 4, [0; 16]));
+    assert_eq!(status["items"], 2);
+    let log = ok(daemon.handle(request("daemon.audit", json!({})), 5, [0; 16]));
+    assert!(!log.to_string().contains("gh-secret"));
     Ok(())
 }

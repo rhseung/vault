@@ -101,6 +101,9 @@ pub fn command() -> Command {
     }
     for (group, specs) in groups {
         let mut sub = Command::new(group.to_owned()).subcommand_required(true);
+        if group == "import" {
+            sub = sub.subcommands(import_commands());
+        }
         for spec in specs {
             sub = sub.subcommand(op_command(spec));
         }
@@ -218,8 +221,47 @@ fn secret_values(props: &[Property]) -> Result<Vec<(String, Value)>, InputError>
         .collect())
 }
 
-fn discovery_commands() -> [Command; 5] {
+fn import_commands() -> [Command; 2] {
     [
+        Command::new("file")
+            .about("Import an export file: preview, merge duplicates, then report")
+            .arg(Arg::new("path").required(true))
+            .arg(
+                Arg::new("format")
+                    .long("format")
+                    .help("see `vault import formats`; detected when left out"),
+            )
+            .arg(
+                Arg::new("duplicates")
+                    .long("duplicates")
+                    .value_parser(["merge", "skip", "keep"])
+                    .default_value("merge"),
+            )
+            .arg(Arg::new(DRY_RUN).long(DRY_RUN).action(ArgAction::SetTrue))
+            .arg(Arg::new("yes").short('y').long("yes").action(ArgAction::SetTrue))
+            .arg(
+                Arg::new("password-stdin")
+                    .long("password-stdin")
+                    .help("read the export file's password from stdin")
+                    .action(ArgAction::SetTrue),
+            ),
+        Command::new("formats").about("List the export files Vault can read and how to make them"),
+    ]
+}
+
+fn discovery_commands() -> [Command; 6] {
+    [
+        Command::new("audit")
+            .about("Show who used which secrets and when; values are never logged")
+            .arg(Arg::new("since").long("since").help("30m, 12h, 7d, 2w"))
+            .arg(Arg::new("agent").long("agent"))
+            .arg(Arg::new("op").long("op"))
+            .arg(
+                Arg::new("limit")
+                    .long("limit")
+                    .value_parser(clap::value_parser!(usize))
+                    .default_value("100"),
+            ),
         Command::new("generate")
             .about("Generate a password: random by default, or from passwordrules, words or a PIN")
             .arg(
@@ -305,6 +347,42 @@ fn env_commands() -> [Command; 4] {
                     .arg(Arg::new("file").default_value(".env"))
                     .arg(profile())
                     .arg(Arg::new("keep").long("keep").action(ArgAction::SetTrue)),
+            )
+            .subcommand(
+                Command::new("seal")
+                    .about("Encrypt Vault values into vault.toml for teammates and CI without Vault")
+                    .arg(Arg::new("names").num_args(0..))
+                    .arg(Arg::new("all").long("all").action(ArgAction::SetTrue))
+                    .arg(profile()),
+            )
+            .subcommand(
+                Command::new("mount")
+                    .about("Put a named pipe where .env goes and hand out values only when it is read")
+                    .arg(Arg::new("path").long("path").default_value(".env"))
+                    .arg(profile()),
+            )
+            .subcommand(
+                Command::new("reseal")
+                    .about("Encrypt every sealed value again for the current recipients and values"),
+            )
+            .subcommand(
+                Command::new("recipients")
+                    .about("People who can open sealed values")
+                    .subcommand(
+                        Command::new("add")
+                            .about(
+                                "Add someone by GitHub name, key, or `me` for your own age key, then reseal",
+                            )
+                            .arg(Arg::new("name").required(true))
+                            .arg(Arg::new("key").long("key"))
+                            .arg(Arg::new("github").long("github")),
+                    )
+                    .subcommand(
+                        Command::new("rm")
+                            .about("Remove someone, reseal, and list values to rotate")
+                            .arg(Arg::new("name").required(true)),
+                    )
+                    .subcommand(Command::new("ls").about("List recipients")),
             )
             .subcommand(
                 Command::new("diff")

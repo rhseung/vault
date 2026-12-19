@@ -76,6 +76,8 @@ pub struct Entry {
     #[serde(rename = "ref")]
     pub reference: Option<String>,
     pub sealed: Option<String>,
+    // sealed 값의 원본 항목. `vault env reseal`이 이 항목에서 값을 다시 읽어 암호화한다.
+    pub from: Option<String>,
     pub value: Option<Scalar>,
     #[serde(default = "exec")]
     pub agent: AgentPolicy,
@@ -169,6 +171,8 @@ pub enum ManifestError {
     Reference { name: String, reason: String },
     #[error("`{name}` is not a valid {kind}")]
     Type { name: String, kind: &'static str },
+    #[error("`{0}` sets from without sealed")]
+    FromWithoutSealed(String),
     #[error("no profile `{0}`")]
     UnknownProfile(String),
 }
@@ -227,7 +231,10 @@ impl Manifest {
             if sources.iter().filter(|set| **set).count() > 1 {
                 return Err(ManifestError::Ambiguous(name.clone()));
             }
-            if let Some(reference) = &entry.reference {
+            if entry.from.is_some() && entry.sealed.is_none() {
+                return Err(ManifestError::FromWithoutSealed(name.clone()));
+            }
+            if let Some(reference) = entry.reference.as_ref().or(entry.from.as_ref()) {
                 Address::parse(reference).map_err(|e| ManifestError::Reference {
                     name: name.clone(),
                     reason: e.to_string(),
