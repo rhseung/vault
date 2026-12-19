@@ -2,6 +2,7 @@ import Activity
 import Approvals
 import CloudKit
 import Items
+import Setup
 import SwiftUI
 import VaultKit
 import VaultUI
@@ -21,6 +22,11 @@ struct VaultApp: App {
             VaultCopyCommands()
             ActivityCommands()
         }
+
+        Window("Apple 암호 대신 Vault", id: "setup") {
+            SetupView(model: services.setup)
+        }
+        .windowResizability(.contentSize)
 
         Window("활동 기록", id: "activity") {
             ActivityView(model: services.activity)
@@ -46,10 +52,11 @@ final class AppServices {
     let session: VaultSession
     let approvals = ApprovalsModel()
     let activity = ActivityModel()
+    let setup: SetupModel
     private let syncBox: SyncBox
 
     init() {
-        let engine = VaultEngine(device: DeviceName.current)
+        let engine = VaultEngine(device: SharedDevice.id(appGroup: Self.appGroup))
         let directory =
             FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
             ?? URL.applicationSupportDirectory.appendingPathComponent("Vault", isDirectory: true)
@@ -63,9 +70,10 @@ final class AppServices {
             },
             copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) }
         )
-        session = VaultSession(
+        let session = VaultSession(
             engine: engine,
             account: "default",
+            deviceCopy: DeviceKeyCache(methods: UnlockMethods.load(appGroup: Self.appGroup)),
             bundles: KeyBundleFile(directory: directory),
             cloud: KeyBundleCloud(container: container),
             onUnlock: { engine in
@@ -79,8 +87,13 @@ final class AppServices {
                 box.sync = started
                 await started?.start()
                 await started?.loadCache()
+                await CredentialIdentities.refresh(from: engine)
             }
         )
+        self.session = session
+        setup = SetupModel(appGroup: Self.appGroup) { methods in
+            try? session.useUnlockMethods(methods)
+        }
         // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
         let watcher = self.approvals
         Task { await watcher.watch() }
@@ -96,21 +109,13 @@ private struct ActivityCommands: Commands {
             Button("활동 기록") { openWindow(id: "activity") }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
         }
+        CommandGroup(after: .appSettings) {
+            Button("Apple 암호 대신 Vault…") { openWindow(id: "setup") }
+        }
     }
 }
 
 @MainActor
 private final class SyncBox {
     var sync: VaultSync?
-}
-
-// 기기 목록에서 이 맥을 가리키는 고정 아이디. 처음 실행할 때 만들어 둔다.
-enum DeviceName {
-    static var current: String {
-        let key = "deviceID"
-        if let id = UserDefaults.standard.string(forKey: key) { return id }
-        let id = UUID().uuidString.lowercased()
-        UserDefaults.standard.set(id, forKey: key)
-        return id
-    }
 }
