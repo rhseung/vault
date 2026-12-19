@@ -50,7 +50,7 @@ public enum Tokens {
         public static let listGap: Double = 4
         public static let listItemHorizontal: Double = 8
         public static let listItemVertical: Double = 6
-        public static let listPadding: Double = 4
+        public static let listPadding: Double = 6
         public static let row: Double = 52
         public static let rowActionGap: Double = 2
         public static let rowLabelGap: Double = 2
@@ -83,7 +83,7 @@ public enum Tokens {
         public static let card: Double = 12
         public static let field: Double = 8
         public static let listIcon: Double = 7
-        public static let listItem: Double = 8
+        public static let listItem: Double = 6
         public static let menuItem: Double = 6
         public static let panel: Double = 14
         public static let sidebar: Double = 10

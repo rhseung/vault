@@ -41,5 +41,6 @@ func rejectsMalformedHex(_ hex: String) {
 
 @Test func fieldRowIsFiftyTwoHigh() {
     #expect(Tokens.Space.row == 52)
-    #expect(Tokens.Space.listPadding == Tokens.Space.listGap)
+    #expect(Tokens.Space.listPadding == Tokens.Size.panelInset)
+    #expect(Tokens.Radius.listItem == Tokens.Radius.windowInner - Tokens.Space.listPadding)
 }
