@@ -54,8 +54,8 @@ public final class VaultSession {
         self.onUnlock = onUnlock
     }
 
-    // 이 기기에 열쇠가 하나도 없으면 처음부터 금고 만들기를 보여 준다. 그전에는 암호 칸을 눌러도 물어볼 사본이 없어 생체 인증이 뜨지 않는다.
-    // CloudKit의 KeyBundle은 보지 않는다. 새 기기에서는 잠금 해제를 눌렀을 때 가져온다.
+    // 이 기기에 KeyBundle이 없으면 처음부터 금고 만들기를 보여 준다. 그전에는 물어볼 기기 사본이 없어 생체 인증이 뜨지 않는다.
+    // 루트 키만 있는 것은 금고 만들기가 중간에 멈춘 흔적이거나 새 기기라 아직 KeyBundle을 받지 않은 경우다. 둘 다 금고 만들기에서 처리한다.
     public func prepare() {
         guard !deviceCopy.exists else {
             log.info("prepare device copy present")
@@ -63,7 +63,7 @@ public final class VaultSession {
         }
         let root = try? rootKeys.load()
         let bundle = try? bundles.load()
-        needsAccount = root == nil && bundle == nil
+        needsAccount = bundle == nil
         log.info("prepare root=\(root != nil, privacy: .public) bundle=\(bundle != nil, privacy: .public)")
     }
 
@@ -89,12 +89,22 @@ public final class VaultSession {
         lock.unlocked()
     }
 
+    // 이미 KeyBundle이 있으면(다른 기기에서 만든 금고) 새로 만들지 않고 그것으로 연다.
+    // 루트 키만 남아 있으면 그 키로 마저 만든다. 다른 기기가 같은 루트 키를 이미 받았을 수 있어 바꾸지 않는다.
     public func createAccount() async throws {
-        guard try rootKeys.load() == nil, try bundles.load() == nil, try await cloud?.fetch() == nil else {
-            throw VaultSessionError.cancelled
+        var existing = try bundles.load() != nil
+        if !existing { existing = try await cloud?.fetch() != nil }
+        if existing {
+            try await unlock(reason: "금고 열기")
+            return
         }
-        let root = try Self.newRootKey()
-        try rootKeys.save(root)
+        let root: Data
+        if let saved = try rootKeys.load() {
+            root = saved
+        } else {
+            root = try Self.newRootKey()
+            try rootKeys.save(root)
+        }
         let sealed = try engine.createAccount(rootKey: root, account: account)
         try bundles.save(sealed)
         try await cloud?.save(sealed)
@@ -138,6 +148,7 @@ public final class VaultSession {
             needsRecovery = true
             throw VaultSessionError.noRootKey
         case (_?, nil):
+            needsAccount = true
             throw VaultSessionError.noKeyBundle
         }
         try deviceCopy.store(try engine.deviceCopy())
