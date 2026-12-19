@@ -48,7 +48,7 @@ struct SecurityView: View {
                 .foregroundStyle(.token(Tokens.Colors.text))
             HStack(spacing: Tokens.Space.grid * 2.5) {
                 ForEach(Self.stats, id: \.0) { problem, title in
-                    StatCard(title: title, count: model.health.count(problem), tint: Self.tint(problem))
+                    StatCard(title: title, number: model.health.count(problem), tint: Self.tint(problem))
                 }
             }
             let findings = model.health.findings
@@ -115,14 +115,14 @@ struct SecurityView: View {
 
 struct StatCard: View {
     let title: String
-    let count: Int
+    let number: Int
     let tint: Token.Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.grid) {
-            Text("\(count)")
+            Text("\(number)")
                 .font(.system(size: 26, weight: .bold).monospacedDigit())
-                .foregroundStyle(.token(count == 0 ? Tokens.Colors.textTertiary : tint))
+                .foregroundStyle(.token(number == 0 ? Tokens.Colors.textTertiary : tint))
             Text(title)
                 .tokenFont(Tokens.Fonts.secondary)
                 .foregroundStyle(.token(Tokens.Colors.textSecondary))

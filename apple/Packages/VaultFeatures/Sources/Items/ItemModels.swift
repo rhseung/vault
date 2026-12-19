@@ -180,3 +180,22 @@ public struct HealthReport: Decodable, Equatable, Sendable {
             .map(Finding.init)
     }
 }
+
+struct OneTimeCode: Decodable, Equatable {
+    let code: String
+    let remainingSeconds: Double
+    let period: Double
+}
+
+struct RecoveryCode: Decodable, Equatable {
+    let code: String
+    let used: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        code = try container.decode(String.self, forKey: .code)
+        used = try container.decodeIfPresent(Bool.self, forKey: .used) ?? false
+    }
+
+    private enum CodingKeys: String, CodingKey { case code, used }
+}
