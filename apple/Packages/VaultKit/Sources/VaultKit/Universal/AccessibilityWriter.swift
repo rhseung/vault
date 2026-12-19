@@ -143,11 +143,12 @@ public final class AccessibilityWriter: FieldWriter {
 
     // 붙여 넣은 뒤 원래 클립보드를 되돌린다. 값에는 숨김 표시를 붙여 클립보드 기록 앱이 남기지 않게 한다.
     private func paste(_ text: String) {
-        let saved = pasteboard.pasteboardItems?.map { item in
+        let items = pasteboard.pasteboardItems ?? []
+        let saved = items.map { item in
             item.types.reduce(into: [NSPasteboard.PasteboardType: Data]()) { out, type in
                 out[type] = item.data(forType: type)
             }
-        } ?? []
+        }
         pasteboard.clearContents()
         let item = NSPasteboardItem()
         item.setString(text, forType: .string)
