@@ -32,18 +32,6 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(grant_command())
-        .subcommand(Command::new("docs").about("Print the agent guide that vault agent setup installs as a skill"))
-        .subcommand(
-            Command::new("agent")
-                .about("Connect a coding agent to this project's secrets")
-                .subcommand_required(true)
-                .subcommand(
-                    Command::new("setup")
-                        .arg(Arg::new("agent").required(true))
-                        .arg(Arg::new("no-grant").long("no-grant").action(ArgAction::SetTrue)),
-                )
-                .subcommand(Command::new("hook").hide(true)),
-        )
         .subcommand(
             Command::new("docs")
                 .about("Print built-in docs: agent (the guide vault agent setup installs), grant, policy, vault-toml, exit-codes")
