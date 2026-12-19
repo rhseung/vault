@@ -87,6 +87,14 @@ public final class VaultEngine {
         try core.unlock(rootKey: rootKey, account: account, bundle: bundle)
     }
 
+    public func deviceCopy() throws -> Data {
+        try core.deviceCopy()
+    }
+
+    public func unlockWithDeviceCopy(_ copy: Data) throws {
+        try core.unlockWithDeviceCopy(copy: copy)
+    }
+
     public func lock() throws {
         try core.lock()
     }

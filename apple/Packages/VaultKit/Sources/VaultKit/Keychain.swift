@@ -102,6 +102,11 @@ public struct DeviceKeyCache: Sendable {
         try check(SecItemAdd(attributes as CFDictionary, nil))
     }
 
+    // 사본 데이터 항목에는 생체 인증이 걸려 있지 않아 묻지 않고 있는지만 본다.
+    public var exists: Bool {
+        SecItemCopyMatching(sealedQuery as CFDictionary, nil) == errSecSuccess
+    }
+
     public func open(reason: String) throws -> Data {
         let context = LAContext()
         context.localizedReason = reason

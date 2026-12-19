@@ -64,6 +64,26 @@ impl Core {
         Ok(())
     }
 
+    /// The unlocked key bundle in plain bytes, for the device copy that the Secure Enclave key wraps.
+    ///
+    /// # Errors
+    /// Locked.
+    pub fn device_copy(&self) -> Result<Vec<u8>, CoreError> {
+        let keys = self.keys.lock().map_err(|_| CoreError::Poisoned)?;
+        let bundle = keys.as_ref().ok_or(CoreError::Locked)?;
+        Ok(bundle.to_device_copy().map_err(crypto)?.to_vec())
+    }
+
+    /// Unlocks with the device copy, without the root key.
+    ///
+    /// # Errors
+    /// The bytes are not a key bundle.
+    pub fn unlock_with_device_copy(&self, copy: &[u8]) -> Result<(), CoreError> {
+        let bundle = KeyBundle::from_device_copy(copy).map_err(crypto)?;
+        *self.keys.lock().map_err(|_| CoreError::Poisoned)? = Some(bundle);
+        Ok(())
+    }
+
     /// Forgets the keys and every decrypted item.
     ///
     /// # Errors
@@ -382,6 +402,27 @@ mod tests {
     fn a_wrong_root_key_does_not_unlock() -> Result<(), CoreError> {
         let bundle = Core::new().create_account(&ROOT, "acct")?;
         assert!(Core::new().unlock(&[1; 32], "acct", &bundle).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn the_device_copy_unlocks_without_the_root_key() -> Result<(), CoreError> {
+        let mac = Core::new();
+        mac.create_account(&ROOT, "acct")?;
+        mac.run(
+            "item.create".into(),
+            r#"{"type":"login","title":"GitHub","fields":{"password":"one"}}"#,
+            env("mac", 1),
+        )?;
+        let sealed = mac.seal_item(ID.into(), None)?;
+        let copy = mac.device_copy()?;
+        mac.lock()?;
+        assert!(matches!(mac.device_copy(), Err(CoreError::Locked)));
+
+        mac.unlock_with_device_copy(&copy)?;
+        mac.receive_item(sealed)?;
+        assert!(mac.is_unlocked());
+        assert!(Core::new().unlock_with_device_copy(&[1, 2, 3]).is_err());
         Ok(())
     }
 }
