@@ -29,12 +29,17 @@ public final class ItemsModel {
     public private(set) var trashCount = 0
     public private(set) var categoryCounts: [ItemCategory: Int] = [:]
     public private(set) var failure: String?
+    public private(set) var health = HealthReport.empty
+    public private(set) var checkingBreaches = false
     private(set) var revealed: [String: String] = [:]
     var draft: ItemDraft?
+    private var breachRanges: [String: String] = [:]
+    private var summaries: [String: ItemSummary] = [:]
 
     private let engine: VaultEngine
     private let record: @MainActor ([Data]) -> Void
     private let copier: @MainActor (String, Bool) -> Void
+    private let breaches: BreachRanges?
     private let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -44,11 +49,13 @@ public final class ItemsModel {
     public init(
         engine: VaultEngine,
         record: @escaping @MainActor ([Data]) -> Void = { _ in },
-        copier: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
+        copier: @escaping @MainActor (String, Bool) -> Void = { _, _ in },
+        breaches: BreachRanges? = nil
     ) {
         self.engine = engine
         self.record = record
         self.copier = copier
+        self.breaches = breaches
     }
 
     public var isEditing: Bool { draft != nil }
@@ -57,10 +64,12 @@ public final class ItemsModel {
         do {
             let active = try list(trashed: false)
             let trashed = try list(trashed: true)
+            health = try checkHealth()
+            summaries = Dictionary(active.map { ($0.id, $0) }) { first, _ in first }
             allCount = active.count
             favoriteCount = active.count(where: \.favorite)
             twoFactorCount = active.count(where: \.twoFactor)
-            atRiskCount = active.count(where: \.atRisk)
+            atRiskCount = health.findings.count
             trashCount = trashed.count
             tags = Array(Set(active.flatMap(\.tags))).sorted()
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
@@ -80,6 +89,8 @@ public final class ItemsModel {
 
     public func lockDown() {
         revealed = [:]
+        breachRanges = [:]
+        health = .empty
         draft = nil
         detail = nil
         items = []
@@ -210,7 +221,7 @@ public final class ItemsModel {
         case .all, .trash: items
         case .favorites: items.filter(\.favorite)
         case .twoFactor: items.filter(\.twoFactor)
-        case .atRisk: items.filter(\.atRisk)
+        case .atRisk: items.filter { health.items.contains($0.id) }
         case .category(let category): items.filter { category.types.contains($0.type) }
         case .tag(let tag): items.filter { $0.tags.contains(tag) }
         }
@@ -232,6 +243,30 @@ public final class ItemsModel {
 
     func copyRaw(_ value: String) {
         copier(value, true)
+    }
+
+    func summary(_ id: String) -> ItemSummary? {
+        summaries[id]
+    }
+
+    // 유출 여부는 비밀번호 해시 앞 다섯 글자만 밖에 묻는다. 결과는 잠글 때까지 들고 있다.
+    public func checkBreaches() async {
+        guard let breaches, !checkingBreaches else { return }
+        checkingBreaches = true
+        defer { checkingBreaches = false }
+        breachRanges = await breaches.ranges(for: health.breachPrefixes)
+        reload()
+    }
+
+    func open(_ id: String, editing: Bool) {
+        filter = .all
+        selection = id
+        if editing { beginEditing() }
+    }
+
+    private func checkHealth() throws -> HealthReport {
+        let result = try engine.run("item.health", input: HealthInput(ranges: breachRanges))
+        return try decoder.decode(HealthReport.self, from: result.output)
     }
 
     private func loadDetail() {
@@ -302,6 +337,10 @@ struct RecoveryCode: Decodable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey { case code, used }
+}
+
+private struct HealthInput: Encodable {
+    let ranges: [String: String]
 }
 
 private struct RevealOutput: Decodable {

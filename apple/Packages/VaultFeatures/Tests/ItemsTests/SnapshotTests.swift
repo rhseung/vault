@@ -13,7 +13,15 @@ import VaultUI
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let model = try seededModel()
-    model.selection = model.items.first { $0.title == "GitHub" }?.id
+    for (scene, filter) in [("mac-window", ItemFilter.all), ("mac-security", .atRisk)] {
+        model.filter = filter
+        model.selection = model.items.first { $0.title == "GitHub" }?.id
+        try write(model, scene: scene, to: folder)
+    }
+}
+
+@MainActor
+private func write(_ model: ItemsModel, scene: String, to folder: URL) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
@@ -30,7 +38,7 @@ import VaultUI
                     .representation(using: .png, properties: [:])
             }
         let png = try #require(data)
-        try png.write(to: folder.appendingPathComponent("mac-window-\(name).png"))
+        try png.write(to: folder.appendingPathComponent("\(scene)-\(name).png"))
     }
 }
 #endif

@@ -1,0 +1,137 @@
+#if os(macOS)
+import SwiftUI
+import VaultKit
+import VaultUI
+
+struct SecurityView: View {
+    @Bindable var model: ItemsModel
+    let staticRendering: Bool
+
+    private static let stats: [(HealthReport.Problem, String)] = [
+        (.breached, "유출"),
+        (.reused, "재사용"),
+        (.weak, "약함"),
+        (.twoFactor, "2FA 가능"),
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button {
+                    Task { await model.checkBreaches() }
+                } label: {
+                    Label("다시 검사", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.capsule())
+                .disabled(model.checkingBreaches)
+            }
+            .padding(.horizontal, Tokens.Space.rowLeading)
+            .frame(height: Tokens.Space.toolbar)
+            if staticRendering {
+                content
+                Spacer(minLength: 0)
+            } else {
+                ScrollView { content }
+            }
+        }
+        .task {
+            guard !staticRendering else { return }
+            await model.checkBreaches()
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
+            Text("보안 점검")
+                .tokenFont(Tokens.Fonts.title)
+                .foregroundStyle(.token(Tokens.Colors.text))
+            HStack(spacing: Tokens.Space.grid * 2.5) {
+                ForEach(Self.stats, id: \.0) { problem, title in
+                    StatCard(title: title, count: model.health.count(problem), tint: Self.tint(problem))
+                }
+            }
+            let findings = model.health.findings
+            if !findings.isEmpty {
+                ListSurface {
+                    ForEach(findings) { finding in
+                        row(finding.issue)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Tokens.Space.sectionGap + 2)
+        .padding(.bottom, Tokens.Space.sectionGap)
+    }
+
+    private func row(_ issue: HealthReport.Issue) -> some View {
+        ListRow(issue.title.isEmpty ? "제목 없음" : issue.title, subtitle: model.summary(issue.item)?.subtitle) {
+            ItemIcon(type: issue.type, title: issue.title)
+        } trailing: {
+            HStack(spacing: Tokens.Space.grid * 2) {
+                Text(Self.status(issue))
+                    .tokenFont(Tokens.Fonts.label)
+                    .foregroundStyle(.token(Self.tint(issue.problem)))
+                Button(Self.action(issue.problem)) {
+                    model.open(issue.item, editing: Self.edits(issue.problem))
+                }
+                .buttonStyle(.capsule())
+            }
+        }
+    }
+
+    static func status(_ issue: HealthReport.Issue) -> String {
+        switch issue.problem {
+        case .breached: "유출됨"
+        case .reused: "\(issue.detail ?? "2")곳에서 씀"
+        case .weak: "약함"
+        case .expired: "만료됨"
+        case .recoveryCodes: "코드 \(issue.detail ?? "0")개 남음"
+        case .expiring: "곧 만료"
+        case .twoFactor: "2FA 가능"
+        }
+    }
+
+    static func action(_ problem: HealthReport.Problem) -> String {
+        switch problem {
+        case .breached, .reused, .weak: "바꾸기"
+        case .twoFactor: "켜기"
+        case .expired, .expiring, .recoveryCodes: "고치기"
+        }
+    }
+
+    static func edits(_ problem: HealthReport.Problem) -> Bool {
+        problem != .recoveryCodes
+    }
+
+    static func tint(_ problem: HealthReport.Problem) -> Token.Color {
+        switch problem {
+        case .breached, .expired: Tokens.Colors.danger
+        case .reused, .weak, .recoveryCodes, .expiring: Tokens.Colors.warning
+        case .twoFactor: Tokens.Colors.accentText
+        }
+    }
+}
+
+struct StatCard: View {
+    let title: String
+    let count: Int
+    let tint: Token.Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.grid) {
+            Text("\(count)")
+                .font(.system(size: 26, weight: .bold).monospacedDigit())
+                .foregroundStyle(.token(count == 0 ? Tokens.Colors.textTertiary : tint))
+            Text(title)
+                .tokenFont(Tokens.Fonts.secondary)
+                .foregroundStyle(.token(Tokens.Colors.textSecondary))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Tokens.Space.rowLeading)
+        .padding(.vertical, Tokens.Space.rowLeading - 2)
+        .cardSurface()
+        .accessibilityElement(children: .combine)
+    }
+}
+#endif

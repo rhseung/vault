@@ -93,8 +93,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
                     .iter()
                     .any(|f| f.kind == FieldKind::Totp && !f.field.value.expose().is_empty())
             }),
-            at_risk: passwords(item)
-                .any(|p| p.chars().count() < MIN_PASSWORD || reuse.get(p).is_some_and(|n| *n > 1)),
+            at_risk: passwords(item).any(|p| super::health::weak(p) || reuse.get(p).is_some_and(|n| *n > 1)),
             trashed_ms: item.trashed_ms,
             updated_ms: item.updated_ms,
         })
@@ -107,8 +106,6 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     });
     Ok(Output { items })
 }
-
-const MIN_PASSWORD: usize = 8;
 
 fn passwords(item: &Item) -> impl Iterator<Item = &str> {
     item.fields

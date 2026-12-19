@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 import VaultKit
@@ -29,7 +30,11 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
                 "otp": "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP",
             ]
         ),
-        Create(type: "login", title: "AWS", fields: ["username": "root", "password": "fake-password-2"]),
+        Create(
+            type: "login",
+            title: "AWS",
+            fields: ["username": "root", "password": "fake-password-2", "website": "https://console.aws.amazon.com"]
+        ),
         Create(type: "login", title: "카카오", fields: ["username": "test@example.com", "password": "fake-password-3"]),
         Create(type: "database", title: "Supabase", fields: ["host": "db.example.test", "user": "postgres", "password": "fake"]),
         Create(type: "wifi", title: "GIST-5G", fields: ["ssid": "GIST-5G", "password": "fake-wifi", "security": "wpa3-personal"]),
@@ -56,13 +61,15 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
     #expect(model.categoryCounts[.login] == 3)
     #expect(model.favoriteCount == 2)
     #expect(model.twoFactorCount == 1)
-    #expect(model.atRiskCount == 1)
+    #expect(model.atRiskCount == 2)
     model.filter = .favorites
     #expect(model.items.map(\.title) == ["GitHub", "카카오"])
     model.filter = .twoFactor
     #expect(model.items.map(\.title) == ["GitHub"])
     model.filter = .atRisk
-    #expect(model.items.map(\.title) == ["Supabase"])
+    #expect(model.items.map(\.title) == ["AWS", "Supabase"])
+    #expect(model.health.findings.map(\.issue.problem) == [.weak, .twoFactor])
+    #expect(model.health.count(.twoFactor) == 1)
     model.filter = .category(.wifi)
     #expect(model.items.map(\.title) == ["GIST-5G"])
     model.filter = .all
@@ -112,6 +119,36 @@ final class Copies {
     #expect(copies.texts.last?.count == 6)
     #expect(OneTimeCodeFormat.grouped("482913") == "482 913")
     #expect(OneTimeCodeFormat.grouped("12345678") == "1234 5678")
+}
+
+@Test @MainActor func checksBreachesThroughHashPrefixesOnly() async throws {
+    let asked = Asked()
+    let engine = VaultEngine(device: "test")
+    _ = try engine.run("item.create", input: Create(type: "login", title: "Old", fields: ["password": "same-long-password"]))
+    let breaches = BreachRanges { request in
+        let prefix = request.url?.lastPathComponent ?? ""
+        await asked.add(prefix)
+        // SHA-1("same-long-password")의 뒷부분.
+        return Data("\(Asked.suffix(of: "same-long-password", prefix: prefix)):9\r\n".utf8)
+    }
+    let model = ItemsModel(engine: engine, breaches: breaches)
+    model.reload()
+    #expect(model.health.count(.breached) == 0)
+    await model.checkBreaches()
+    #expect(model.health.count(.breached) == 1)
+    let prefixes = await asked.prefixes
+    #expect(prefixes.count == 1 && prefixes.allSatisfy { $0.count == 5 })
+}
+
+actor Asked {
+    var prefixes: [String] = []
+
+    func add(_ prefix: String) { prefixes.append(prefix) }
+
+    static func suffix(of password: String, prefix: String) -> String {
+        let hash = Insecure.SHA1.hash(data: Data(password.utf8)).map { String(format: "%02X", $0) }.joined()
+        return hash.hasPrefix(prefix) ? String(hash.dropFirst(5)) : "0000000000000000000000000000000000A"
+    }
 }
 
 @Test @MainActor func editsTitleAndFields() throws {
