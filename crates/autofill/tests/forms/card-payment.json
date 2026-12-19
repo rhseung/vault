@@ -1,7 +1,13 @@
 {
   "host": "pay.example.co.kr",
   "fields": [
-    { "type": "text", "name": "cardNo1", "label": "카드 번호", "maxlength": 4, "expect": "cc-number" },
+    {
+      "type": "text",
+      "name": "cardNo1",
+      "label": "카드 번호",
+      "maxlength": 4,
+      "expect": "cc-number"
+    },
     { "type": "text", "name": "cardNo2", "maxlength": 4, "expect": "cc-number" },
     { "type": "password", "name": "cardNo3", "maxlength": 4, "expect": "cc-number" },
     { "type": "password", "name": "cardNo4", "maxlength": 4, "expect": "cc-number" },
