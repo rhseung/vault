@@ -8,8 +8,10 @@ extension View {
     }
 }
 
-struct Hairline: View {
-    var body: some View {
+public struct Hairline: View {
+    public init() {}
+
+    public var body: some View {
         Rectangle()
             .fill(.token(Tokens.Colors.separator))
             .frame(height: 1)
