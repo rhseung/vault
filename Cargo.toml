@@ -42,6 +42,10 @@ quote = "1"
 proc-macro2 = "1"
 nix = { version = "0.32", features = ["socket", "user", "fs"] }
 proptest = { version = "1", default-features = false, features = ["std"] }
+url = "2"
+idna = "1"
+psl = "2"
+regex-lite = "0.1"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

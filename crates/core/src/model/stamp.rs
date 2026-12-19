@@ -43,6 +43,10 @@ impl Item {
             out.insert(field(id, "concealed"), Register::MaybeFlag(f.concealed));
             out.insert(field(id, "reauth"), Register::Flag(f.reauth));
             out.insert(field(id, "fill"), Register::MaybeText(f.fill.as_deref()));
+            out.insert(
+                field(id, "url-match"),
+                Register::MaybeText(f.url_match.as_deref()),
+            );
         }
         for (id, s) in &self.sections {
             out.insert(section(id, "label"), Register::MaybeText(s.label.as_deref()));

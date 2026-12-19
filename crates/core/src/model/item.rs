@@ -59,6 +59,8 @@ pub struct Field {
     pub reauth: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url_match: Option<String>,
     #[serde(flatten)]
     pub unknown: BTreeMap<String, ciborium::Value>,
 }
@@ -103,6 +105,7 @@ impl Field {
             concealed: None,
             reauth: false,
             fill: None,
+            url_match: None,
             unknown: BTreeMap::new(),
         }
     }
