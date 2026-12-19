@@ -91,6 +91,7 @@ public struct VaultRoot: View {
         case VaultSessionError.cancelled, VaultSessionError.noAccount: nil
         case VaultSessionError.noRootKey: "이 기기에 열쇠가 없어요. 복구 키트로 여세요."
         case VaultSessionError.noKeyBundle: "iCloud에서 금고를 찾지 못했어요."
+        case KeychainError.status(let code): "키체인 오류 \(code)"
         default: error.localizedDescription
         }
     }

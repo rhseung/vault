@@ -2,7 +2,10 @@
 import CloudKit
 import Foundation
 import Observation
+import OSLog
 import Security
+
+private let log = Logger(subsystem: "me.rhseung.vault", category: "session")
 
 public enum VaultSessionError: Error, Equatable {
     case noAccount
@@ -54,16 +57,28 @@ public final class VaultSession {
     // 이 기기에 열쇠가 하나도 없으면 처음부터 금고 만들기를 보여 준다. 그전에는 암호 칸을 눌러도 물어볼 사본이 없어 생체 인증이 뜨지 않는다.
     // CloudKit의 KeyBundle은 보지 않는다. 새 기기에서는 잠금 해제를 눌렀을 때 가져온다.
     public func prepare() {
-        guard !deviceCopy.exists else { return }
+        guard !deviceCopy.exists else {
+            log.info("prepare device copy present")
+            return
+        }
         let root = try? rootKeys.load()
         let bundle = try? bundles.load()
         needsAccount = root == nil && bundle == nil
+        log.info("prepare root=\(root != nil, privacy: .public) bundle=\(bundle != nil, privacy: .public)")
     }
 
     public func unlock(reason: String) async throws {
         if deviceCopy.exists {
-            // 사본이 있는데 생체 인증이 취소되면 여기서 멈춘다. 루트 키로 넘어가면 생체 인증을 건너뛰게 된다.
-            guard let copy = try? deviceCopy.open(reason: reason) else { throw VaultSessionError.cancelled }
+            // 사본이 있는데 생체 인증이 실패하면 여기서 멈춘다. 루트 키로 넘어가면 생체 인증을 건너뛰게 된다.
+            let copy: Data
+            do {
+                copy = try deviceCopy.open(reason: reason)
+            } catch KeychainError.cancelled, KeychainError.status(errSecUserCanceled) {
+                throw VaultSessionError.cancelled
+            } catch {
+                log.error("device copy open failed: \(String(describing: error), privacy: .public)")
+                throw error
+            }
             try engine.unlockWithDeviceCopy(copy)
         } else {
             try await openWithRootKey()
