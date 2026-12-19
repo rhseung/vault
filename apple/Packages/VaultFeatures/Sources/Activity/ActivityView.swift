@@ -92,8 +92,7 @@ struct ActivityRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if entry.outcome != "ok" {
                 Text(Self.outcomeTitle(entry.outcome))
-                    .tokenFont(Tokens.Fonts.secondary)
-                    .foregroundStyle(.token(entry.outcome == "denied" ? Tokens.Colors.danger : Tokens.Colors.warning))
+                    .capsule(entry.outcome == "denied" ? .destructive : .warning)
             }
         }
         .padding(.leading, Tokens.Space.rowLeading)
