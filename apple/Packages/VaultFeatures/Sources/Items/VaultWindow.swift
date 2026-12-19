@@ -49,7 +49,6 @@ struct VaultSidebar: View {
                     card("보안 점검", systemImage: "exclamationmark.triangle.fill", tint: "#E5484D", count: model.atRiskCount, filter: .atRisk)
                 }
             }
-            .padding(.top, Tokens.Size.panelInset)
             SidebarSection("종류")
             ForEach(ItemCategory.allCases, id: \.self) { category in
                 row(category.title, systemImage: Self.symbol(category), tint: Self.tint(category), count: nil, filter: .category(category))
