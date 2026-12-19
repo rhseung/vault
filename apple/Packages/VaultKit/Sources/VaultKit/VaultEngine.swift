@@ -52,6 +52,17 @@ public final class VaultEngine {
         guard let json = String(bytes: try encoder.encode(input), encoding: .utf8) else {
             throw VaultEngineError.encoding
         }
+        return try run(op, json: json, caller: caller, approved: approved, now: now)
+    }
+
+    // 코어가 이미 JSON으로 만들어 준 입력(가져오기 초안 등)을 다시 인코딩하지 않고 넘긴다.
+    public func run(
+        _ op: String,
+        json: String,
+        caller: Caller = .human,
+        approved: Bool = false,
+        now: Date = .now
+    ) throws -> OpResult {
         let env = EnvInfo(
             nowMs: UInt64(max(0, now.timeIntervalSince1970 * 1000)),
             device: device,
@@ -74,6 +85,14 @@ public final class VaultEngine {
 
     public func unlock(rootKey: Data, account: String, bundle: Data) throws {
         try core.unlock(rootKey: rootKey, account: account, bundle: bundle)
+    }
+
+    public func deviceCopy() throws -> Data {
+        try core.deviceCopy()
+    }
+
+    public func unlockWithDeviceCopy(_ copy: Data) throws {
+        try core.unlockWithDeviceCopy(copy: copy)
     }
 
     public func lock() throws {

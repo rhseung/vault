@@ -3,6 +3,7 @@ use vault_core::crypto::{AccountKeys, KeyBundle, RootKey, VaultKey};
 use vault_core::model::{Device, Effect, Item, ItemId};
 use vault_core::sync::receive::{ReceiveError, receive};
 use vault_core::sync::record::{DeviceRecord, ItemRecord};
+use vault_core::sync::rotate::rotate_vault_key;
 
 use crate::{Core, CoreError};
 
@@ -12,6 +13,20 @@ pub struct SealedItem {
     pub schema: u32,
     pub key: Vec<u8>,
     pub content: Vec<u8>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SealedDevice {
+    pub id: String,
+    pub sealed: Vec<u8>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct Rotated {
+    /// The new `KeyBundle` record. Save it before the item and device records.
+    pub bundle: Vec<u8>,
+    pub items: Vec<SealedItem>,
+    pub devices: Vec<SealedDevice>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -30,10 +45,7 @@ impl Core {
     pub fn create_account(&self, root_key: &[u8], account: &str) -> Result<Vec<u8>, CoreError> {
         let root = RootKey::from_slice(root_key).map_err(crypto)?;
         let mut rng = OsRng;
-        let mut bundle = KeyBundle {
-            vaults: std::collections::BTreeMap::new(),
-            account: AccountKeys::generate(&mut rng).map_err(crypto)?,
-        };
+        let mut bundle = KeyBundle::new(AccountKeys::generate(&mut rng).map_err(crypto)?);
         let vault = self.vault_name()?;
         bundle
             .vaults
@@ -48,6 +60,26 @@ impl Core {
     pub fn unlock(&self, root_key: &[u8], account: &str, bundle: &[u8]) -> Result<(), CoreError> {
         let root = RootKey::from_slice(root_key).map_err(crypto)?;
         let bundle = KeyBundle::open(&root, account, bundle).map_err(crypto)?;
+        *self.keys.lock().map_err(|_| CoreError::Poisoned)? = Some(bundle);
+        Ok(())
+    }
+
+    /// The unlocked key bundle in plain bytes, for the device copy that the Secure Enclave key wraps.
+    ///
+    /// # Errors
+    /// Locked.
+    pub fn device_copy(&self) -> Result<Vec<u8>, CoreError> {
+        let keys = self.keys.lock().map_err(|_| CoreError::Poisoned)?;
+        let bundle = keys.as_ref().ok_or(CoreError::Locked)?;
+        Ok(bundle.to_device_copy().map_err(crypto)?.to_vec())
+    }
+
+    /// Unlocks with the device copy, without the root key.
+    ///
+    /// # Errors
+    /// The bytes are not a key bundle.
+    pub fn unlock_with_device_copy(&self, copy: &[u8]) -> Result<(), CoreError> {
+        let bundle = KeyBundle::from_device_copy(copy).map_err(crypto)?;
         *self.keys.lock().map_err(|_| CoreError::Poisoned)? = Some(bundle);
         Ok(())
     }
@@ -82,6 +114,8 @@ impl Core {
             content: Vec::new(),
         });
         self.with_vault_key(state.vault(), |vault, key| {
+            // 금고 키를 교체하기 전에 받아 둔 레코드의 항목 키는 새 금고 키로 안 풀린다. 그때는 항목 키도 새로 만든다.
+            let previous = previous.filter(|p| key.unwrap_item_key(vault, &p.id.0, &p.key).is_ok());
             ItemRecord::seal(vault, key, item, previous.as_ref(), &mut OsRng)
                 .map_err(|e| CoreError::Op(e.to_string()))
         })
@@ -150,6 +184,51 @@ impl Core {
             .filter(|id| !state.is_tombstoned(id))
             .map(|id| id.0)
             .collect())
+    }
+
+    /// Makes a new vault key and new item keys, and reseals every item and device record.
+    /// The keys in memory change only when everything sealed.
+    ///
+    /// Pass the same root key and account that unlocked the core.
+    ///
+    /// # Errors
+    /// Locked, or an item is too large for one record.
+    pub fn rotate_vault_key(
+        &self,
+        root_key: &[u8],
+        account: &str,
+        now_ms: u64,
+    ) -> Result<Rotated, CoreError> {
+        let root = RootKey::from_slice(root_key).map_err(crypto)?;
+        let state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
+        let mut keys = self.keys.lock().map_err(|_| CoreError::Poisoned)?;
+        let current = keys.as_ref().ok_or(CoreError::Locked)?;
+        let mut next = current.clone();
+        let rotation = rotate_vault_key(&state, &mut next, now_ms, &mut OsRng)
+            .map_err(|e| CoreError::Op(e.to_string()))?;
+        let bundle = next.seal(&root, account, &mut OsRng).map_err(crypto)?;
+        *keys = Some(next);
+        Ok(Rotated {
+            bundle,
+            items: rotation
+                .items
+                .into_iter()
+                .map(|r| SealedItem {
+                    id: r.id.0,
+                    schema: r.schema,
+                    key: r.key,
+                    content: r.content,
+                })
+                .collect(),
+            devices: rotation
+                .devices
+                .into_iter()
+                .map(|r| SealedDevice {
+                    id: r.id,
+                    sealed: r.sealed,
+                })
+                .collect(),
+        })
     }
 
     /// Seals a device record (`device-<id>`) with the vault key.
@@ -222,11 +301,11 @@ impl Core {
 }
 
 #[allow(clippy::needless_pass_by_value)]
-fn crypto(error: vault_core::crypto::CryptoError) -> CoreError {
+pub(crate) fn crypto(error: vault_core::crypto::CryptoError) -> CoreError {
     CoreError::Op(error.to_string())
 }
 
-struct OsRng;
+pub(crate) struct OsRng;
 
 impl TryRng for OsRng {
     type Error = getrandom::Error;
@@ -323,6 +402,27 @@ mod tests {
     fn a_wrong_root_key_does_not_unlock() -> Result<(), CoreError> {
         let bundle = Core::new().create_account(&ROOT, "acct")?;
         assert!(Core::new().unlock(&[1; 32], "acct", &bundle).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn the_device_copy_unlocks_without_the_root_key() -> Result<(), CoreError> {
+        let mac = Core::new();
+        mac.create_account(&ROOT, "acct")?;
+        mac.run(
+            "item.create".into(),
+            r#"{"type":"login","title":"GitHub","fields":{"password":"one"}}"#,
+            env("mac", 1),
+        )?;
+        let sealed = mac.seal_item(ID.into(), None)?;
+        let copy = mac.device_copy()?;
+        mac.lock()?;
+        assert!(matches!(mac.device_copy(), Err(CoreError::Locked)));
+
+        mac.unlock_with_device_copy(&copy)?;
+        mac.receive_item(sealed)?;
+        assert!(mac.is_unlocked());
+        assert!(Core::new().unlock_with_device_copy(&[1, 2, 3]).is_err());
         Ok(())
     }
 }

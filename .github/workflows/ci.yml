@@ -107,7 +107,12 @@ jobs:
         env:
           VAULTCORE_PROFILE: dev
       - run: swift test --package-path apple/Packages/VaultKit
+        env:
+          VAULTUI_SNAPSHOTS: ${{ runner.temp }}/snapshots
       - run: swift test --package-path apple/Packages/VaultUI
+        env:
+          VAULTUI_SNAPSHOTS: ${{ runner.temp }}/snapshots
+      - run: swift test --package-path apple/Packages/VaultFeatures
         env:
           VAULTUI_SNAPSHOTS: ${{ runner.temp }}/snapshots
       - uses: actions/upload-artifact@v7.0.2
@@ -127,5 +132,4 @@ jobs:
             echo
             echo "snapshot-end"
           done
-      - run: swift test --package-path apple/Packages/VaultFeatures
       - run: brew install xcodegen && xcodegen generate --spec apple/project.yml

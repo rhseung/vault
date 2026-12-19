@@ -1,5 +1,5 @@
 use crate::crypto::KeyBundle;
-use crate::model::{Clock, Effect, State};
+use crate::model::{Clock, Effect, Item, State};
 use crate::sync::merge::merge;
 use crate::sync::record::{ItemRecord, RecordError};
 
@@ -19,11 +19,7 @@ pub fn receive(
     clock: Option<&mut Clock>,
 ) -> Result<bool, ReceiveError> {
     let vault = state.vault().to_owned();
-    let key = keys
-        .vaults
-        .get(&vault)
-        .ok_or_else(|| ReceiveError::NoVaultKey(vault.clone()))?;
-    let remote = record.open(&vault, key)?;
+    let (remote, stale_key) = open_with_any_key(keys, &vault, record)?;
     if let Some(clock) = clock {
         for at in remote.observed() {
             clock.observe(at);
@@ -33,9 +29,28 @@ pub fn receive(
         Some(local) => merge(local, &remote),
         None => remote.clone(),
     };
-    let changed = merged != remote;
+    // 옛 금고 키로 봉인된 레코드는 내용이 같아도 새 키로 다시 올린다.
+    let changed = stale_key || merged != remote;
     state.apply(&Effect::PutItem(Box::new(merged)));
     Ok(changed)
+}
+
+fn open_with_any_key(
+    keys: &KeyBundle,
+    vault: &str,
+    record: &ItemRecord,
+) -> Result<(Item, bool), ReceiveError> {
+    let mut last = None;
+    for (n, key) in keys.vault_keys(vault).enumerate() {
+        match record.open(vault, key) {
+            Ok(item) => return Ok((item, n > 0)),
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(last.map_or_else(
+        || ReceiveError::NoVaultKey(vault.to_owned()),
+        ReceiveError::Record,
+    ))
 }
 
 #[cfg(test)]
@@ -56,6 +71,7 @@ mod tests {
         item.fields.insert("password".into(), Field::new("hunter2"));
         let record = ItemRecord::seal("personal", &key, &item, None, &mut rng)?;
         let keys = KeyBundle {
+            retired: BTreeMap::new(),
             vaults: BTreeMap::from([("personal".to_owned(), key)]),
             account: AccountKeys::generate(&mut rng)?,
         };
