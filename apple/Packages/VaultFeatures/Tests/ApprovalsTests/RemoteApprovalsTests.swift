@@ -57,7 +57,7 @@ private let sample = [
 ]
 
 @MainActor
-@Test func showsRequestsThatCanBeAnsweredAwayFromTheMac() async {
+@Test func showsRequestsThatCanBeAnsweredAwayFromTheMac() async throws {
     let fake = FakeResponder(sample)
     let model = RemoteApprovalsModel(responder: fake)
     await model.refresh()
