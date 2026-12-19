@@ -276,9 +276,14 @@ fn shell(name: &str) -> Result<Shell, Failure> {
 }
 
 pub fn activate(name: &str) -> Result<ExitCode, Failure> {
-    io::stdout()
-        .write_all(shell::activate(shell(name)?).as_bytes())
-        .map_err(Failure::Io)?;
+    let shell = shell(name)?;
+    let mut script = shell::activate(shell).to_owned();
+    for command in crate::config::shell_agents() {
+        if dotenv::is_name(&command.replace('-', "_")) {
+            script.push_str(&shell::wrap_agent(shell, &command));
+        }
+    }
+    io::stdout().write_all(script.as_bytes()).map_err(Failure::Io)?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -305,19 +310,11 @@ fn verbosity() -> Verbosity {
     {
         return v;
     }
-    let config = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .map(|dir| dir.join("vault/config.toml"));
-    config
-        .and_then(|file| fs::read_to_string(file).ok())
-        .and_then(|text| text.parse::<toml_edit::DocumentMut>().ok())
-        .and_then(|doc| {
-            doc.get("shell")?
-                .get("output")?
-                .as_str()
-                .and_then(Verbosity::parse)
-        })
+    crate::config::read()
+        .get("shell")
+        .and_then(|shell| shell.get("output"))
+        .and_then(|output| output.as_str())
+        .and_then(Verbosity::parse)
         .unwrap_or(Verbosity::Normal)
 }
 
@@ -360,6 +357,7 @@ const NO_DAEMON: Daemon = Daemon {
 #[derive(Default)]
 struct Collected {
     desired: BTreeMap<String, Zeroizing<String>>,
+    secret_keys: Vec<String>,
     skipped: Vec<(String, String)>,
     failed: bool,
     locked: bool,
@@ -415,6 +413,11 @@ pub fn hook_env(name: &str) -> Result<ExitCode, Failure> {
         script.push_str(&shell::unset(shell, key));
     }
     script.push_str(&shell::export(shell, shell::LOADED_VAR, &plan.loaded.join(",")));
+    script.push_str(&shell::export(
+        shell,
+        shell::SECRET_KEYS_VAR,
+        &collected.secret_keys.join(","),
+    ));
     // 못 가져온 키가 있으면 다음 프롬프트에서 다시 해 본다.
     let state = if collected.failed {
         String::new()
@@ -484,6 +487,7 @@ fn collect(
                 out.desired.insert(key.to_owned(), Zeroizing::new(value));
             }
             Source::Reference(reference) => {
+                out.secret_keys.push(key.to_owned());
                 let socket = daemon.socket.as_mut().filter(|_| daemon.unlocked);
                 if let Some(socket) = socket {
                     if let Ok(value) = resolve(socket, reference) {
