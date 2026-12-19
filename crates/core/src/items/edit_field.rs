@@ -15,6 +15,8 @@ pub struct Input {
     pub kind: Option<String>,
     pub concealed: Option<bool>,
     pub reauth: Option<bool>,
+    // 빈 문자열은 채울 종류를 지워 라벨로 찾기로 되돌린다.
+    pub fill: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -22,7 +24,7 @@ pub struct Output {}
 
 #[action(
     id = "item.edit-field",
-    summary = "Change a field's value, label, kind or protection",
+    summary = "Change a field's value, label, kind, fill kind or protection",
     access = "write"
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
@@ -34,6 +36,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     layout::materialize(&mut item, spec);
     if let Some(kind) = &input.kind {
         layout::check_kind(kind)?;
+    }
+    if let Some(fill) = input.fill.as_deref().filter(|f| !f.is_empty()) {
+        layout::check_fill(fill)?;
     }
     let field = item
         .fields
@@ -57,6 +62,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     if let Some(reauth) = input.reauth {
         field.reauth = reauth;
     }
+    if let Some(fill) = input.fill {
+        field.fill = (!fill.is_empty()).then_some(fill);
+    }
     item.updated_ms = env.now_ms;
     Ok(Change {
         effects: vec![Effect::PutItem(Box::new(item))],
@@ -68,7 +76,8 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
 mod tests {
     use serde_json::json;
 
-    use crate::items::test_support::{login, put};
+    use crate::items::test_support::{apply, login, put};
+    use crate::model::State;
     use crate::registry::{Caller, Env, OpError};
 
     #[test]
@@ -92,5 +101,33 @@ mod tests {
         let input = json!({ "item": id, "field": "nope", "label": "x" });
         let outcome = super::SPEC.run(&state, input, &Env::fixed(Caller::Human));
         assert!(matches!(outcome, Err(OpError::UnknownField { .. })));
+    }
+
+    #[test]
+    fn sets_and_clears_the_fill_kind() {
+        let (mut state, id) = login();
+        let fill = |state: &State| {
+            state
+                .item(&id)
+                .and_then(|i| i.fields.get("username"))
+                .and_then(|f| f.fill.clone())
+        };
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "item": id, "field": "username", "fill": "student-id" }),
+        );
+        assert_eq!(fill(&state).as_deref(), Some("student-id"));
+
+        let unknown = json!({ "item": id, "field": "username", "fill": "favourite-colour" });
+        let outcome = super::SPEC.run(&state, unknown, &Env::fixed(Caller::Human));
+        assert!(matches!(outcome, Err(OpError::Input)));
+
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "item": id, "field": "username", "fill": "" }),
+        );
+        assert_eq!(fill(&state), None);
     }
 }

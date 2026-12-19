@@ -38,6 +38,7 @@ pub struct FieldView {
     pub concealed: bool,
     pub reauth: bool,
     pub custom: bool,
+    pub fill: Option<String>,
     pub value: Option<String>,
     // 이름과 주소처럼 값이 구조로 된 필드를 사람이 읽는 줄로 풀어 둔다. 숨김 필드는 비운다.
     pub display: Vec<String>,
@@ -70,6 +71,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             concealed: field.concealed,
             reauth: field.field.reauth,
             custom: field.template.is_none(),
+            fill: field.fill.map(str::to_owned),
             value: (!field.concealed).then(|| field.field.value.expose().to_owned()),
             display: if field.concealed {
                 Vec::new()

@@ -29,7 +29,7 @@ export const OPS = [
     "access": "write",
     "id": "item.edit-field",
     "kind": "action",
-    "summary": "Change a field's value, label, kind or protection"
+    "summary": "Change a field's value, label, kind, fill kind or protection"
   },
   {
     "access": "write",
@@ -1391,8 +1391,10 @@ export const FILL_KINDS = [
   "country",
   "current-password",
   "email",
+  "employee-id",
   "family-name",
   "given-name",
+  "military-id",
   "name",
   "new-password",
   "one-time-code",
@@ -1400,6 +1402,7 @@ export const FILL_KINDS = [
   "rrn-back",
   "rrn-front",
   "street-address",
+  "student-id",
   "tel",
   "username"
 ] as const;

@@ -22,6 +22,7 @@ pub struct Resolved<'a> {
     pub label: String,
     pub section: Option<&'a str>,
     pub concealed: bool,
+    pub fill: Option<&'a str>,
 }
 
 pub fn spec(item: &Item) -> Result<&'static ItemTypeSpec, OpError> {
@@ -53,6 +54,7 @@ pub fn resolve<'a>(spec: &ItemTypeSpec, id: &'a str, field: &'a Field) -> Resolv
             field.section.as_deref().or(template.and_then(|t| t.section))
         },
         concealed: field.concealed.unwrap_or(kind.concealed()),
+        fill: field.fill.as_deref().or(template.and_then(|t| t.fill)),
     }
 }
 
@@ -224,4 +226,12 @@ pub fn section_slot(
 
 pub fn check_kind(kind: &str) -> Result<FieldKind, OpError> {
     kind.parse().map_err(|_| OpError::Input)
+}
+
+pub fn check_fill(fill: &str) -> Result<(), OpError> {
+    registry::fill_kinds()
+        .iter()
+        .any(|k| k.id == fill)
+        .then_some(())
+        .ok_or(OpError::Input)
 }
