@@ -304,25 +304,25 @@ private struct PasskeyGet: Encodable {
     }
 }
 
+private struct PasskeyRp: Encodable {
+    let id: String
+    let name: String
+}
+
+private struct PasskeyUser: Encodable {
+    let id: String
+    let name: String
+    let displayName: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case displayName = "display_name"
+    }
+}
+
 private struct PasskeyCreate: Encodable {
-    struct Rp: Encodable {
-        let id: String
-        let name: String
-    }
-
-    struct User: Encodable {
-        let id: String
-        let name: String
-        let displayName: String
-
-        enum CodingKeys: String, CodingKey {
-            case id, name
-            case displayName = "display_name"
-        }
-    }
-
-    let rp: Rp
-    let user: User
+    let rp: PasskeyRp
+    let user: PasskeyUser
     let clientDataHash: String
     let algorithms: [Int]
 
@@ -332,18 +332,18 @@ private struct PasskeyCreate: Encodable {
     }
 }
 
+private struct PasskeyResponse: Decodable {
+    let authenticatorData: String
+    let signature: String?
+    let userHandle: String?
+    let attestationObject: String?
+}
+
+private struct PasskeyCredential: Decodable {
+    let id: String
+    let response: PasskeyResponse
+}
+
 private struct PasskeyOutput: Decodable {
-    struct Credential: Decodable {
-        struct Response: Decodable {
-            let authenticatorData: String
-            let signature: String?
-            let userHandle: String?
-            let attestationObject: String?
-        }
-
-        let id: String
-        let response: Response
-    }
-
-    let credential: Credential
+    let credential: PasskeyCredential
 }
