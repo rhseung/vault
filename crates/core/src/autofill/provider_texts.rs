@@ -20,6 +20,8 @@ pub struct TextItem {
     pub title: String,
     #[serde(rename = "type")]
     pub item_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     pub fields: Vec<TextField>,
 }
 
@@ -55,6 +57,7 @@ pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> 
                 item: item.id.clone(),
                 title: item.title.clone(),
                 item_type: item.item_type.clone(),
+                color: item.color.clone(),
                 fields,
             })
         })

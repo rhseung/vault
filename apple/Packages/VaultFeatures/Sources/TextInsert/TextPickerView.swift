@@ -5,14 +5,16 @@ public struct InsertItem: Decodable, Identifiable, Equatable, Sendable {
     public let item: String
     public let title: String
     public let type: String
+    public let color: String?
     public let fields: [InsertField]
 
     public var id: String { item }
 
-    public init(item: String, title: String, type: String, fields: [InsertField]) {
+    public init(item: String, title: String, type: String, color: String? = nil, fields: [InsertField]) {
         self.item = item
         self.title = title
         self.type = type
+        self.color = color
         self.fields = fields
     }
 }
@@ -64,11 +66,7 @@ public struct TextPickerView: View {
                             opened = item
                         } label: {
                             ListRow(item.title) {
-                                MonogramIcon(
-                                    String(item.title.prefix(1)).uppercased(),
-                                    background: SwiftUI.Color(Tokens.Colors.fill),
-                                    foreground: SwiftUI.Color(Tokens.Colors.textSecondary)
-                                )
+                                ItemIcon(type: item.type, title: item.title, color: item.color)
                             }
                             .contentShape(Rectangle())
                         }
@@ -125,9 +123,9 @@ public struct TextPickerView: View {
                     ListRow(field.label, subtitle: field.concealed ? String(repeating: "•", count: 10) : nil) {
                         Image(systemName: field.concealed ? "key.horizontal" : "character.cursor.ibeam")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                            .foregroundStyle(.token(ItemSwatch.sage.glyph))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(.token(Tokens.Colors.fill))
+                            .background(.token(ItemSwatch.sage.background))
                             .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
