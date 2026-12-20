@@ -1,5 +1,5 @@
 #if os(macOS)
-import Foundation
+import AppKit
 import Observation
 import VaultKit
 
@@ -45,34 +45,58 @@ public struct SSHKey: Identifiable, Equatable, Sendable {
     }
 }
 
+public struct DeveloperCommand: Sendable {
+    public enum Run: Sendable {
+        case terminal
+        case zshrc
+    }
+
+    public let label: String
+    public let command: String
+    public let run: Run?
+}
+
 @MainActor
 @Observable
 public final class DeveloperModel {
     public private(set) var keys: [SSHKey] = []
     public private(set) var unavailable = false
     public private(set) var locked = false
+    public private(set) var hookInstalled = false
     public let agentSocket: String
+    private let zshrc: URL
     private let call: @MainActor (String, JSONValue) throws -> JSONValue
     private let copier: @MainActor (String) -> Void
+    private let terminal: @MainActor (String) -> Void
 
     public convenience init(client: DaemonClient = DaemonClient(), copier: @escaping @MainActor (String) -> Void) {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        self.init(agentSocket: home + "/.vault/ssh-agent.sock", copier: copier) { op, input in
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        self.init(
+            agentSocket: home.path + "/.vault/ssh-agent.sock",
+            zshrc: home.appendingPathComponent(".zshrc"),
+            copier: copier,
+            terminal: Self.openInTerminal
+        ) { op, input in
             try client.call(op, input: input)
         }
     }
 
     init(
         agentSocket: String,
+        zshrc: URL,
         copier: @escaping @MainActor (String) -> Void,
+        terminal: @escaping @MainActor (String) -> Void = { _ in },
         call: @escaping @MainActor (String, JSONValue) throws -> JSONValue
     ) {
         self.agentSocket = agentSocket
+        self.zshrc = zshrc
         self.copier = copier
+        self.terminal = terminal
         self.call = call
     }
 
     public func refresh() {
+        hookInstalled = (try? String(contentsOf: zshrc, encoding: .utf8))?.contains(Self.shellHook) ?? false
         do {
             let status = try call("daemon.status", .object([:]))
             locked = status["locked"]?.bool ?? true
@@ -100,15 +124,49 @@ public final class DeveloperModel {
         return "vault ssh git-setup \(quoted)"
     }
 
-    static let commands: [(label: String, command: String)] = [
-        ("SSH 에이전트", "vault ssh agent"),
-        ("Claude Code 연결", "vault agent setup claude-code"),
-        ("MCP 서버", "vault mcp"),
-        ("셸 훅", "eval \"$(vault activate zsh)\""),
+    static let shellHook = "eval \"$(vault activate zsh)\""
+
+    // MCP 서버는 에이전트가 stdio로 띄우는 것이라 터미널에서 실행할 이유가 없다.
+    static let commands: [DeveloperCommand] = [
+        DeveloperCommand(label: "SSH 에이전트", command: "vault ssh agent", run: .terminal),
+        DeveloperCommand(label: "Claude Code 연결", command: "vault agent setup claude-code", run: .terminal),
+        DeveloperCommand(label: "MCP 서버", command: "vault mcp", run: nil),
+        DeveloperCommand(label: "셸 훅", command: shellHook, run: .zshrc),
     ]
 
     func copy(_ text: String) {
         copier(text)
+    }
+
+    func run(_ entry: DeveloperCommand) {
+        switch entry.run {
+        case .terminal: terminal(entry.command)
+        case .zshrc: installShellHook()
+        case nil: break
+        }
+    }
+
+    // 새 셸에서 eval해 봐야 그 셸만 켜지므로 셸 훅은 ~/.zshrc에 한 줄 더한다.
+    func installShellHook() {
+        let current = (try? String(contentsOf: zshrc, encoding: .utf8)) ?? ""
+        if !current.contains(Self.shellHook) {
+            let separator = current.isEmpty || current.hasSuffix("\n") ? "" : "\n"
+            try? (current + separator + Self.shellHook + "\n").write(to: zshrc, atomically: true, encoding: .utf8)
+        }
+        hookInstalled = (try? String(contentsOf: zshrc, encoding: .utf8))?.contains(Self.shellHook) ?? false
+    }
+
+    // .command 파일은 사용자가 고른 기본 터미널 앱이 로그인 셸로 연다.
+    static func openInTerminal(_ command: String) {
+        let script = FileManager.default.temporaryDirectory.appendingPathComponent("vault-\(UUID().uuidString).command")
+        let body = "#!/bin/zsh -l\nrm -f \"$0\"\n\(command)\n"
+        do {
+            try body.write(to: script, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        } catch {
+            return
+        }
+        NSWorkspace.shared.open(script)
     }
 }
 #endif

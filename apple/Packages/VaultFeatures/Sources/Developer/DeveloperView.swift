@@ -42,7 +42,12 @@ public struct DeveloperView: View {
             }
             FieldGroup("명령") {
                 ForEach(DeveloperModel.commands, id: \.command) { entry in
-                    CommandRow(label: entry.label, command: entry.command) { model.copy(entry.command) }
+                    CommandRow(
+                        entry: entry,
+                        runnable: entry.run == .terminal || (entry.run == .zshrc && !model.hookInstalled),
+                        copy: { model.copy(entry.command) },
+                        run: { model.run(entry) }
+                    )
                 }
             }
         }
@@ -100,14 +105,20 @@ struct SSHKeyRow: View {
 }
 
 struct CommandRow: View {
-    let label: String
-    let command: String
+    let entry: DeveloperCommand
+    let runnable: Bool
     let copy: () -> Void
+    let run: () -> Void
     @State private var copied = false
 
     var body: some View {
-        FieldRow(copied ? "복사됨" : label, highlighted: copied) {
-            Text(command).tokenFont(Tokens.Fonts.code)
+        FieldRow(copied ? "복사됨" : entry.label, highlighted: copied) {
+            Text(entry.command).tokenFont(Tokens.Fonts.code)
+        } actions: {
+            if runnable {
+                Button(entry.run == .zshrc ? "zshrc에 추가" : "실행", action: run)
+                    .buttonStyle(.capsule(.plain))
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture {
