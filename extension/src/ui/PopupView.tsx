@@ -8,6 +8,7 @@ export type PopupItem = {
   id: string;
   title: string;
   subtitle?: string;
+  color?: string | null;
 };
 
 export type PopupState =
@@ -105,8 +106,14 @@ export function PopupView({ state, onUnlock, onLock, onCopy }: PopupViewProps) {
                 icon={
                   <Monogram
                     text={item.title}
-                    background="var(--color-fill)"
-                    foreground="var(--color-text-secondary)"
+                    background={
+                      item.color ? `var(--color-item-${item.color})` : "var(--color-item-icon)"
+                    }
+                    foreground={
+                      item.color
+                        ? `var(--color-item-${item.color}-glyph)`
+                        : "var(--color-item-icon-glyph)"
+                    }
                   />
                 }
               />

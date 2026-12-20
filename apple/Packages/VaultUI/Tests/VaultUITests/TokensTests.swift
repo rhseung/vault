@@ -44,3 +44,8 @@ func rejectsMalformedHex(_ hex: String) {
     #expect(Tokens.Space.listPadding == Tokens.Size.panelInset)
     #expect(Tokens.Radius.listItem == Tokens.Radius.windowInner - Tokens.Space.listPadding)
 }
+
+@Test func nestedCornersShareACenter() {
+    #expect(Tokens.Radius.windowInner == Tokens.Radius.window - Tokens.Size.panelInset)
+    #expect(Tokens.Radius.listIcon == Tokens.Radius.listItem - Tokens.Space.listItemVertical)
+}
