@@ -43,7 +43,7 @@ private func model(
 @MainActor
 @Test func listsKeysWithTheirAlgorithmAndCopiesLines() throws {
     var copied: [String] = []
-    let developer = model { copied.append($0) }
+    let developer = model(copied: { copied.append($0) })
     developer.refresh()
     let key = try #require(developer.keys.first)
     #expect(key.kind == "Ed25519")
