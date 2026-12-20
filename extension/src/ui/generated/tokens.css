@@ -26,6 +26,8 @@
   --color-item-red-glyph: #844642;
   --color-item-yellow: #F2E9D2;
   --color-item-yellow-glyph: #6F5717;
+  --color-list-selection: #FFFFFF;
+  --color-list-selection-edge: #2826221A;
   --color-on-accent: #FFFFFF;
   --color-outline: #D6D2CA;
   --color-selection: #28262212;
@@ -134,6 +136,8 @@
     --color-item-red-glyph: #F1B2AC;
     --color-item-yellow: #382F1B;
     --color-item-yellow-glyph: #D8C28C;
+    --color-list-selection: #36332F;
+    --color-list-selection-edge: #00000000;
     --color-on-accent: #0B2E22;
     --color-outline: #4A4741;
     --color-selection: #FFFFFF14;

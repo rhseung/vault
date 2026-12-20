@@ -49,10 +49,13 @@ public struct ListRow<Icon: View>: View {
         }
         .padding(.horizontal, Tokens.Space.listItemHorizontal)
         .padding(.vertical, Tokens.Space.listItemVertical)
-        .background(
-            selected ? AnyShapeStyle(.token(Tokens.Colors.selection)) : AnyShapeStyle(.clear),
-            in: RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
-        )
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
+                    .fill(.token(Tokens.Colors.listSelection))
+                    .strokeBorder(.token(Tokens.Colors.listSelectionEdge), lineWidth: 1)
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
