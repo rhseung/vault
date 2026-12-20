@@ -100,12 +100,12 @@ public enum Tokens {
     public enum Radius {
         public static let card: Double = 12
         public static let field: Double = 8
-        public static let listIcon: Double = 7
-        public static let listItem: Double = 6
+        public static let listIcon: Double = 6
+        public static let listItem: Double = 12
         public static let menuItem: Double = 6
         public static let panel: Double = 14
         public static let sidebar: Double = 10
-        public static let window: Double = 18
-        public static let windowInner: Double = 12
+        public static let window: Double = 24
+        public static let windowInner: Double = 18
     }
 }

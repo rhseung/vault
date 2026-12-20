@@ -100,13 +100,13 @@
   --size-window-width: 960px;
   --radius-card: 12px;
   --radius-field: 8px;
-  --radius-list-icon: 7px;
-  --radius-list-item: 6px;
+  --radius-list-icon: 6px;
+  --radius-list-item: 12px;
   --radius-menu-item: 6px;
   --radius-panel: 14px;
   --radius-sidebar: 10px;
-  --radius-window: 18px;
-  --radius-window-inner: 12px;
+  --radius-window: 24px;
+  --radius-window-inner: 18px;
 }
 
 @media (prefers-color-scheme: dark) {

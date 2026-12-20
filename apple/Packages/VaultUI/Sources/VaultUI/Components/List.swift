@@ -47,8 +47,7 @@ public struct ListRow<Icon: View>: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, Tokens.Space.listItemHorizontal)
-        .padding(.vertical, Tokens.Space.listItemVertical)
+        .padding(Tokens.Space.listItemVertical)
         .background {
             if selected {
                 RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)

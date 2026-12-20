@@ -113,7 +113,7 @@
   display: flex;
   align-items: center;
   gap: calc(var(--space-list-item-horizontal) + 2px);
-  padding: var(--space-list-item-vertical) var(--space-list-item-horizontal);
+  padding: var(--space-list-item-vertical);
   border-radius: var(--radius-list-item);
   text-align: left;
   width: 100%;

@@ -118,7 +118,7 @@ struct ItemColorPalette: View {
                         .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous))
                         .overlay {
                             if swatch.id == current {
-                                RoundedRectangle(cornerRadius: Tokens.Radius.listIcon + 2, style: .continuous)
+                                RoundedRectangle(cornerRadius: Tokens.Radius.listIcon + 3, style: .continuous)
                                     .strokeBorder(.token(Tokens.Colors.accent), lineWidth: 2)
                                     .padding(-3)
                             }
