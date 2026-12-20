@@ -141,8 +141,10 @@
 .list-row__text {
   flex: 1;
   min-width: 0;
+  max-height: var(--size-list-icon);
   display: flex;
   flex-direction: column;
+  justify-content: center;
 }
 
 .list-row__title,

@@ -242,7 +242,7 @@ list-padding = 6
 list-gap = 4
 list-item-horizontal = 8
 # 목록 줄은 아이콘이 줄 모서리와 동심원이 되게 네 방향 모두 이 간격을 둔다.
-list-item-vertical = 6
+list-item-vertical = 4
 group-gap = 6
 section-gap = 18
 toolbar = 44
@@ -252,7 +252,8 @@ control = 28
 toast = 36
 panel = 360
 lock-field = 36
-list-icon = 28
+# 제목과 부제 두 줄 높이와 같게 둬서 줄 안 여백이 네 방향 모두 list-item-vertical이 되게 한다.
+list-icon = 32
 tag = 20
 large-type-cell = 40
 sidebar = 224
@@ -267,13 +268,13 @@ window-min-height = 480
 [radius]
 menu-item = 6
 # 겹친 모서리는 안쪽 반경 + 간격 = 바깥 반경으로 맞춘다.
-# 아이콘 6 + 줄 간격 6 = 줄 12, 줄 12 + list-padding 6 = 판 18, 판 18 + panel-inset 6 = 창 24.
-list-item = 12
-list-icon = 6
+# 아이콘 4 + 줄 간격 4 = 줄 8, 줄 8 + list-padding 6 = 판 14, 판 14 + panel-inset 6 = 창 20.
+list-item = 8
+list-icon = 4
 field = 8
 sidebar = 10
 card = 12
 panel = 14
-window = 24
+window = 20
 # 창 모서리와 동심원: window − panel-inset. 콘텐츠 판과 사이드바 선택 줄이 함께 쓴다
-window-inner = 18
+window-inner = 14

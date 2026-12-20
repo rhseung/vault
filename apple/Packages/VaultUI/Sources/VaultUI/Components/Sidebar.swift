@@ -144,6 +144,7 @@ public struct SidebarCard: View {
                 Text(count, format: .number)
                     .tokenFont(Tokens.Fonts.cardCount)
                     .monospacedDigit()
+                    .fontDesign(.rounded)
                     .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.token(Tokens.Colors.text)))
             }
             Spacer(minLength: 0)

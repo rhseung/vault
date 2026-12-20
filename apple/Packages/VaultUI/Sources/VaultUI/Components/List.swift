@@ -45,7 +45,7 @@ public struct ListRow<Icon: View>: View {
                 }
             }
             .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: Tokens.Size.listIcon, alignment: .leading)
         }
         .padding(Tokens.Space.listItemVertical)
         .background {
