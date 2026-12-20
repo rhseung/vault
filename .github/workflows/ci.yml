@@ -152,3 +152,9 @@ jobs:
         run: xcodebuild -project apple/Vault.xcodeproj -scheme Vault -destination 'generic/platform=macOS' -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
       - name: build iOS app
         run: xcodebuild -project apple/Vault.xcodeproj -scheme Vault-iOS -destination 'generic/platform=iOS Simulator' -configuration Debug ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: show embedded bundle ids
+        if: failure()
+        run: |
+          find ~/Library/Developer/Xcode/DerivedData -path '*Debug-*simulator*' -name Info.plist -maxdepth 8 | while read -r plist; do
+            echo "$plist $(plutil -extract CFBundleIdentifier raw "$plist" 2>/dev/null)"
+          done

@@ -157,6 +157,7 @@ targets:
       path: Extensions/CredentialProvider/Info-${platform}.plist
       properties:
         CFBundleDisplayName: Vault
+        CFBundleIdentifier: me.rhseung.vault.credential-provider
         NSExtension:
           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
