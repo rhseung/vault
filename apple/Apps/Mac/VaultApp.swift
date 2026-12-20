@@ -23,7 +23,7 @@ struct VaultApp: App {
             ActivityCommands()
         }
 
-        Window("Apple 암호 대신 Vault", id: "setup") {
+        Window(SetupView.title, id: "setup") {
             SetupView(model: services.setup)
         }
         .windowResizability(.contentSize)
@@ -91,9 +91,18 @@ final class AppServices {
             }
         )
         self.session = session
-        setup = SetupModel(appGroup: Self.appGroup) { methods in
-            try? session.useUnlockMethods(methods)
-        }
+        let items = model
+        setup = SetupModel(
+            appGroup: Self.appGroup,
+            importer: { name, data, password in
+                let received = try CredentialExchange.received(file: name, data: data, password: password)
+                let result = try CredentialExchange.apply(received, engine: engine)
+                Task { @MainActor in await box.sync?.record(effects: result.effects) }
+                items.reload()
+                return CredentialExchange.imported(result)
+            },
+            apply: { methods in try? session.useUnlockMethods(methods) }
+        )
         // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
         let watcher = self.approvals
         Task { await watcher.watch() }
@@ -110,7 +119,7 @@ private struct ActivityCommands: Commands {
                 .keyboardShortcut("y", modifiers: [.command, .shift])
         }
         CommandGroup(after: .appSettings) {
-            Button("Apple 암호 대신 Vault…") { openWindow(id: "setup") }
+            Button("\(SetupView.title)…") { openWindow(id: "setup") }
         }
     }
 }

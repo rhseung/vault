@@ -9,6 +9,7 @@ use vault_core::sync::record::RecordType;
 mod backup;
 mod browser;
 mod cxp;
+mod file_import;
 mod recovery;
 mod sync;
 mod two_factor;
