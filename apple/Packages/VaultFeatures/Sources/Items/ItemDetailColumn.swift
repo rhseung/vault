@@ -105,9 +105,7 @@ struct ItemDetailView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
             HStack(spacing: Tokens.Space.listItemHorizontal + 4) {
-                ItemIcon(type: detail.type, title: detail.title)
-                    .frame(width: 40, height: 40)
-                    .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.field, style: .continuous))
+                ItemColorButton(model: model, detail: detail)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(detail.title.isEmpty ? "제목 없음" : detail.title)
                         .tokenFont(Tokens.Fonts.itemTitle)

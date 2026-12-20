@@ -53,3 +53,8 @@ func rejectsMalformedHex(_ hex: String) {
     let middle = CountdownRing.tint(remaining: 7.5)
     #expect(middle != Tokens.Colors.countdownFresh && middle != Tokens.Colors.countdownSoon)
 }
+
+@Test func nestedCornersShareACenter() {
+    #expect(Tokens.Radius.windowInner == Tokens.Radius.window - Tokens.Size.panelInset)
+    #expect(Tokens.Radius.listIcon == Tokens.Radius.listItem - Tokens.Space.listItemVertical)
+}
