@@ -23,10 +23,6 @@ dark = "#2A332E"
 light = "#4A6154"
 dark = "#B4CABD"
 
-[color.item-icon-selected]
-light = "#D9E6DF"
-dark = "#2F4038"
-
 [color.item-red]
 light = "#FFE2DF"
 dark = "#402927"

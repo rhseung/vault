@@ -37,7 +37,7 @@ public struct ListRow<Icon: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .tokenFont(Tokens.Fonts.bodyStrong)
-                    .foregroundStyle(.token(selected ? Tokens.Colors.accentText : Tokens.Colors.text))
+                    .foregroundStyle(.token(Tokens.Colors.text))
                 if let subtitle {
                     Text(subtitle)
                         .tokenFont(Tokens.Fonts.secondary)
@@ -50,7 +50,7 @@ public struct ListRow<Icon: View>: View {
         .padding(.horizontal, Tokens.Space.listItemHorizontal)
         .padding(.vertical, Tokens.Space.listItemVertical)
         .background(
-            selected ? AnyShapeStyle(.token(Tokens.Colors.accentSoft)) : AnyShapeStyle(.clear),
+            selected ? AnyShapeStyle(.token(Tokens.Colors.selection)) : AnyShapeStyle(.clear),
             in: RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
         )
         .accessibilityElement(children: .combine)

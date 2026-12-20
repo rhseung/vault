@@ -17,7 +17,6 @@ public enum Tokens {
         public static let itemGreenGlyph = Token.Color(light: "#406637", dark: "#ABD1A3")
         public static let itemIcon = Token.Color(light: "#E3ECE7", dark: "#2A332E")
         public static let itemIconGlyph = Token.Color(light: "#4A6154", dark: "#B4CABD")
-        public static let itemIconSelected = Token.Color(light: "#D9E6DF", dark: "#2F4038")
         public static let itemIndigo = Token.Color(light: "#E3E8FF", dark: "#2B2F42")
         public static let itemIndigoGlyph = Token.Color(light: "#4D568A", dark: "#B5C1F5")
         public static let itemOrange = Token.Color(light: "#FBE5D6", dark: "#3E2C1F")

@@ -121,7 +121,7 @@
 }
 
 .list-row[aria-selected="true"] {
-  background: var(--color-accent-soft);
+  background: var(--color-selection);
 }
 
 .list-row__icon {
@@ -154,10 +154,6 @@
 .list-row__title {
   font-size: var(--font-body-strong-size);
   font-weight: var(--font-body-strong-weight);
-}
-
-.list-row[aria-selected="true"] .list-row__title {
-  color: var(--color-accent-text);
 }
 
 .list-row__subtitle {

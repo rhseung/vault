@@ -5,13 +5,12 @@ struct ItemIcon: View {
     let type: String
     let title: String
     var color: String?
-    var selected = false
 
     private var swatch: ItemSwatch {
         if let color, let swatch = ItemSwatch.all.first(where: { $0.id == color }) {
             return swatch
         }
-        return selected ? .sageSelected : .sage
+        return .sage
     }
 
     var body: some View {
@@ -58,12 +57,6 @@ struct ItemSwatch: Identifiable, Equatable {
     let glyph: Token.Color
 
     static let sage = ItemSwatch(id: nil, name: "세이지", background: Tokens.Colors.itemIcon, glyph: Tokens.Colors.itemIconGlyph)
-    static let sageSelected = ItemSwatch(
-        id: nil,
-        name: "세이지",
-        background: Tokens.Colors.itemIconSelected,
-        glyph: Tokens.Colors.accentText
-    )
 
     static let all: [ItemSwatch] = [
         sage,
