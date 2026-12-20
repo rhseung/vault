@@ -29,17 +29,17 @@ public final class ItemsModel {
     public private(set) var trashCount = 0
     public private(set) var categoryCounts: [ItemCategory: Int] = [:]
     public private(set) var failure: String?
-    public private(set) var health = HealthReport.empty
-    public private(set) var checkingBreaches = false
+    public internal(set) var health = HealthReport.empty
+    public internal(set) var checkingBreaches = false
     private(set) var revealed: [String: String] = [:]
     var draft: ItemDraft?
-    private var breachRanges: [String: String] = [:]
+    var breachRanges: [String: String] = [:]
     var summaries: [String: ItemSummary] = [:]
 
     let engine: VaultEngine
     private let record: @MainActor ([Data]) -> Void
     let copier: @MainActor (String, Bool) -> Void
-    private let breaches: BreachRanges?
+    let breaches: BreachRanges?
     let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -255,33 +255,6 @@ public final class ItemsModel {
     }
 }
 
-// 보안 점검. 클래스 본문 길이 제한 때문에 나눈다.
-extension ItemsModel {
-    func summary(_ id: String) -> ItemSummary? {
-        summaries[id]
-    }
-
-    // 유출 여부는 비밀번호 해시 앞 다섯 글자만 밖에 묻는다. 결과는 잠글 때까지 들고 있다.
-    public func checkBreaches() async {
-        guard let breaches, !checkingBreaches else { return }
-        checkingBreaches = true
-        defer { checkingBreaches = false }
-        breachRanges = await breaches.ranges(for: health.breachPrefixes)
-        reload()
-    }
-
-    func open(_ id: String, editing: Bool) {
-        filter = .all
-        selection = id
-        if editing { beginEditing() }
-    }
-
-    private func checkHealth() throws -> HealthReport {
-        let result = try engine.run("item.health", input: HealthInput(ranges: breachRanges))
-        return try decoder.decode(HealthReport.self, from: result.output)
-    }
-}
-
 // 일회용 코드와 복구 코드. 클래스 본문 길이 제한 때문에 나눈다.
 extension ItemsModel {
     func oneTimeCode() -> OneTimeCode? {
@@ -334,10 +307,6 @@ private struct ListOutput: Decodable {
 private struct RevealInput: Encodable {
     let id: String
     let field: String?
-}
-
-private struct HealthInput: Encodable {
-    let ranges: [String: String]
 }
 
 private struct RevealOutput: Decodable {
