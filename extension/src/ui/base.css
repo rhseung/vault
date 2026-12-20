@@ -137,6 +137,11 @@
   font-weight: var(--font-body-strong-weight);
 }
 
+.list-row[aria-selected="true"] .list-row__icon > * {
+  background: var(--color-item-icon-selected) !important;
+  color: var(--color-accent-text) !important;
+}
+
 .list-row__text {
   flex: 1;
   min-width: 0;

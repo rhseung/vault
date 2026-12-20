@@ -105,8 +105,8 @@ export function PopupView({ state, onUnlock, onLock, onCopy }: PopupViewProps) {
                 icon={
                   <Monogram
                     text={item.title}
-                    background="var(--color-fill)"
-                    foreground="var(--color-text-secondary)"
+                    background="var(--color-item-icon)"
+                    foreground="var(--color-item-icon-glyph)"
                   />
                 }
               />

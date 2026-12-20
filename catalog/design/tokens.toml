@@ -14,6 +14,18 @@ dark = "#242321"
 light = "#EEECE7"
 dark = "#2F2D2A"
 
+[color.item-icon]
+light = "#E7EBE6"
+dark = "#2A302D"
+
+[color.item-icon-glyph]
+light = "#55675F"
+dark = "#A3B8AF"
+
+[color.item-icon-selected]
+light = "#D9E6DF"
+dark = "#2F4038"
+
 [color.separator]
 light = "#E3E0D9"
 dark = "#383632"

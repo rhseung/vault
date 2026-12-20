@@ -10,6 +10,9 @@
   --color-danger: #A3341A;
   --color-danger-soft: #FBE4DD;
   --color-fill: #EEECE7;
+  --color-item-icon: #E7EBE6;
+  --color-item-icon-glyph: #55675F;
+  --color-item-icon-selected: #D9E6DF;
   --color-on-accent: #FFFFFF;
   --color-outline: #D6D2CA;
   --color-selection: #28262212;
@@ -102,6 +105,9 @@
     --color-danger: #F28C70;
     --color-danger-soft: #F28C7024;
     --color-fill: #2F2D2A;
+    --color-item-icon: #2A302D;
+    --color-item-icon-glyph: #A3B8AF;
+    --color-item-icon-selected: #2F4038;
     --color-on-accent: #0B2E22;
     --color-outline: #4A4741;
     --color-selection: #FFFFFF14;

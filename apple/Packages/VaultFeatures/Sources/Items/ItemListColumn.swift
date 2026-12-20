@@ -82,8 +82,9 @@ struct ItemListColumn: View {
                 Button {
                     model.selection = item.id
                 } label: {
-                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: model.selection == item.id) {
-                        ItemIcon(type: item.type, title: item.title)
+                    let selected = model.selection == item.id
+                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: selected) {
+                        ItemIcon(type: item.type, title: item.title, selected: selected)
                     }
                     .contentShape(Rectangle())
                 }

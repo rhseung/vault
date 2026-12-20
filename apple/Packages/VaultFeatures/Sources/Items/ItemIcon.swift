@@ -4,20 +4,29 @@ import VaultUI
 struct ItemIcon: View {
     let type: String
     let title: String
+    var selected = false
+
+    private var background: SwiftUI.Color {
+        .token(selected ? Tokens.Colors.itemIconSelected : Tokens.Colors.itemIcon)
+    }
+
+    private var glyph: SwiftUI.Color {
+        .token(selected ? Tokens.Colors.accentText : Tokens.Colors.itemIconGlyph)
+    }
 
     var body: some View {
         if type == "login" {
             MonogramIcon(
                 title.isEmpty ? "?" : title,
-                background: .token(Tokens.Colors.fill),
-                foreground: .token(Tokens.Colors.textSecondary)
+                background: background,
+                foreground: glyph
             )
         } else {
             Image(systemName: Self.systemImage(type))
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                .foregroundStyle(glyph)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.token(Tokens.Colors.fill))
+                .background(background)
                 .accessibilityHidden(true)
         }
     }
