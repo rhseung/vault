@@ -112,10 +112,15 @@ struct PhoneItemsContent: View {
                 }
                 ListSurface {
                     ForEach(items) { item in
-                        NavigationLink(value: item.id) {
-                            PhoneItemRow(model: model, item: item, selected: false, staticRendering: staticRendering)
+                        if staticRendering {
+                            // 스냅숏에는 NavigationStack이 없어 링크가 꺼진 색으로 그려진다.
+                            PhoneItemRow(model: model, item: item, selected: false, staticRendering: true)
+                        } else {
+                            NavigationLink(value: item.id) {
+                                PhoneItemRow(model: model, item: item, selected: false)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
