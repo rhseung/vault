@@ -77,7 +77,7 @@ struct ItemListColumn: View {
     }
 
     private var rows: some View {
-        LazyVStack(spacing: 0) {
+        LazyVStack(spacing: Tokens.Space.listGap) {
             ForEach(model.items) { item in
                 Button {
                     model.selection = item.id

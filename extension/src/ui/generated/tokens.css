@@ -73,7 +73,7 @@
   --space-group-gap: 6px;
   --space-list-gap: 4px;
   --space-list-item-horizontal: 8px;
-  --space-list-item-vertical: 4px;
+  --space-list-item-vertical: 5px;
   --space-list-padding: 6px;
   --space-row: 52px;
   --space-row-action-gap: 2px;
@@ -85,7 +85,7 @@
   --space-toolbar: 44px;
   --size-control: 28px;
   --size-large-type-cell: 40px;
-  --size-list-icon: 32px;
+  --size-list-icon: 30px;
   --size-lock-field: 36px;
   --size-panel: 360px;
   --size-panel-inset: 6px;
@@ -100,13 +100,13 @@
   --size-window-width: 960px;
   --radius-card: 12px;
   --radius-field: 8px;
-  --radius-list-icon: 4px;
-  --radius-list-item: 8px;
+  --radius-list-icon: 5px;
+  --radius-list-item: 10px;
   --radius-menu-item: 6px;
   --radius-panel: 14px;
-  --radius-sidebar: 10px;
-  --radius-window: 20px;
-  --radius-window-inner: 14px;
+  --radius-sidebar: 12px;
+  --radius-window: 22px;
+  --radius-window-inner: 16px;
 }
 
 @media (prefers-color-scheme: dark) {
