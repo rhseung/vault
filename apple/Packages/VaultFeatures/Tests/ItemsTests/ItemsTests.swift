@@ -49,8 +49,21 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
         model.selection = model.items.first { $0.title == title }?.id
         model.toggleFavorite()
     }
+    for (title, color) in [("AWS", "orange"), ("카카오", "yellow"), ("Supabase", "blue")] {
+        model.selection = model.items.first { $0.title == title }?.id
+        model.paint(color)
+    }
     model.selection = model.items.first?.id
     return model
+}
+
+@Test @MainActor func paintsItemIconsFromThePalette() throws {
+    let model = try seededModel()
+    #expect(model.items.first { $0.title == "AWS" }?.color == "orange")
+    #expect(model.items.first { $0.title == "GitHub" }?.color == nil)
+    model.selection = model.items.first { $0.title == "AWS" }?.id
+    model.paint(nil)
+    #expect(model.items.first { $0.title == "AWS" }?.color == nil)
 }
 
 @Test @MainActor func listsAndFiltersItems() throws {

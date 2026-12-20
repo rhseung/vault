@@ -186,6 +186,11 @@ public final class ItemsModel {
         perform { record(try engine.run("item.edit", input: FavoriteInput(id: id, favorite: favorite)).effects) }
     }
 
+    func paint(_ color: String?) {
+        guard let id = selection else { return }
+        perform { record(try engine.run("item.edit", input: ColorInput(id: id, color: color ?? "")).effects) }
+    }
+
     func restore() {
         guard let id = selection else { return }
         perform { try run("item.restore", id: id) }
@@ -299,6 +304,11 @@ private struct IdInput: Codable {
 private struct FavoriteInput: Encodable {
     let id: String
     let favorite: Bool
+}
+
+private struct ColorInput: Encodable {
+    let id: String
+    let color: String
 }
 
 private struct CreateInput: Encodable {
