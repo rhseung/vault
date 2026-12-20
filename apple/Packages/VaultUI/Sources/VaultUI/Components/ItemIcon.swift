@@ -74,4 +74,3 @@ public struct ItemSwatch: Identifiable, Equatable, Sendable {
         ItemSwatch(id: "purple", name: "보라", background: Tokens.Colors.itemPurple, glyph: Tokens.Colors.itemPurpleGlyph),
     ]
 }
-
