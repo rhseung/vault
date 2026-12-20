@@ -11,6 +11,24 @@
   --color-danger: #A3341A;
   --color-danger-soft: #FBE4DD;
   --color-fill: #EEECE7;
+  --color-item-blue: #D7EDFD;
+  --color-item-blue-glyph: #266186;
+  --color-item-green: #DFEFDB;
+  --color-item-green-glyph: #406637;
+  --color-item-icon: #E3ECE7;
+  --color-item-icon-glyph: #4A6154;
+  --color-item-indigo: #E3E8FF;
+  --color-item-indigo-glyph: #4D568A;
+  --color-item-orange: #FBE5D6;
+  --color-item-orange-glyph: #7F4D28;
+  --color-item-purple: #F3E3F7;
+  --color-item-purple-glyph: #704A78;
+  --color-item-red: #FFE2DF;
+  --color-item-red-glyph: #844642;
+  --color-item-yellow: #F2E9D2;
+  --color-item-yellow-glyph: #6F5717;
+  --color-list-selection: #FFFFFF;
+  --color-list-selection-edge: #2826221A;
   --color-on-accent: #FFFFFF;
   --color-outline: #D6D2CA;
   --color-selection: #28262212;
@@ -56,7 +74,7 @@
   --space-group-gap: 6px;
   --space-list-gap: 4px;
   --space-list-item-horizontal: 8px;
-  --space-list-item-vertical: 6px;
+  --space-list-item-vertical: 7px;
   --space-list-padding: 6px;
   --space-row: 52px;
   --space-row-action-gap: 2px;
@@ -68,7 +86,7 @@
   --space-toolbar: 44px;
   --size-control: 28px;
   --size-large-type-cell: 40px;
-  --size-list-icon: 28px;
+  --size-list-icon: 26px;
   --size-lock-field: 36px;
   --size-panel: 360px;
   --size-panel-inset: 6px;
@@ -83,13 +101,13 @@
   --size-window-width: 960px;
   --radius-card: 12px;
   --radius-field: 8px;
-  --radius-list-icon: 7px;
-  --radius-list-item: 6px;
+  --radius-list-icon: 5px;
+  --radius-list-item: 12px;
   --radius-menu-item: 6px;
   --radius-panel: 14px;
-  --radius-sidebar: 10px;
-  --radius-window: 18px;
-  --radius-window-inner: 12px;
+  --radius-sidebar: 12px;
+  --radius-window: 24px;
+  --radius-window-inner: 18px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -104,6 +122,24 @@
     --color-danger: #F28C70;
     --color-danger-soft: #F28C7024;
     --color-fill: #2F2D2A;
+    --color-item-blue: #1F3340;
+    --color-item-blue-glyph: #98CBF0;
+    --color-item-green: #273524;
+    --color-item-green-glyph: #ABD1A3;
+    --color-item-icon: #2A332E;
+    --color-item-icon-glyph: #B4CABD;
+    --color-item-indigo: #2B2F42;
+    --color-item-indigo-glyph: #B5C1F5;
+    --color-item-orange: #3E2C1F;
+    --color-item-orange-glyph: #EBB896;
+    --color-item-purple: #382B3B;
+    --color-item-purple-glyph: #DAB5E3;
+    --color-item-red: #402927;
+    --color-item-red-glyph: #F1B2AC;
+    --color-item-yellow: #382F1B;
+    --color-item-yellow-glyph: #D8C28C;
+    --color-list-selection: #121110;
+    --color-list-selection-edge: #FFFFFF0F;
     --color-on-accent: #0B2E22;
     --color-outline: #4A4741;
     --color-selection: #FFFFFF14;

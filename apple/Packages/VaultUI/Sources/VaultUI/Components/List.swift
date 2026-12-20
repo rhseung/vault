@@ -37,7 +37,7 @@ public struct ListRow<Icon: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .tokenFont(Tokens.Fonts.bodyStrong)
-                    .foregroundStyle(.token(selected ? Tokens.Colors.accentText : Tokens.Colors.text))
+                    .foregroundStyle(.token(Tokens.Colors.text))
                 if let subtitle {
                     Text(subtitle)
                         .tokenFont(Tokens.Fonts.secondary)
@@ -45,14 +45,10 @@ public struct ListRow<Icon: View>: View {
                 }
             }
             .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: Tokens.Size.listIcon, alignment: .leading)
         }
-        .padding(.horizontal, Tokens.Space.listItemHorizontal)
-        .padding(.vertical, Tokens.Space.listItemVertical)
-        .background(
-            selected ? AnyShapeStyle(.token(Tokens.Colors.accentSoft)) : AnyShapeStyle(.clear),
-            in: RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
-        )
+        .padding(Tokens.Space.listItemVertical)
+        .listSelection(selected)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -120,5 +116,17 @@ public struct MenuDivider: View {
 
     public var body: some View {
         Hairline().padding(.horizontal, Tokens.Space.listItemHorizontal - 2)
+    }
+}
+
+extension View {
+    public func listSelection(_ selected: Bool) -> some View {
+        background {
+            if selected {
+                RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
+                    .fill(.token(Tokens.Colors.listSelection))
+                    .strokeBorder(.token(Tokens.Colors.listSelectionEdge), lineWidth: 1)
+            }
+        }
     }
 }
