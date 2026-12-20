@@ -28,6 +28,9 @@ pub struct Item {
     pub tags: Vec<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub favorite: bool,
+    // 아이콘 색 이름. 비우면 기본 세이지. 새 판이 더한 색을 옛 판이 읽어도 잃지 않게 문자열로 둔다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     // 휴지통에 넣은 시각. 비우면 휴지통 밖이다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trashed_ms: Option<u64>,
@@ -168,6 +171,7 @@ impl Item {
             sections: BTreeMap::new(),
             tags: Vec::new(),
             favorite: false,
+            color: None,
             trashed_ms: None,
             draft: false,
             updated_ms,
