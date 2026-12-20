@@ -16,8 +16,9 @@ public struct PaletteRow: Identifiable, Equatable, Sendable {
     public let title: String
     public let subtitle: String
     public let kind: Kind
+    public let color: String?
 
-    public init(item: String, type: String, title: String, subtitle: String, kind: Kind) {
+    public init(item: String, type: String, title: String, subtitle: String, kind: Kind, color: String? = nil) {
         switch kind {
         case .item: id = item
         case .code: id = "\(item)#otp"
@@ -28,6 +29,7 @@ public struct PaletteRow: Identifiable, Equatable, Sendable {
         self.title = title
         self.subtitle = subtitle
         self.kind = kind
+        self.color = color
     }
 }
 
@@ -194,9 +196,11 @@ public final class PaletteModel {
             let id = item["id"]?.string ?? ""
             let type = item["type"]?.string ?? ""
             let title = item["title"]?.string ?? ""
-            found.append(PaletteRow(item: id, type: type, title: title, subtitle: item["subtitle"]?.string ?? "", kind: .item))
+            let color = item["color"]?.string
+            let subtitle = item["subtitle"]?.string ?? ""
+            found.append(PaletteRow(item: id, type: type, title: title, subtitle: subtitle, kind: .item, color: color))
             if item["two_factor"] == .bool(true) {
-                found.append(PaletteRow(item: id, type: type, title: "\(title) 인증 코드", subtitle: "", kind: .code))
+                found.append(PaletteRow(item: id, type: type, title: "\(title) 인증 코드", subtitle: "", kind: .code, color: color))
             }
         }
         rows = found
@@ -206,6 +210,7 @@ public final class PaletteModel {
     private func loadFields(of item: String, title: String, matching query: String) async {
         guard let detail = try? await daemon.call("item.get", input: .object(["id": .string(item)])), !Task.isCancelled else { return }
         let type = detail["type"]?.string ?? ""
+        let color = detail["color"]?.string
         rows = (detail["fields"]?.array ?? []).compactMap { field in
             let id = field["id"]?.string ?? ""
             let label = field["label"]?.string ?? id
@@ -219,7 +224,8 @@ public final class PaletteModel {
                 type: type,
                 title: label,
                 subtitle: concealed ? "" : shown,
-                kind: .field(id: id, concealed: concealed)
+                kind: .field(id: id, concealed: concealed),
+                color: color
             )
         }
         selected = 0

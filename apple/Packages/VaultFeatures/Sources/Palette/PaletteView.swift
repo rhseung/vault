@@ -153,34 +153,24 @@ struct PaletteRowView: View {
     var body: some View {
         HStack(spacing: Tokens.Space.listItemHorizontal + 2) {
             icon
-                .frame(width: Tokens.Size.listIcon + 4, height: Tokens.Size.listIcon + 4)
+                .frame(width: Tokens.Size.listIcon, height: Tokens.Size.listIcon)
                 .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
                 Text(row.title)
                     .tokenFont(Tokens.Fonts.bodyStrong)
-                    .foregroundStyle(
-                        selected ? AnyShapeStyle(.token(Tokens.Colors.onAccent)) : AnyShapeStyle(.token(Tokens.Colors.text))
-                    )
+                    .foregroundStyle(.token(Tokens.Colors.text))
                 if !row.subtitle.isEmpty {
                     Text(row.subtitle)
                         .tokenFont(Tokens.Fonts.secondary)
-                        .foregroundStyle(
-                            selected
-                                ? AnyShapeStyle(.token(Tokens.Colors.onAccent).opacity(0.8))
-                                : AnyShapeStyle(.token(Tokens.Colors.textSecondary))
-                        )
+                        .foregroundStyle(.token(Tokens.Colors.textSecondary))
                 }
             }
             .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: Tokens.Size.listIcon, alignment: .leading)
             trailing
         }
-        .padding(.horizontal, Tokens.Space.listItemHorizontal)
-        .padding(.vertical, Tokens.Space.listItemVertical)
-        .background(
-            selected ? AnyShapeStyle(.token(Tokens.Colors.accent)) : AnyShapeStyle(.clear),
-            in: RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
-        )
+        .padding(Tokens.Space.listItemVertical)
+        .listSelection(selected)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -188,11 +178,7 @@ struct PaletteRowView: View {
     @ViewBuilder private var icon: some View {
         switch row.kind {
         case .item:
-            MonogramIcon(
-                row.title.isEmpty ? "?" : row.title,
-                background: .token(Tokens.Colors.fill),
-                foreground: .token(Tokens.Colors.textSecondary)
-            )
+            ItemIcon(type: row.type, title: row.title, color: row.color)
         case .code:
             symbol("timer")
         case .field(_, let concealed):
@@ -200,20 +186,22 @@ struct PaletteRowView: View {
         }
     }
 
+    private var swatch: ItemSwatch {
+        ItemSwatch.all.first { $0.id != nil && $0.id == row.color } ?? .sage
+    }
+
     private func symbol(_ name: String) -> some View {
         Image(systemName: name)
             .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(.token(Tokens.Colors.textSecondary))
+            .foregroundStyle(.token(swatch.glyph))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.token(Tokens.Colors.fill))
+            .background(.token(swatch.background))
             .accessibilityHidden(true)
     }
 
     @ViewBuilder private var trailing: some View {
         if selected {
-            Text(verbatim: "↩ 입력")
-                .tokenFont(Tokens.Fonts.secondary)
-                .foregroundStyle(.token(Tokens.Colors.onAccent))
+            KeyCap("↩")
         } else if row.kind == .code {
             KeyCap("⌥↩")
         }
