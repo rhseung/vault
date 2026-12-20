@@ -48,13 +48,7 @@ public struct ListRow<Icon: View>: View {
             .frame(maxWidth: .infinity, maxHeight: Tokens.Size.listIcon, alignment: .leading)
         }
         .padding(Tokens.Space.listItemVertical)
-        .background {
-            if selected {
-                RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
-                    .fill(.token(Tokens.Colors.listSelection))
-                    .strokeBorder(.token(Tokens.Colors.listSelectionEdge), lineWidth: 1)
-            }
-        }
+        .listSelection(selected)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -122,5 +116,17 @@ public struct MenuDivider: View {
 
     public var body: some View {
         Hairline().padding(.horizontal, Tokens.Space.listItemHorizontal - 2)
+    }
+}
+
+extension View {
+    public func listSelection(_ selected: Bool) -> some View {
+        background {
+            if selected {
+                RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
+                    .fill(.token(Tokens.Colors.listSelection))
+                    .strokeBorder(.token(Tokens.Colors.listSelectionEdge), lineWidth: 1)
+            }
+        }
     }
 }
