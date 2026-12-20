@@ -315,10 +315,12 @@ struct PhoneSettings: View {
         .navigationTitle("설정")
     }
 }
+
 // 켜 두면 금고를 열 때마다 즐겨찾기 2FA 링크를 위젯이 읽는 기기 키체인에 맞춰 둔다. 끄면 바로 지운다.
 public enum PhoneWidgetCodes {
     public static let enabledKey = "widgetCodes"
 
+    @MainActor
     public static func update(from model: ItemsModel) {
         if UserDefaults.standard.bool(forKey: enabledKey) {
             try? WidgetCodeStore().save(model.favoriteCodes())
