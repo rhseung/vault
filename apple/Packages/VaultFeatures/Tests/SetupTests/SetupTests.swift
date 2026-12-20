@@ -32,7 +32,7 @@ private func scratchHome() throws -> URL {
 @Test @MainActor func countsFinishedStepsAndKeepsUnlockMethods() throws {
     let group = "test.setup.\(UUID().uuidString)"
     var applied: [UnlockMethods] = []
-    let model = SetupModel(appGroup: group, system: fakeSystem(home: try scratchHome())) { applied.append($0) }
+    let model = SetupModel(appGroup: group, system: fakeSystem(home: try scratchHome()), apply: { applied.append($0) })
     #expect(model.methods == .all)
     #expect(model.sources.map(\.id) == ["apple", "1password", "chrome"])
     #expect(model.browsers.map(\.id) == ["chrome"])
