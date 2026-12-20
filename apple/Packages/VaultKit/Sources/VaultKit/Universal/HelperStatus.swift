@@ -31,8 +31,8 @@ public struct HelperStatus: Sendable, Equatable {
     }
 
     public init(_ json: JSONValue) {
-        running = json["running"]?.bool ?? false
-        accessibility = json["accessibility"]?.bool ?? false
+        running = json["running"] == .bool(true)
+        accessibility = json["accessibility"] == .bool(true)
         team = json["team"]?.string
         var terminals: [String: String] = [:]
         if case .object(let values)? = json["terminals"] {
