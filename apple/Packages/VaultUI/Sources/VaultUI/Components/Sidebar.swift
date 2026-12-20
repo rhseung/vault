@@ -145,7 +145,7 @@ public struct SidebarCard: View {
     public var body: some View {
         let color = SwiftUI.Color(tint)
         let ink = selected ? SwiftUI.Color.white : color
-        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.windowInner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.sidebar, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
                 Image(systemName: systemImage)
@@ -158,6 +158,7 @@ public struct SidebarCard: View {
                 Text(count, format: .number)
                     .tokenFont(Tokens.Fonts.cardCount)
                     .monospacedDigit()
+                    .fontDesign(.rounded)
                     .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.token(Tokens.Colors.text)))
             }
             Spacer(minLength: 0)
@@ -241,7 +242,7 @@ public struct SidebarRow: View {
         .frame(height: Tokens.Size.sidebarRow)
         .background(
             selected ? AnyShapeStyle(.token(Tokens.Colors.sidebarSelection)) : AnyShapeStyle(.clear),
-            in: RoundedRectangle(cornerRadius: Tokens.Radius.windowInner, style: .continuous)
+            in: RoundedRectangle(cornerRadius: Tokens.Radius.sidebar, style: .continuous)
         )
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

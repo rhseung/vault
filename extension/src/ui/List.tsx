@@ -59,6 +59,39 @@ export function Monogram({ text, background, foreground = "#FFFFFF" }: MonogramP
   );
 }
 
+const swatch = (color: string | null | undefined) =>
+  color
+    ? { background: `var(--color-item-${color})`, foreground: `var(--color-item-${color}-glyph)` }
+    : { background: "var(--color-item-icon)", foreground: "var(--color-item-icon-glyph)" };
+
+type ItemIconProps = {
+  title: string;
+  color?: string | null | undefined;
+  symbol?: ReactNode;
+};
+
+// 아이콘 바탕은 항목 색(없으면 세이지)이라 종이 바탕 위에서도 줄이 묻히지 않는다.
+export function ItemIcon({ title, color, symbol }: ItemIconProps) {
+  const { background, foreground } = swatch(color);
+  if (symbol === undefined) {
+    return <Monogram text={title} background={background} foreground={foreground} />;
+  }
+  return (
+    <span
+      style={{
+        background,
+        color: foreground,
+        width: "100%",
+        height: "100%",
+        display: "grid",
+        placeItems: "center",
+      }}
+    >
+      {symbol}
+    </span>
+  );
+}
+
 type MenuRowProps = {
   title: string;
   icon?: ReactNode;

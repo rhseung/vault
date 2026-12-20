@@ -2,7 +2,7 @@ import { type ReactNode, useEffect } from "react";
 
 import { IconButton } from "./Button";
 import { CloseIcon } from "./icons";
-import { Monogram } from "./List";
+import { ItemIcon } from "./List";
 
 type PanelProps = {
   title: string;
@@ -15,11 +15,7 @@ type PanelProps = {
 export function SiteIcon({ site }: { site: string }) {
   return (
     <span className="panel__site" aria-hidden="true">
-      <Monogram
-        text={site.toUpperCase()}
-        background="var(--color-fill)"
-        foreground="var(--color-text-secondary)"
-      />
+      <ItemIcon title={site.toUpperCase()} />
     </span>
   );
 }

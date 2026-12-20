@@ -22,6 +22,8 @@ pub struct Account {
     pub passkey: bool,
     pub password: bool,
     pub code: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -50,6 +52,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
                 passkey: passkey.is_some(),
                 password: !text(item, "password").is_empty(),
                 code: !text(item, "otp").is_empty(),
+                color: item.color.clone(),
             }
         })
         .collect();
