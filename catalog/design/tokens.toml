@@ -14,17 +14,74 @@ dark = "#242321"
 light = "#EEECE7"
 dark = "#2F2D2A"
 
+# 항목 아이콘 팔레트. 제이드 옆에서 튀지 않게 OKLCH 밝기와 채도를 맞춰 고른 일곱 색과 기본 세이지.
 [color.item-icon]
-light = "#E7EBE6"
-dark = "#2A302D"
+light = "#E3ECE7"
+dark = "#2A332E"
 
 [color.item-icon-glyph]
-light = "#55675F"
-dark = "#A3B8AF"
+light = "#4A6154"
+dark = "#B4CABD"
 
 [color.item-icon-selected]
 light = "#D9E6DF"
 dark = "#2F4038"
+
+[color.item-red]
+light = "#FFE2DF"
+dark = "#402927"
+
+[color.item-red-glyph]
+light = "#844642"
+dark = "#F1B2AC"
+
+[color.item-orange]
+light = "#FBE5D6"
+dark = "#3E2C1F"
+
+[color.item-orange-glyph]
+light = "#7F4D28"
+dark = "#EBB896"
+
+[color.item-yellow]
+light = "#F2E9D2"
+dark = "#382F1B"
+
+[color.item-yellow-glyph]
+light = "#6F5717"
+dark = "#D8C28C"
+
+[color.item-green]
+light = "#DFEFDB"
+dark = "#273524"
+
+[color.item-green-glyph]
+light = "#406637"
+dark = "#ABD1A3"
+
+[color.item-blue]
+light = "#D7EDFD"
+dark = "#1F3340"
+
+[color.item-blue-glyph]
+light = "#266186"
+dark = "#98CBF0"
+
+[color.item-indigo]
+light = "#E3E8FF"
+dark = "#2B2F42"
+
+[color.item-indigo-glyph]
+light = "#4D568A"
+dark = "#B5C1F5"
+
+[color.item-purple]
+light = "#F3E3F7"
+dark = "#382B3B"
+
+[color.item-purple-glyph]
+light = "#704A78"
+dark = "#DAB5E3"
 
 [color.separator]
 light = "#E3E0D9"
