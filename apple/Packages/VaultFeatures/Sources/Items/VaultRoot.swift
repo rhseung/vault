@@ -102,7 +102,7 @@ public struct VaultMenuBarContent: View {
                         open()
                     } label: {
                         ListRow(item.title, subtitle: item.subtitle) {
-                            ItemIcon(type: item.type, title: item.title)
+                            ItemIcon(type: item.type, title: item.title, color: item.color)
                         }
                         .contentShape(Rectangle())
                     }
