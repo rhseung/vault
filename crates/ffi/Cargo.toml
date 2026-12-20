@@ -22,6 +22,7 @@ bindgen = ["uniffi/cli"]
 [dependencies]
 vault-core.workspace = true
 vault-autofill.workspace = true
+vault-import.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 uniffi.workspace = true

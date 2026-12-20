@@ -3100,6 +3100,7 @@ dependencies = [
  "uniffi",
  "vault-autofill",
  "vault-core",
+ "vault-import",
  "zeroize",
 ]
 
