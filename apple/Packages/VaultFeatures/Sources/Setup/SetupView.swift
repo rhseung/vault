@@ -7,77 +7,152 @@ public struct SetupView: View {
     @Bindable var model: SetupModel
     let staticRendering: Bool
 
+    public static let title = "이 Mac을 Vault로"
+
     public init(model: SetupModel, staticRendering: Bool = false) {
         self.model = model
         self.staticRendering = staticRendering
     }
 
     public var body: some View {
+        content
+            .frame(width: 520, alignment: .topLeading)
+            .task {
+                guard !staticRendering else { return }
+                await model.refresh()
+            }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
-            HStack(spacing: Tokens.Space.rowLeading) {
-                VaultLogo()
-                    .frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: Tokens.Space.grid) {
-                    Text("Apple 암호 대신 Vault")
-                        .tokenFont(Tokens.Fonts.title)
-                        .foregroundStyle(.token(Tokens.Colors.text))
-                    HStack(spacing: Tokens.Space.grid * 1.5) {
-                        ProgressRing(fraction: Double(model.done) / Double(SetupModel.total))
-                        Text("\(model.done) / \(SetupModel.total)")
-                            .tokenFont(Tokens.Fonts.secondary)
-                            .monospacedDigit()
-                            .foregroundStyle(.token(Tokens.Colors.textSecondary))
+            header
+            if !model.sources.isEmpty {
+                FieldGroup("옮겨 오기") {
+                    ForEach(model.sources) { source in
+                        SetupRow(source.name, icon: appIcon(source.bundleID, name: source.name)) {
+                            sourceActions(source)
+                        }
                     }
                 }
             }
-            FieldGroup {
-                SetupRow("자동완성 제공자", systemImage: "person.badge.key") {
+            FieldGroup("Vault로 채우기") {
+                SetupRow("자동완성 제공자", icon: symbol("person.badge.key")) {
                     if model.providerEnabled {
-                        status("Vault", tint: Tokens.Colors.accentText)
+                        done
                     } else {
-                        status("꺼짐", tint: Tokens.Colors.warning)
                         Button("켜기") { Task { await model.turnOnProvider() } }
                             .buttonStyle(.capsule(.primary))
                     }
                 }
-                SetupRow("Apple 암호에서 가져오기", systemImage: "square.and.arrow.down") {
-                    if model.imported { status("가져옴", tint: Tokens.Colors.accentText) }
-                    Button("암호 앱 열기") { model.openPasswords() }
-                        .buttonStyle(.capsule(model.imported ? .secondary : .primary))
-                }
-                SetupRow("Safari 확장", systemImage: "safari") {
+                SetupRow("Safari 확장", icon: appIcon("com.apple.Safari", name: "Safari")) {
                     if model.safariEnabled {
-                        status("켜짐", tint: Tokens.Colors.accentText)
+                        done
                     } else {
-                        status("꺼짐", tint: Tokens.Colors.warning)
                         Button("설정 열기") { model.openSafariSettings() }
                             .buttonStyle(.capsule(.primary))
                     }
                 }
-                SetupRow("인증 코드 기본 앱", systemImage: "timer") {
-                    Button("설정 열기") { Task { await model.openCodeSettings() } }
-                        .buttonStyle(.capsule(model.codesChosen ? .secondary : .primary))
+                ForEach(model.browsers) { browser in
+                    SetupRow("\(browser.name) 확장", icon: appIcon(browser.bundleID, name: browser.name)) {
+                        if model.connected.contains(browser.id) {
+                            done
+                        } else {
+                            Button("연결") { model.connect(browser) }
+                                .buttonStyle(.capsule(.primary))
+                        }
+                    }
                 }
-                SetupRow("Touch ID로 열기", systemImage: "touchid") {
+                SetupRow("인증 코드 기본 앱", icon: symbol("timer")) {
+                    if model.codesChosen {
+                        done
+                    } else {
+                        Button("설정 열기") { Task { await model.openCodeSettings() } }
+                            .buttonStyle(.capsule(.primary))
+                    }
+                }
+            }
+            FieldGroup("잠금 해제") {
+                SetupRow("Touch ID", icon: symbol("touchid")) {
                     toggle(.biometry, label: "Touch ID로 열기")
                 }
-                SetupRow("Apple Watch로 열기", systemImage: "applewatch") {
+                SetupRow("Apple Watch", icon: symbol("applewatch")) {
                     toggle(.watch, label: "Apple Watch로 열기")
                 }
             }
         }
         .padding(Tokens.Space.sectionGap + 2)
-        .frame(width: 520, alignment: .topLeading)
-        .task {
-            guard !staticRendering else { return }
-            await model.refresh()
+    }
+
+    private var header: some View {
+        HStack(spacing: Tokens.Space.rowLeading) {
+            VaultLogo()
+                .frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: Tokens.Space.grid) {
+                Text(Self.title)
+                    .tokenFont(Tokens.Fonts.title)
+                    .foregroundStyle(.token(Tokens.Colors.text))
+                HStack(spacing: Tokens.Space.grid * 1.5) {
+                    ProgressRing(fraction: model.total == 0 ? 0 : Double(model.done) / Double(model.total))
+                    Text("\(model.done) / \(model.total)")
+                        .tokenFont(Tokens.Fonts.secondary)
+                        .monospacedDigit()
+                        .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                }
+            }
         }
     }
 
-    private func status(_ text: String, tint: Token.Color) -> some View {
-        Text(text)
-            .tokenFont(Tokens.Fonts.label)
-            .foregroundStyle(.token(tint))
+    @ViewBuilder private func sourceActions(_ source: MoveSource) -> some View {
+        if let count = model.moved[source.id] {
+            if count > 0 {
+                Text("\(count)개")
+                    .tokenFont(Tokens.Fonts.secondary)
+                    .monospacedDigit()
+                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
+            }
+            if model.turnedOff.contains(source.id) {
+                done
+            } else {
+                Button("끄기") { Task { await model.turnOff(source) } }
+                    .buttonStyle(.capsule(.primary))
+                    .help("\(source.name)의 비밀번호 저장과 자동 채우기를 끕니다")
+            }
+        } else {
+            Button("가져오기") { Task { await model.move(source) } }
+                .buttonStyle(.capsule(.primary))
+        }
+    }
+
+    private var done: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.token(Tokens.Colors.accentText))
+            .frame(height: Tokens.Size.listIcon)
+            .accessibilityLabel("완료")
+    }
+
+    private func appIcon(_ bundleID: String, name: String) -> AnyView {
+        if let image = model.icon(bundleID: bundleID) {
+            return AnyView(Image(nsImage: image).resizable().interpolation(.high).accessibilityHidden(true))
+        }
+        return AnyView(
+            ItemIcon(type: "login", title: name)
+                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous))
+        )
+    }
+
+    private func symbol(_ name: String) -> AnyView {
+        AnyView(
+            Image(systemName: name)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.token(ItemSwatch.sage.glyph))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    .token(ItemSwatch.sage.background),
+                    in: RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous)
+                )
+                .accessibilityHidden(true)
+        )
     }
 
     private func toggle(_ method: UnlockMethods, label: String) -> some View {
@@ -111,22 +186,19 @@ struct ProgressRing: View {
 
 struct SetupRow<Trailing: View>: View {
     let title: String
-    let systemImage: String
+    let icon: AnyView
     let trailing: Trailing
 
-    init(_ title: String, systemImage: String, @ViewBuilder trailing: () -> Trailing) {
+    init(_ title: String, icon: AnyView, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
-        self.systemImage = systemImage
+        self.icon = icon
         self.trailing = trailing()
     }
 
     var body: some View {
         HStack(spacing: Tokens.Space.listItemHorizontal + 4) {
-            Image(systemName: systemImage)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.token(Tokens.Colors.textSecondary))
-                .frame(width: 28, height: 28)
-                .background(.token(Tokens.Colors.fill), in: RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous))
+            icon
+                .frame(width: Tokens.Size.listIcon, height: Tokens.Size.listIcon)
                 .accessibilityHidden(true)
             Text(title)
                 .tokenFont(Tokens.Fonts.bodyStrong)
@@ -136,8 +208,7 @@ struct SetupRow<Trailing: View>: View {
                 trailing
             }
         }
-        .padding(.leading, Tokens.Space.rowLeading - 2)
-        .padding(.trailing, Tokens.Space.rowLeading - 2)
+        .padding(.horizontal, Tokens.Space.rowLeading - 2)
         .frame(minHeight: Tokens.Space.row)
     }
 }
