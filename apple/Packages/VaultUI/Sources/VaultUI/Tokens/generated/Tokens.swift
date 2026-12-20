@@ -11,6 +11,24 @@ public enum Tokens {
         public static let danger = Token.Color(light: "#A3341A", dark: "#F28C70")
         public static let dangerSoft = Token.Color(light: "#FBE4DD", dark: "#F28C7024")
         public static let fill = Token.Color(light: "#EEECE7", dark: "#2F2D2A")
+        public static let itemBlue = Token.Color(light: "#D7EDFD", dark: "#1F3340")
+        public static let itemBlueGlyph = Token.Color(light: "#266186", dark: "#98CBF0")
+        public static let itemGreen = Token.Color(light: "#DFEFDB", dark: "#273524")
+        public static let itemGreenGlyph = Token.Color(light: "#406637", dark: "#ABD1A3")
+        public static let itemIcon = Token.Color(light: "#E3ECE7", dark: "#2A332E")
+        public static let itemIconGlyph = Token.Color(light: "#4A6154", dark: "#B4CABD")
+        public static let itemIndigo = Token.Color(light: "#E3E8FF", dark: "#2B2F42")
+        public static let itemIndigoGlyph = Token.Color(light: "#4D568A", dark: "#B5C1F5")
+        public static let itemOrange = Token.Color(light: "#FBE5D6", dark: "#3E2C1F")
+        public static let itemOrangeGlyph = Token.Color(light: "#7F4D28", dark: "#EBB896")
+        public static let itemPurple = Token.Color(light: "#F3E3F7", dark: "#382B3B")
+        public static let itemPurpleGlyph = Token.Color(light: "#704A78", dark: "#DAB5E3")
+        public static let itemRed = Token.Color(light: "#FFE2DF", dark: "#402927")
+        public static let itemRedGlyph = Token.Color(light: "#844642", dark: "#F1B2AC")
+        public static let itemYellow = Token.Color(light: "#F2E9D2", dark: "#382F1B")
+        public static let itemYellowGlyph = Token.Color(light: "#6F5717", dark: "#D8C28C")
+        public static let listSelection = Token.Color(light: "#FFFFFF", dark: "#121110")
+        public static let listSelectionEdge = Token.Color(light: "#2826221A", dark: "#FFFFFF0F")
         public static let onAccent = Token.Color(light: "#FFFFFF", dark: "#0B2E22")
         public static let outline = Token.Color(light: "#D6D2CA", dark: "#4A4741")
         public static let selection = Token.Color(light: "#28262212", dark: "#FFFFFF14")
@@ -49,7 +67,7 @@ public enum Tokens {
         public static let groupGap: Double = 6
         public static let listGap: Double = 4
         public static let listItemHorizontal: Double = 8
-        public static let listItemVertical: Double = 6
+        public static let listItemVertical: Double = 7
         public static let listPadding: Double = 6
         public static let row: Double = 52
         public static let rowActionGap: Double = 2
@@ -64,7 +82,7 @@ public enum Tokens {
     public enum Size {
         public static let control: Double = 28
         public static let largeTypeCell: Double = 40
-        public static let listIcon: Double = 28
+        public static let listIcon: Double = 26
         public static let lockField: Double = 36
         public static let panel: Double = 360
         public static let panelInset: Double = 6
@@ -82,12 +100,12 @@ public enum Tokens {
     public enum Radius {
         public static let card: Double = 12
         public static let field: Double = 8
-        public static let listIcon: Double = 7
-        public static let listItem: Double = 6
+        public static let listIcon: Double = 5
+        public static let listItem: Double = 12
         public static let menuItem: Double = 6
         public static let panel: Double = 14
-        public static let sidebar: Double = 10
-        public static let window: Double = 18
-        public static let windowInner: Double = 12
+        public static let sidebar: Double = 12
+        public static let window: Double = 24
+        public static let windowInner: Double = 18
     }
 }
