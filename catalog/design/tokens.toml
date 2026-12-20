@@ -133,11 +133,11 @@ dark = "#3FC49A24"
 
 [color.list-selection]
 light = "#FFFFFF"
-dark = "#36332F"
+dark = "#121110"
 
 [color.list-selection-edge]
 light = "#2826221A"
-dark = "#00000000"
+dark = "#FFFFFF0F"
 
 [color.sidebar-selection]
 light = "#1F7A6326"
