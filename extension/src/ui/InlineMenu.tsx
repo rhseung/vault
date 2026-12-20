@@ -1,6 +1,6 @@
 import { Button } from "./Button";
 import { Glyph } from "./Glyph";
-import { Monogram } from "./List";
+import { ItemIcon } from "./List";
 
 export type MenuItem = {
   id: string;
@@ -50,11 +50,7 @@ function Row({
       onClick={onPick}
     >
       <span className="list-row__icon" aria-hidden="true">
-        <Monogram
-          text={item.title}
-          background="var(--color-fill)"
-          foreground="var(--color-text-secondary)"
-        />
+        <ItemIcon title={item.title} />
       </span>
       <span className="list-row__text">
         <span className="list-row__title">{item.title}</span>
