@@ -107,7 +107,7 @@ export const OPS = [
     "access": "write",
     "id": "item.edit",
     "kind": "action",
-    "summary": "Change an item's title, tags, favorite and field values"
+    "summary": "Change an item's title, tags, favorite, icon color and field values"
   },
   {
     "access": "write",

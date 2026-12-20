@@ -8,6 +8,8 @@ use super::layout;
 use crate::model::{Effect, Field, ItemId, Secret, State};
 use crate::registry::{Change, Env, OpError};
 
+pub const COLORS: [&str; 7] = ["red", "orange", "yellow", "green", "blue", "indigo", "purple"];
+
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
     pub id: ItemId,
@@ -17,6 +19,8 @@ pub struct Input {
     // false로 주면 초안을 정식 항목으로 바꾼다.
     pub draft: Option<bool>,
     pub favorite: Option<bool>,
+    // 아이콘 색. 빈 문자열이면 기본 색으로 돌린다.
+    pub color: Option<String>,
     #[serde(default)]
     pub fields: BTreeMap<String, Secret>,
 }
@@ -29,7 +33,7 @@ pub struct Output {
 
 #[action(
     id = "item.edit",
-    summary = "Change an item's title, tags, favorite and field values",
+    summary = "Change an item's title, tags, favorite, icon color and field values",
     access = "write"
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
@@ -64,6 +68,16 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     {
         item.favorite = favorite;
         changed.push("favorite".to_owned());
+    }
+    if let Some(color) = input.color {
+        let color = (!color.is_empty()).then_some(color);
+        if color.as_deref().is_some_and(|c| !COLORS.contains(&c)) {
+            return Err(OpError::Input);
+        }
+        if color != item.color {
+            item.color = color;
+            changed.push("color".to_owned());
+        }
     }
     for (id, value) in input.fields {
         if !item.fields.contains_key(&id) && spec.field(&id).is_some() {
@@ -132,6 +146,37 @@ mod tests {
             &env,
         );
         assert!(same.is_ok_and(|o| o.effects.is_empty()));
+    }
+
+    #[test]
+    fn colors_come_from_the_palette() {
+        let mut state = State::default();
+        let env = Env::fixed(Caller::Human);
+        let created =
+            crate::items::create::SPEC.run(&state, json!({ "type": "login", "title": "GitHub" }), &env);
+        let effects = created.map_or_default(|o| o.effects);
+        let Some(Effect::PutItem(item)) = effects.first() else {
+            unreachable!("create should put an item");
+        };
+        let id = item.id.0.clone();
+        state.apply(&effects[0]);
+        let painted = super::SPEC.run(&state, json!({ "id": id, "color": "blue" }), &env);
+        let effects = painted.map_or_default(|o| o.effects);
+        let Some(Effect::PutItem(item)) = effects.first() else {
+            unreachable!("color should put the item");
+        };
+        assert_eq!(item.color.as_deref(), Some("blue"));
+        state.apply(&effects[0]);
+        let listed = crate::items::list::SPEC.run(&state, json!({}), &env);
+        assert_eq!(
+            listed.map_or_default(|o| o.output["items"][0]["color"].clone()),
+            json!("blue")
+        );
+        let cleared = super::SPEC.run(&state, json!({ "id": id, "color": "" }), &env);
+        let effects = cleared.map_or_default(|o| o.effects);
+        assert!(matches!(effects.first(), Some(Effect::PutItem(item)) if item.color.is_none()));
+        let unknown = super::SPEC.run(&state, json!({ "id": id, "color": "#FF0000" }), &env);
+        assert!(unknown.is_err());
     }
 
     #[test]
