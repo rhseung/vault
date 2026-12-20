@@ -20,11 +20,20 @@ private func agentJSON(_ name: String, secondsAgo: Double, op: String) -> JSONVa
 
 private let ed25519 = "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
 
+private let scratchZshrc = FileManager.default.temporaryDirectory.appendingPathComponent("vault-test-zshrc-\(UUID().uuidString)")
+
 @MainActor
-private func model(locked: Bool = false, copied: @escaping @MainActor (String) -> Void = { _ in }) -> DeveloperModel {
+private func model(
+    locked: Bool = false,
+    zshrc: URL = scratchZshrc,
+    copied: @escaping @MainActor (String) -> Void = { _ in },
+    ran: @escaping @MainActor (String) -> Void = { _ in }
+) -> DeveloperModel {
     DeveloperModel(
         agentSocket: "/tmp/vault-test/ssh-agent.sock",
+        zshrc: zshrc,
         copier: copied,
+        terminal: ran,
         clock: { testNow },
         call: { op, _ in
             switch op {
@@ -59,7 +68,7 @@ private func model(locked: Bool = false, copied: @escaping @MainActor (String) -
 @MainActor
 @Test func listsKeysWithTheirAlgorithmAndCopiesLines() throws {
     var copied: [String] = []
-    let developer = model { copied.append($0) }
+    let developer = model(copied: { copied.append($0) })
     developer.refresh()
     let key = try #require(developer.keys.first)
     #expect(key.kind == "Ed25519")
@@ -77,6 +86,25 @@ private func model(locked: Bool = false, copied: @escaping @MainActor (String) -
     let old = try #require(developer.agents.last)
     #expect(developer.seen(recent) == "연결됨")
     #expect(developer.seen(old) == "3시간 전")
+}
+
+@MainActor
+@Test func runsCommandsInTheTerminalAndAddsTheShellHookOnce() throws {
+    let zshrc = FileManager.default.temporaryDirectory.appendingPathComponent("vault-test-zshrc-\(UUID().uuidString)")
+    try "export EDITOR=vim".write(to: zshrc, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: zshrc) }
+    var ran: [String] = []
+    let developer = model(zshrc: zshrc, ran: { ran.append($0) })
+    developer.refresh()
+    #expect(!developer.hookInstalled)
+    for entry in DeveloperModel.commands {
+        developer.run(entry)
+    }
+    developer.run(DeveloperModel.commands[3])
+    #expect(ran == ["vault ssh agent", "vault agent setup claude-code"])
+    #expect(developer.hookInstalled)
+    let written = try String(contentsOf: zshrc, encoding: .utf8)
+    #expect(written == "export EDITOR=vim\n\(DeveloperModel.shellHook)\n")
 }
 
 @MainActor
