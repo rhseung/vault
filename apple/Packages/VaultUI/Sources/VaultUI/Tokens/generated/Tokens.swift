@@ -67,7 +67,7 @@ public enum Tokens {
         public static let groupGap: Double = 6
         public static let listGap: Double = 4
         public static let listItemHorizontal: Double = 8
-        public static let listItemVertical: Double = 5
+        public static let listItemVertical: Double = 7
         public static let listPadding: Double = 6
         public static let row: Double = 52
         public static let rowActionGap: Double = 2
@@ -82,7 +82,7 @@ public enum Tokens {
     public enum Size {
         public static let control: Double = 28
         public static let largeTypeCell: Double = 40
-        public static let listIcon: Double = 30
+        public static let listIcon: Double = 26
         public static let lockField: Double = 36
         public static let panel: Double = 360
         public static let panelInset: Double = 6
@@ -101,11 +101,11 @@ public enum Tokens {
         public static let card: Double = 12
         public static let field: Double = 8
         public static let listIcon: Double = 5
-        public static let listItem: Double = 10
+        public static let listItem: Double = 12
         public static let menuItem: Double = 6
         public static let panel: Double = 14
         public static let sidebar: Double = 12
-        public static let window: Double = 22
-        public static let windowInner: Double = 16
+        public static let window: Double = 24
+        public static let windowInner: Double = 18
     }
 }

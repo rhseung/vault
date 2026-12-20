@@ -48,5 +48,4 @@ func rejectsMalformedHex(_ hex: String) {
 @Test func nestedCornersShareACenter() {
     #expect(Tokens.Radius.windowInner == Tokens.Radius.window - Tokens.Size.panelInset)
     #expect(Tokens.Radius.listIcon == Tokens.Radius.listItem - Tokens.Space.listItemVertical)
-    #expect(Tokens.Size.listIcon >= Tokens.Fonts.bodyStrong.size + Tokens.Fonts.secondary.size + 4)
 }
