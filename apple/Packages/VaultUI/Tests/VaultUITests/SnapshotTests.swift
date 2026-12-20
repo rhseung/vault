@@ -24,6 +24,33 @@ import VaultUI
             }
         let png = try #require(data)
         try png.write(to: folder.appendingPathComponent("vaultui-\(name).png"))
+        var rings: Data?
+        NSAppearance(named: appearance)?
+            .performAsCurrentDrawingAppearance {
+                let renderer = ImageRenderer(content: RingStrip().environment(\.colorScheme, scheme))
+                renderer.scale = 2
+                rings = renderer.nsImage?.tiffRepresentation
+                    .flatMap(NSBitmapImageRep.init(data:))?
+                    .representation(using: .png, properties: [:])
+            }
+        try #require(rings).write(to: folder.appendingPathComponent("countdown-\(name).png"))
+    }
+}
+
+private struct RingStrip: View {
+    var body: some View {
+        HStack(spacing: 18) {
+            ForEach([28.0, 14, 10, 8.5, 7, 5, 3.5, 2, 0.8], id: \.self) { remaining in
+                VStack(spacing: 6) {
+                    CountdownRing(remaining: remaining, period: 30, size: 28)
+                    Text("\(Int(remaining.rounded(.up)))초")
+                        .tokenFont(Tokens.Fonts.secondary)
+                        .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                }
+            }
+        }
+        .padding(20)
+        .background(.token(Tokens.Colors.background))
     }
 }
 
