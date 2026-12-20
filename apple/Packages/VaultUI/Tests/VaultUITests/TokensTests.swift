@@ -44,3 +44,17 @@ func rejectsMalformedHex(_ hex: String) {
     #expect(Tokens.Space.listPadding == Tokens.Size.panelInset)
     #expect(Tokens.Radius.listItem == Tokens.Radius.windowInner - Tokens.Space.listPadding)
 }
+
+@Test func countdownRingWarmsAsTimeRunsOut() {
+    #expect(CountdownRing.tint(remaining: 25) == Tokens.Colors.countdownFresh)
+    #expect(CountdownRing.tint(remaining: 10) == Tokens.Colors.countdownFresh)
+    #expect(CountdownRing.tint(remaining: 5) == Tokens.Colors.countdownSoon)
+    #expect(CountdownRing.tint(remaining: 0) == Tokens.Colors.countdownLate)
+    let middle = CountdownRing.tint(remaining: 7.5)
+    #expect(middle != Tokens.Colors.countdownFresh && middle != Tokens.Colors.countdownSoon)
+}
+
+@Test func nestedCornersShareACenter() {
+    #expect(Tokens.Radius.windowInner == Tokens.Radius.window - Tokens.Size.panelInset)
+    #expect(Tokens.Radius.listIcon == Tokens.Radius.listItem - Tokens.Space.listItemVertical)
+}
