@@ -9,7 +9,7 @@ public enum Tokens {
         public static let background = Token.Color(light: "#F4F3F0", dark: "#1A1917")
         public static let card = Token.Color(light: "#FFFFFF", dark: "#242321")
         public static let countdownFresh = Token.Color(light: "#1F9A6E", dark: "#3FC49A")
-        public static let countdownLate = Token.Color(light: "#D9452B", dark: "#F2765C")
+        public static let countdownLate = Token.Color(light: "#D9452B", dark: "#F2584A")
         public static let countdownSoon = Token.Color(light: "#E08A1E", dark: "#F0A85A")
         public static let danger = Token.Color(light: "#A3341A", dark: "#F28C70")
         public static let dangerSoft = Token.Color(light: "#FBE4DD", dark: "#F28C7024")
