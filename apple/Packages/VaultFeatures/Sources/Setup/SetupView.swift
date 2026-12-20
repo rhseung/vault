@@ -15,19 +15,12 @@ public struct SetupView: View {
     }
 
     public var body: some View {
-        Group {
-            if staticRendering {
-                content
-            } else {
-                ScrollView { content }
+        content
+            .frame(width: 520, alignment: .topLeading)
+            .task {
+                guard !staticRendering else { return }
+                await model.refresh()
             }
-        }
-        .frame(width: 520, alignment: .topLeading)
-        .frame(maxHeight: 760)
-        .task {
-            guard !staticRendering else { return }
-            await model.refresh()
-        }
     }
 
     private var content: some View {
@@ -140,7 +133,7 @@ public struct SetupView: View {
 
     private func appIcon(_ bundleID: String, name: String) -> AnyView {
         if let image = model.icon(bundleID: bundleID) {
-            return AnyView(Image(nsImage: image).resizable().interpolation(.high))
+            return AnyView(Image(nsImage: image).resizable().interpolation(.high).accessibilityHidden(true))
         }
         return AnyView(
             ItemIcon(type: "login", title: name)

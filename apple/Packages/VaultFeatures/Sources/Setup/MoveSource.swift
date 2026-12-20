@@ -20,17 +20,15 @@ public struct MoveSource: Identifiable, Equatable, Sendable {
     public let name: String
     public let bundleID: String
     public let route: Route
-    public let exportPage: String?
     public let off: Off
 
     public static let all: [MoveSource] = [
-        MoveSource(id: "apple", name: "Apple 암호", bundleID: "com.apple.Passwords", route: .exchange, exportPage: nil, off: .provider),
+        MoveSource(id: "apple", name: "Apple 암호", bundleID: "com.apple.Passwords", route: .exchange, off: .provider),
         MoveSource(
             id: "1password",
             name: "1Password",
             bundleID: "com.1password.1password",
             route: .file(format: "1pux"),
-            exportPage: nil,
             off: .provider
         ),
         MoveSource(
@@ -38,7 +36,6 @@ public struct MoveSource: Identifiable, Equatable, Sendable {
             name: "Bitwarden",
             bundleID: "com.bitwarden.desktop",
             route: .file(format: "bitwarden"),
-            exportPage: nil,
             off: .provider
         ),
         chromium("chrome", "Chrome", "com.google.Chrome"),
@@ -51,7 +48,6 @@ public struct MoveSource: Identifiable, Equatable, Sendable {
             name: "Firefox",
             bundleID: "org.mozilla.firefox",
             route: .file(format: "firefox-csv"),
-            exportPage: "about:logins",
             off: .page("about:preferences#privacy")
         ),
     ]
@@ -63,7 +59,6 @@ public struct MoveSource: Identifiable, Equatable, Sendable {
             name: name,
             bundleID: bundleID,
             route: .file(format: "chrome-csv"),
-            exportPage: "chrome://password-manager/settings",
             off: .page("chrome://password-manager/settings")
         )
     }
