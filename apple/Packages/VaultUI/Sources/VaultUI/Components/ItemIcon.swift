@@ -1,5 +1,4 @@
 import SwiftUI
-import VaultUI
 
 public struct ItemIcon: View {
     let type: String
