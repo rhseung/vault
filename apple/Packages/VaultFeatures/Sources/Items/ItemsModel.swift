@@ -232,24 +232,31 @@ public final class ItemsModel {
         }
     }
 
-    func oneTimeCode() -> OneTimeCode? {
-        guard let selection else { return nil }
-        return try? decoder.decode(OneTimeCode.self, from: engine.run("item.otp-code", input: IdInput(id: selection)).output)
+    private func loadDetail() {
+        guard let selection else {
+            detail = nil
+            return
+        }
+        detail = try? decoder.decode(ItemDetail.self, from: engine.run("item.get", input: IdInput(id: selection)).output)
     }
 
-    func copyOneTimeCode() {
-        if let code = oneTimeCode() { copier(code.code, true) }
+    private func concealedValue(_ field: String) throws -> String? {
+        try reveal(field: field)[field]
     }
 
-    func recoveryCodes(_ field: ItemDetail.Field) -> [RecoveryCode] {
-        guard let raw = revealed[field.id], let data = raw.data(using: .utf8) else { return [] }
-        return (try? JSONDecoder().decode([RecoveryCode].self, from: data)) ?? []
+    private func allConcealedValues() throws -> [String: String] {
+        try reveal(field: nil)
     }
 
-    func copyRaw(_ value: String) {
-        copier(value, true)
+    private func reveal(field: String?) throws -> [String: String] {
+        guard let selection else { return [:] }
+        let result = try engine.run("item.reveal", input: RevealInput(id: selection, field: field))
+        return try decoder.decode(RevealOutput.self, from: result.output).values
     }
+}
 
+// 보안 점검. 클래스 본문 길이 제한 때문에 나눈다.
+extension ItemsModel {
     func summary(_ id: String) -> ItemSummary? {
         summaries[id]
     }
@@ -273,27 +280,26 @@ public final class ItemsModel {
         let result = try engine.run("item.health", input: HealthInput(ranges: breachRanges))
         return try decoder.decode(HealthReport.self, from: result.output)
     }
+}
 
-    private func loadDetail() {
-        guard let selection else {
-            detail = nil
-            return
-        }
-        detail = try? decoder.decode(ItemDetail.self, from: engine.run("item.get", input: IdInput(id: selection)).output)
+// 일회용 코드와 복구 코드. 클래스 본문 길이 제한 때문에 나눈다.
+extension ItemsModel {
+    func oneTimeCode() -> OneTimeCode? {
+        guard let selection else { return nil }
+        return try? decoder.decode(OneTimeCode.self, from: engine.run("item.otp-code", input: IdInput(id: selection)).output)
     }
 
-    private func concealedValue(_ field: String) throws -> String? {
-        try reveal(field: field)[field]
+    func copyOneTimeCode() {
+        if let code = oneTimeCode() { copier(code.code, true) }
     }
 
-    private func allConcealedValues() throws -> [String: String] {
-        try reveal(field: nil)
+    func recoveryCodes(_ field: ItemDetail.Field) -> [RecoveryCode] {
+        guard let raw = revealed[field.id], let data = raw.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([RecoveryCode].self, from: data)) ?? []
     }
 
-    private func reveal(field: String?) throws -> [String: String] {
-        guard let selection else { return [:] }
-        let result = try engine.run("item.reveal", input: RevealInput(id: selection, field: field))
-        return try decoder.decode(RevealOutput.self, from: result.output).values
+    func copyRaw(_ value: String) {
+        copier(value, true)
     }
 }
 
