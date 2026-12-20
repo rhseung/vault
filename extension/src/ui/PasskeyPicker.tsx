@@ -1,10 +1,16 @@
 import { useState } from "react";
 
 import { Button } from "./Button";
-import { FingerprintIcon, PasskeyIcon } from "./icons";
+import { FingerprintIcon } from "./icons";
+import { ItemIcon } from "./List";
 import { Panel } from "./Panel";
 
-export type PasskeyChoice = { credential: string; title: string; username: string };
+export type PasskeyChoice = {
+  credential: string;
+  title: string;
+  username: string;
+  color?: string | null;
+};
 
 type PasskeyPickerProps = {
   site: string;
@@ -26,8 +32,11 @@ export function PasskeyPicker({ site, choices, onPick, onClose }: PasskeyPickerP
             aria-selected={index === selected}
             onMouseEnter={() => setSelected(index)}
           >
-            <span className="list-row__icon list-row__icon--symbol" aria-hidden="true">
-              <PasskeyIcon />
+            <span className="list-row__icon" aria-hidden="true">
+              <ItemIcon
+                title={choice.username === "" ? choice.title : choice.username}
+                color={choice.color}
+              />
             </span>
             <span className="list-row__text">
               <span className="list-row__title">

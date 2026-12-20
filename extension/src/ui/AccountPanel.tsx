@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Monogram } from "./List";
+import { ItemIcon } from "./List";
 import { KeyCap, Panel } from "./Panel";
 
 export type SiteAccount = {
@@ -10,6 +10,7 @@ export type SiteAccount = {
   passkey: boolean;
   password: boolean;
   code: boolean;
+  color?: string | null;
 };
 
 export function accountKinds(account: SiteAccount): string {
@@ -65,10 +66,9 @@ export function AccountPanel({ site, accounts, onPick, onClose }: AccountPanelPr
             onClick={() => onPick(account)}
           >
             <span className="list-row__icon" aria-hidden="true">
-              <Monogram
-                text={account.user === "" ? account.title : account.user}
-                background="var(--color-fill)"
-                foreground="var(--color-text-secondary)"
+              <ItemIcon
+                title={account.user === "" ? account.title : account.user}
+                color={account.color}
               />
             </span>
             <span className="list-row__text">

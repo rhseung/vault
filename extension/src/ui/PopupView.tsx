@@ -4,7 +4,7 @@ import { accountKinds, type SiteAccount } from "./AccountPanel";
 import { Button, IconButton } from "./Button";
 import { Glyph } from "./Glyph";
 import { CardIcon, CodeIcon, IdIcon, LockIcon, QrIcon, SearchIcon, TimerIcon } from "./icons";
-import { Monogram } from "./List";
+import { ItemIcon } from "./List";
 import { CountdownRing, groupedCode } from "./Panel";
 import { Toast } from "./Toast";
 
@@ -14,6 +14,7 @@ export type PopupItem = {
   title: string;
   subtitle?: string;
   updated_ms?: number;
+  color?: string | null;
 };
 
 export type PopupCode = { value: string; remaining: number; period: number };
@@ -118,10 +119,6 @@ function Row({
   );
 }
 
-const monogram = (text: string) => (
-  <Monogram text={text} background="var(--color-fill)" foreground="var(--color-text-secondary)" />
-);
-
 const matches = (query: string, ...texts: (string | undefined)[]) =>
   query === "" || texts.some((text) => text?.toLowerCase().includes(query.toLowerCase()));
 
@@ -158,7 +155,12 @@ function Ready({
               key={account.item}
               title={account.user === "" ? account.title : account.user}
               subtitle={accountKinds(account)}
-              icon={monogram(account.user === "" ? account.title : account.user)}
+              icon={
+                <ItemIcon
+                  title={account.user === "" ? account.title : account.user}
+                  color={account.color}
+                />
+              }
               selected={index === selected}
               onSelect={() => setSelected(index)}
               trailing={
@@ -174,7 +176,7 @@ function Ready({
             <Row
               title="인증 코드"
               subtitle={state.code === undefined ? undefined : groupedCode(state.code.value)}
-              icon={<TimerIcon />}
+              icon={<ItemIcon title="" color={withCode.color} symbol={<TimerIcon />} />}
               onSelect={onCode}
               trailing={
                 state.code === undefined ? undefined : (
@@ -193,7 +195,13 @@ function Ready({
               key={item.id}
               title={item.title}
               subtitle={item.subtitle}
-              icon={item.type === "login" ? monogram(item.title) : typeIcon(item.type)}
+              icon={
+                <ItemIcon
+                  title={item.title}
+                  color={item.color}
+                  {...(item.type === "login" ? {} : { symbol: typeIcon(item.type) })}
+                />
+              }
             />
           ))}
         </>
