@@ -17,16 +17,20 @@ public struct CountdownRing: View {
                 .stroke(.token(Tokens.Colors.fill), lineWidth: 2)
             Circle()
                 .trim(from: 0, to: period > 0 ? max(0, min(1, remaining / period)) : 0)
-                .stroke(.token(tint), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .stroke(.token(Self.tint(remaining: remaining)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
-    // 5초 이하로 남으면 붙여 넣기 전에 바뀔 수 있어 색으로 알린다.
-    private var tint: Token.Color {
-        remaining <= 5 ? Tokens.Colors.warning : Tokens.Colors.accent
+    // 남은 시간이 줄수록 초록에서 주황, 빨강으로 이어서 옮겨 간다. 붙여 넣기 전에 코드가 바뀔 수 있다는 것을 미리 알린다.
+    public static func tint(remaining: Double) -> Token.Color {
+        switch remaining {
+        case 10...: Tokens.Colors.countdownFresh
+        case 5..<10: Tokens.Colors.countdownSoon.mixed(with: Tokens.Colors.countdownFresh, (remaining - 5) / 5)
+        default: Tokens.Colors.countdownLate.mixed(with: Tokens.Colors.countdownSoon, max(0, remaining) / 5)
+        }
     }
 }
 
