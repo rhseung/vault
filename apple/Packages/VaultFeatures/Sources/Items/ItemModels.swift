@@ -7,6 +7,7 @@ public struct ItemSummary: Decodable, Identifiable, Equatable, Sendable {
     public let subtitle: String?
     public let tags: [String]
     public let favorite: Bool
+    public var color: String?
     public let twoFactor: Bool
     public let atRisk: Bool
     public let trashedMs: UInt64?
@@ -41,6 +42,7 @@ public struct ItemDetail: Decodable, Equatable, Sendable {
     public let id: String
     public let type: String
     public let title: String
+    public var color: String?
     public let tags: [String]
     public let trashedMs: UInt64?
     public let sections: [Section]

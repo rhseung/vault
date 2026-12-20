@@ -39,6 +39,19 @@ private func write(_ model: ItemsModel, scene: String, to folder: URL) throws {
             }
         let png = try #require(data)
         try png.write(to: folder.appendingPathComponent("\(scene)-\(name).png"))
+        var palette: Data?
+        NSAppearance(named: appearance)?
+            .performAsCurrentDrawingAppearance {
+                let view = ItemColorPalette(type: "login", title: "AWS", current: "orange") { _ in }
+                    .background(.token(Tokens.Colors.card))
+                    .environment(\.colorScheme, scheme)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                palette = renderer.nsImage?.tiffRepresentation
+                    .flatMap(NSBitmapImageRep.init(data:))?
+                    .representation(using: .png, properties: [:])
+            }
+        try #require(palette).write(to: folder.appendingPathComponent("item-colors-\(name).png"))
     }
 }
 #endif

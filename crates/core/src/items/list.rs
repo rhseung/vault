@@ -38,6 +38,7 @@ pub struct Summary {
     pub subtitle: Option<String>,
     pub tags: Vec<String>,
     pub favorite: bool,
+    pub color: Option<String>,
     pub two_factor: bool,
     // 다른 항목과 같은 비밀번호를 쓰거나 비밀번호가 짧다. 값은 내보내지 않고 표시만 한다.
     pub at_risk: bool,
@@ -88,6 +89,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             subtitle: subtitle(item),
             tags: item.tags.clone(),
             favorite: item.favorite,
+            color: item.color.clone(),
             two_factor: layout::spec(item).is_ok_and(|spec| {
                 layout::ordered(item, spec)
                     .iter()

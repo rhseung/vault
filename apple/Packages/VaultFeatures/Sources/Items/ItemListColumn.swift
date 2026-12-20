@@ -77,13 +77,13 @@ struct ItemListColumn: View {
     }
 
     private var rows: some View {
-        LazyVStack(spacing: 0) {
+        LazyVStack(spacing: Tokens.Space.listGap) {
             ForEach(model.items) { item in
                 Button {
                     model.selection = item.id
                 } label: {
                     ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: model.selection == item.id) {
-                        ItemIcon(type: item.type, title: item.title)
+                        ItemIcon(type: item.type, title: item.title, color: item.color)
                     } trailing: {
                         if item.twoFactor && !staticRendering {
                             TimelineView(.periodic(from: .now, by: 1)) { context in
