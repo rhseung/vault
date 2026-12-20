@@ -221,24 +221,6 @@ public final class ItemsModel {
         }
     }
 
-    func oneTimeCode() -> OneTimeCode? {
-        guard let selection else { return nil }
-        return try? decoder.decode(OneTimeCode.self, from: engine.run("item.otp-code", input: IdInput(id: selection)).output)
-    }
-
-    func copyOneTimeCode() {
-        if let code = oneTimeCode() { copier(code.code, true) }
-    }
-
-    func recoveryCodes(_ field: ItemDetail.Field) -> [RecoveryCode] {
-        guard let raw = revealed[field.id], let data = raw.data(using: .utf8) else { return [] }
-        return (try? JSONDecoder().decode([RecoveryCode].self, from: data)) ?? []
-    }
-
-    func copyRaw(_ value: String) {
-        copier(value, true)
-    }
-
     private func loadDetail() {
         guard let selection else {
             detail = nil
@@ -259,6 +241,27 @@ public final class ItemsModel {
         guard let selection else { return [:] }
         let result = try engine.run("item.reveal", input: RevealInput(id: selection, field: field))
         return try decoder.decode(RevealOutput.self, from: result.output).values
+    }
+}
+
+// 일회용 코드와 복구 코드. 클래스 본문 길이 제한 때문에 나눈다.
+extension ItemsModel {
+    func oneTimeCode() -> OneTimeCode? {
+        guard let selection else { return nil }
+        return try? decoder.decode(OneTimeCode.self, from: engine.run("item.otp-code", input: IdInput(id: selection)).output)
+    }
+
+    func copyOneTimeCode() {
+        if let code = oneTimeCode() { copier(code.code, true) }
+    }
+
+    func recoveryCodes(_ field: ItemDetail.Field) -> [RecoveryCode] {
+        guard let raw = revealed[field.id], let data = raw.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([RecoveryCode].self, from: data)) ?? []
+    }
+
+    func copyRaw(_ value: String) {
+        copier(value, true)
     }
 }
 
