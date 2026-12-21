@@ -13,11 +13,13 @@ mod import;
 mod mcp;
 mod output;
 mod project;
+mod proxy;
 mod refs;
 mod schema;
 mod sealed;
 mod session;
 mod ssh;
+mod sudo;
 
 use std::io::{self, IsTerminal};
 use std::process::ExitCode;
@@ -30,29 +32,12 @@ use crate::client::{Socket, Transport};
 use crate::commands::InputError;
 
 fn main() -> ExitCode {
-    let matches = match commands::command().try_get_matches() {
+    if sudo::is_askpass(&std::env::args().collect::<Vec<_>>()) {
+        return sudo::askpass();
+    }
+    let matches = match parse_args() {
         Ok(matches) => matches,
-        Err(error) if !error.use_stderr() => {
-            let _ = error.print();
-            return ExitCode::SUCCESS;
-        }
-        Err(error) if io::stderr().is_terminal() => {
-            let _ = error.print();
-            return ExitCode::from(2);
-        }
-        Err(error) => {
-            let rendered = error.render().to_string();
-            let message = rendered
-                .lines()
-                .next()
-                .unwrap_or_default()
-                .trim_start_matches("error: ");
-            let mut body = output::error_body("usage", message);
-            if let Some(similar) = rendered.lines().find(|l| l.contains("similar")) {
-                body.insert("suggestion".into(), similar.trim().into());
-            }
-            return output::fail_with(&body, 2);
-        }
+        Err(code) => return code,
     };
     match matches.subcommand() {
         Some(("schema", sub)) => match sub.get_one::<String>("op") {
@@ -98,6 +83,7 @@ fn main() -> ExitCode {
         },
         Some(("browser", sub)) => browser_command(sub),
         Some(("grant", sub)) => grant::command(sub).unwrap_or_else(refs::Failure::exit),
+        Some(("proxy", sub)) => proxy_command(sub),
         Some(("ssh", sub)) => ssh_command(sub),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
@@ -120,6 +106,7 @@ fn main() -> ExitCode {
             refs::run(&argv, !sub.get_flag("no-masking"), profile.as_deref())
                 .unwrap_or_else(refs::Failure::exit)
         }
+        Some(("sudo", sub)) => sudo::command(sub),
         Some(("inject", sub)) => refs::inject(
             sub.get_one::<String>("in").map(String::as_str),
             sub.get_one::<String>("out").map(String::as_str),
@@ -127,6 +114,47 @@ fn main() -> ExitCode {
         .unwrap_or_else(refs::Failure::exit),
         _ => run(&matches),
     }
+}
+
+fn parse_args() -> Result<clap::ArgMatches, ExitCode> {
+    match commands::command().try_get_matches() {
+        Ok(matches) => Ok(matches),
+        Err(error) if !error.use_stderr() => {
+            let _ = error.print();
+            Err(ExitCode::SUCCESS)
+        }
+        Err(error) if io::stderr().is_terminal() => {
+            let _ = error.print();
+            Err(ExitCode::from(2))
+        }
+        Err(error) => {
+            let rendered = error.render().to_string();
+            let message = rendered
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .trim_start_matches("error: ");
+            let mut body = output::error_body("usage", message);
+            if let Some(similar) = rendered.lines().find(|l| l.contains("similar")) {
+                body.insert("suggestion".into(), similar.trim().into());
+            }
+            Err(output::fail_with(&body, 2))
+        }
+    }
+}
+
+fn proxy_command(matches: &clap::ArgMatches) -> ExitCode {
+    let Some(("run", run)) = matches.subcommand() else {
+        return output::fail("usage", "unknown proxy command", 2);
+    };
+    let argv: Vec<String> = run
+        .get_many::<String>("command")
+        .into_iter()
+        .flatten()
+        .cloned()
+        .collect();
+    let profile = project::profile(run.get_one::<String>("profile").map(String::as_str));
+    proxy::run(&argv, run.get_flag("sandbox"), profile.as_deref()).unwrap_or_else(refs::Failure::exit)
 }
 
 fn ssh_command(matches: &clap::ArgMatches) -> ExitCode {

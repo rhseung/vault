@@ -485,6 +485,74 @@ fn imports_many_items_in_one_call_and_logs_no_values() -> TestResult {
 }
 
 #[test]
+fn proxy_sessions_hand_out_fakes_and_close_with_the_grant() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut item = Item::new(ItemId("stripe".into()), "login", "Stripe", 1);
+    item.fields
+        .insert("key".into(), Field::new("sk_live_0123456789abcdefABCD"));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[record]), 1, [0; 16]));
+
+    let entries = json!([
+        { "name": "STRIPE", "ref": "vault://personal/stripe/key", "policy": "proxy" },
+        { "name": "OTHER", "ref": "vault://personal/stripe/key", "policy": "exec" },
+    ]);
+    let start = json!({
+        "project": "/p",
+        "entries": entries,
+        "proxy": { "rules": { "stripe": { "secret": "STRIPE", "host": "api.stripe.com" } } },
+    });
+    let asked = daemon.handle(as_agent("daemon.proxy.start", start.clone()), 2, [1; 16]);
+    assert!(matches!(&asked, Response::NeedsApproval { op, .. } if op == "daemon.proxy.start"));
+
+    let as_values = json!({ "project": "/p", "mode": "proxy", "entries": [entries[0].clone()] });
+    let refused = daemon.handle(request("daemon.use", as_values), 3, [0; 16]);
+    assert!(matches!(
+        refused,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+
+    let grant = ok(daemon.handle(
+        request(
+            "daemon.grant.add",
+            json!({ "project": "/p", "agent": "claude-code", "secrets": ["STRIPE"], "modes": ["proxy"], "for": "30d" }),
+        ),
+        4,
+        [2; 16],
+    ));
+    let started = ok(daemon.handle(as_agent("daemon.proxy.start", start.clone()), 5, [0; 16]));
+    let fake = started["fakes"]["STRIPE"].as_str().unwrap_or_default();
+    assert_eq!(fake.len(), "sk_live_0123456789abcdefABCD".len());
+    assert!(fake.starts_with("sk_live_"));
+    assert!(!started.to_string().contains("sk_live_0123456789abcdefABCD"));
+    assert!(started["fakes"].get("OTHER").is_none());
+    assert!(
+        started["ca"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("BEGIN CERTIFICATE")
+    );
+    assert_eq!(daemon.proxy.as_ref().map(super::proxy::Server::len), Some(1));
+
+    ok(daemon.handle(
+        request("daemon.grant.revoke", json!({ "id": grant["id"] })),
+        6,
+        [0; 16],
+    ));
+    assert_eq!(daemon.proxy.as_ref().map(super::proxy::Server::len), Some(0));
+
+    ok(daemon.handle(request("daemon.proxy.start", start), 7, [3; 16]));
+    assert_eq!(daemon.proxy.as_ref().map(super::proxy::Server::len), Some(1));
+    daemon.lock();
+    assert_eq!(daemon.proxy.as_ref().map(super::proxy::Server::len), Some(0));
+    Ok(())
+}
+
+#[test]
 fn ssh_signatures_wait_for_the_person() -> TestResult {
     use ssh_key::private::{Ed25519Keypair, KeypairData};
 
@@ -539,6 +607,83 @@ fn ssh_signatures_wait_for_the_person() -> TestResult {
     ok(daemon.handle(fixture.unlock(&[record]), 10, [0; 16]));
     let after_lock = daemon.handle(request("daemon.ssh.sign", sign), 11, [3; 16]);
     assert!(matches!(after_lock, Response::NeedsApproval { .. }));
+    Ok(())
+}
+
+#[test]
+fn a_phone_answer_counts_only_with_the_phone_signature() -> TestResult {
+    use vault_core::sync::remote_approval::{RemoteAnswer, device_key};
+
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let (secret, public) = device_key(&[7; 32]);
+    ok(daemon.handle(
+        request(
+            "device.register",
+            json!({ "name": "iPhone", "kind": "iphone", "signing_key": STANDARD.encode(public) }),
+        ),
+        1,
+        [3; 16],
+    ));
+
+    let asked = daemon.handle(
+        as_agent("item.create", json!({ "type": "login", "title": "GitHub" })),
+        2,
+        [1; 16],
+    );
+    let id = approval_id(&asked);
+    let records = ok(daemon.handle(request("daemon.remote-records", json!({})), 3, [0; 16]));
+    assert_eq!(records["records"][0]["id"], id.as_str());
+    assert_eq!(records["records"][0]["mac"], "test");
+    let denied = daemon.handle(as_agent("daemon.remote-records", json!({})), 3, [0; 16]);
+    assert!(matches!(
+        denied,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+
+    let (other, _) = device_key(&[8; 32]);
+    let forged = RemoteAnswer::sign(&id, true, "once", None, "test", 3, &other);
+    let refused = daemon.handle(
+        request("daemon.decide-remote", json!({ "answer": forged })),
+        4,
+        [0; 16],
+    );
+    assert!(matches!(
+        refused,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    let still = ok(daemon.handle(as_agent("daemon.approval", json!({ "id": id })), 4, [0; 16]));
+    assert_eq!(still["status"], "pending");
+
+    let answer = RemoteAnswer::sign(&id, true, "once", None, "test", 3, &secret);
+    let decided = ok(daemon.handle(
+        request("daemon.decide-remote", json!({ "answer": answer.clone() })),
+        4,
+        [2; 16],
+    ));
+    assert_eq!(decided["approved_by"], "iPhone");
+    let done = ok(daemon.handle(as_agent("daemon.approval", json!({ "id": id })), 5, [0; 16]));
+    assert_eq!(done["status"], "approved");
+
+    let replayed = daemon.handle(
+        request("daemon.decide-remote", json!({ "answer": answer })),
+        6,
+        [0; 16],
+    );
+    assert!(matches!(
+        replayed,
+        Response::Error {
+            code: ErrorCode::NotFound,
+            ..
+        }
+    ));
     Ok(())
 }
 

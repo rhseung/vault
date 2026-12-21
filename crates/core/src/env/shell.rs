@@ -328,4 +328,21 @@ D = { ref = "vault://p/d", shell = false }
             "set -gx A 'a\\\\\\'b';\n"
         );
     }
+
+    #[test]
+    fn sdks_know_the_same_agents() {
+        let sdks = [
+            include_str!("../../../../sdk/typescript/src/index.ts"),
+            include_str!("../../../../sdk/python/vault_sdk/__init__.py"),
+            include_str!("../../../../sdk/swift/Sources/VaultSDK/Vault.swift"),
+        ];
+        for sdk in sdks {
+            for (var, name) in super::AGENT_VARS {
+                assert!(
+                    sdk.contains(&format!("\"{var}\"")) && sdk.contains(&format!("\"{name}\"")),
+                    "{var}"
+                );
+            }
+        }
+    }
 }
