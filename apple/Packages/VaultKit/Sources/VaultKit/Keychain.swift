@@ -7,6 +7,7 @@ public enum KeychainError: Error, Equatable {
     case status(OSStatus)
     case missing
     case crypto
+    case cancelled
 }
 
 // 루트 키는 iCloud 키체인으로 기기 사이를 옮긴다. 동기화 항목에는 생체 인증 접근 제어를 걸 수 없어서
@@ -127,7 +128,10 @@ public struct DeviceKeyCache: Sendable {
 
         var error: Unmanaged<CFError>?
         guard let bundle = SecKeyCreateDecryptedData(key, Self.algorithm, sealed as CFData, &error) as Data? else {
-            throw KeychainError.crypto
+            let code = error.map { CFErrorGetCode($0.takeRetainedValue()) }
+            let cancels = [LAError.userCancel.rawValue, LAError.appCancel.rawValue, LAError.systemCancel.rawValue, Int(errSecUserCanceled)]
+            if let code, cancels.contains(code) { throw KeychainError.cancelled }
+            throw code.map { KeychainError.status(OSStatus(truncatingIfNeeded: $0)) } ?? KeychainError.crypto
         }
         return bundle
     }

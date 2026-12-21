@@ -16,7 +16,8 @@ public enum CloudKitSchema {
 
         public var fields: [String] {
             switch self {
-            case .keyBundle, .recoverySlot, .device, .approval: ["layout", "sealed"]
+            case .keyBundle, .recoverySlot, .device: ["layout", "sealed"]
+            case .approval: ["layout", "sealed", "answer"]
             case .account: ["exchangeKey", "signingKey"]
             case .item: ["schema", "key", "content"]
             case .attachment: ["item", "content"]

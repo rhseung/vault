@@ -29,7 +29,8 @@ public enum VaultEngineError: Error, Equatable {
     case encoding
 }
 
-public final class VaultEngine {
+// Core는 UniFFI가 안에서 Mutex로 지키고 나머지는 바꾸지 않는 값이라, 잠금 해제 뒤 동기화 actor에 넘겨도 된다.
+public final class VaultEngine: @unchecked Sendable {
     public static var version: String { coreVersion() }
     public static var itemTypes: [ItemTypeInfo] { VaultCore.itemTypes() }
     public static var ops: [OpInfo] { VaultCore.ops() }
@@ -93,6 +94,19 @@ public final class VaultEngine {
 
     public func unlockWithDeviceCopy(_ copy: Data) throws {
         try core.unlockWithDeviceCopy(copy: copy)
+    }
+
+    public func vaultName() throws -> String {
+        try core.vaultName()
+    }
+
+    // 맥의 승인 요청(daemon.remote-records의 레코드 하나)을 금고 키로 봉인한다.
+    public func sealApproval(_ recordJSON: String) throws -> Data {
+        try core.sealApproval(recordJson: recordJSON)
+    }
+
+    public func openApproval(id: String, sealed: Data) throws -> String {
+        try core.openApproval(id: id, sealed: sealed)
     }
 
     public func lock() throws {

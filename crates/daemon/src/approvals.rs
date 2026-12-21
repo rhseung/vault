@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use vault_core::grants::grant::{self, Grant};
 use vault_core::registry::{self, AgentPolicy, Caller, Env};
+use vault_core::sync::remote_approval::{self, ApprovalRecord, RemoteAnswer};
 use vault_core::wire::{ErrorCode, Response};
 
 use crate::{Daemon, error, locked};
@@ -36,6 +37,12 @@ pub(crate) enum Pending {
         command: Option<String>,
     },
     Secret,
+    // SSH 서명은 매번 사람이 확인한다. 서명할 데이터는 세션 해시라 비밀이 아니다.
+    Sign {
+        item: String,
+        data: Vec<u8>,
+        flags: u32,
+    },
 }
 
 #[derive(Debug)]
@@ -57,6 +64,7 @@ impl Approval {
             Pending::Grant(_) => "grant",
             Pending::Access { .. } => "access",
             Pending::Secret => "secret",
+            Pending::Sign { .. } => "ssh-sign",
         }
     }
 
@@ -204,6 +212,14 @@ impl Daemon {
                 Caller::Agent { .. } => Err(error(ErrorCode::Denied, "only the Vault app can read requests")),
             },
             "approval" => self.approval(input, caller, now_ms),
+            "remote-records" => match caller {
+                Caller::Human => Ok(self.remote_records(now_ms)),
+                Caller::Agent { .. } => Err(error(ErrorCode::Denied, "only the Vault app can read requests")),
+            },
+            "decide-remote" => match caller {
+                Caller::Human => self.decide_remote(input, now_ms, seed),
+                Caller::Agent { .. } => Err(error(ErrorCode::Denied, "only the Vault app can relay answers")),
+            },
             "decide" => match caller {
                 Caller::Human => self.decide(input, now_ms, seed),
                 Caller::Agent { .. } => {
@@ -213,6 +229,54 @@ impl Daemon {
             _ => return None,
         };
         Some(response.map_or_else(|r| r, Response::Ok))
+    }
+
+    // 맥 앱이 CloudKit Approval 레코드로 올린다. 요약에는 값이 없다(op_summary).
+    fn remote_records(&mut self, now_ms: u64) -> Value {
+        self.prune_approvals(now_ms);
+        let mac = self.clock.device().to_owned();
+        let records: Vec<ApprovalRecord> = self
+            .approvals
+            .iter()
+            .filter(|a| a.status == Status::Pending)
+            .map(|a| ApprovalRecord {
+                id: a.id.clone(),
+                kind: a.kind().to_owned(),
+                agent: a.agent.clone(),
+                summary: a.summary.clone(),
+                at_ms: a.at_ms,
+                mac: mac.clone(),
+            })
+            .collect();
+        json!({ "records": records })
+    }
+
+    // 맥 앱이 CloudKit에서 받은 아이폰·워치 답을 넘긴다. 앱은 믿지 않고 기기 서명을 여기서 확인한다.
+    fn decide_remote(&mut self, input: &Value, now_ms: u64, seed: [u8; 16]) -> Result<Value, Response> {
+        let answer: RemoteAnswer = input
+            .get("answer")
+            .cloned()
+            .and_then(|a| serde_json::from_value(a).ok())
+            .ok_or_else(|| error(ErrorCode::Input, "answer is missing or malformed"))?;
+        if self.is_unlocked() {
+            self.approvers = remote_approval::approvers(self.state.devices());
+        }
+        let approver = answer
+            .verify(&self.approvers, now_ms)
+            .map_err(|e| error(ErrorCode::Denied, &e.to_string()))?
+            .name
+            .clone();
+        let decision = json!({
+            "id": answer.id,
+            "approve": answer.approve,
+            "scope": answer.scope,
+            "for": answer.duration,
+        });
+        let mut out = self.decide(&decision, now_ms, seed)?;
+        if let Value::Object(map) = &mut out {
+            map.insert("approved_by".into(), json!(approver));
+        }
+        Ok(out)
     }
 
     fn approval(&mut self, input: &Value, caller: &Caller, now_ms: u64) -> Result<Value, Response> {
@@ -251,7 +315,13 @@ impl Daemon {
                 grant::parse_duration(decision.duration.as_deref().unwrap_or("30d"))
                     .ok_or_else(|| error(ErrorCode::Input, "for takes 30d, 12h, 2w or until-revoked"))?
             }
-            (Pending::Op { .. }, _) if decision.approve && !self.is_unlocked() => return Err(locked()),
+            (Pending::Op { .. } | Pending::Sign { .. }, _) if decision.approve && !self.is_unlocked() => {
+                return Err(locked());
+            }
+            (Pending::Sign { .. }, Scope::Grant) => {
+                grant::parse_duration(decision.duration.as_deref().unwrap_or("1h"))
+                    .ok_or_else(|| error(ErrorCode::Input, "for takes 30d, 12h, 2w or until-revoked"))?
+            }
             _ => None,
         };
         let pending = std::mem::replace(&mut self.approvals[index].pending, Pending::Secret);
@@ -339,6 +409,15 @@ impl Daemon {
                     return Some(json!({ "error": e.to_string() }));
                 }
                 Some(json!({ "grant": id, "once": once }))
+            }
+            Pending::Sign { item, data, flags } => {
+                if scope == Scope::Grant {
+                    self.ssh_allowed.insert(
+                        item.clone(),
+                        duration.map_or(u64::MAX, |ms| now_ms.saturating_add(ms)),
+                    );
+                }
+                Some(self.ssh_signature(&item, &data, flags))
             }
             Pending::Secret => None,
         }
