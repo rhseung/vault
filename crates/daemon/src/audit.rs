@@ -136,9 +136,13 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
         | "daemon.audit"
         | "daemon.dry-run"
         | "daemon.grant.list"
+        | "daemon.proxy.stop"
         | "daemon.remote-records" => return None,
-        "daemon.use" => {
+        "daemon.use" | "daemon.proxy.start" => {
             copy(&mut detail, input, &["project", "command", "mode"]);
+            if op == "daemon.proxy.start" {
+                detail.insert("mode".into(), json!("proxy"));
+            }
             let names: Vec<&str> = input
                 .get("entries")
                 .and_then(Value::as_array)
@@ -151,6 +155,7 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
             &["project", "agent", "secrets", "modes", "commands", "for"],
         ),
         "daemon.grant.revoke" | "daemon.decide" => copy(&mut detail, input, &["id", "approve", "scope"]),
+        "daemon.ssh.sign" => copy(&mut detail, input, &["client"]),
         "daemon.decide-remote" => {
             if let Some(answer) = input.get("answer") {
                 copy(&mut detail, answer, &["id", "approve", "scope", "device"]);
