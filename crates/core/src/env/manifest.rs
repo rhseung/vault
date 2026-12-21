@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::model::DEFAULT_VAULT;
+use crate::proxy::rules::{Proxy, ProxyError};
 use crate::registry::{Address, AgentPolicy};
 
 pub const FILE: &str = "vault.toml";
@@ -24,6 +25,8 @@ pub struct Manifest {
     // grant 제안은 사람이 승인하기 전까지 아무 힘이 없다. 형식은 grant 구현에서 정한다.
     #[serde(default)]
     pub grants: Vec<toml::Table>,
+    #[serde(default)]
+    pub proxy: Proxy,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -175,6 +178,8 @@ pub enum ManifestError {
     FromWithoutSealed(String),
     #[error("no profile `{0}`")]
     UnknownProfile(String),
+    #[error(transparent)]
+    Proxy(#[from] ProxyError),
 }
 
 impl Manifest {
@@ -193,6 +198,8 @@ impl Manifest {
             self.profiles.entry(name).or_default().env.extend(profile.env);
         }
         self.recipients.extend(local.recipients);
+        self.proxy.rules.extend(local.proxy.rules);
+        self.proxy.pass.extend(local.proxy.pass);
         self
     }
 
@@ -244,6 +251,9 @@ impl Manifest {
                 check_type(name, entry.kind(), &value.text())?;
             }
         }
+        self.proxy.check(|secret| {
+            self.env.contains_key(secret) || self.profiles.values().any(|p| p.env.contains_key(secret))
+        })?;
         Ok(())
     }
 }
@@ -357,6 +367,26 @@ A = { value = "x", colour = "red" }"#,
 OPENAI_API_KEY = { ref = "vault://personal/openai" }"#,
         )?);
         assert_eq!(manifest.missing(None)?.len(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn proxy_rules_name_secrets_in_env() -> Result<(), Box<dyn std::error::Error>> {
+        let good = r#"[env]
+STRIPE = { ref = "vault://dev/stripe/key", agent = "proxy" }
+
+[proxy]
+pass = ["api.anthropic.com"]
+
+[proxy.rules.stripe]
+secret = "STRIPE"
+host = "api.stripe.com"
+"#;
+        let manifest = Manifest::parse(good)?;
+        assert_eq!(manifest.proxy.rules["stripe"].format, "Bearer {}");
+        assert_eq!(manifest.proxy.pass, ["api.anthropic.com"]);
+        let bad = good.replace("secret = \"STRIPE\"", "secret = \"OTHER\"");
+        assert!(matches!(Manifest::parse(&bad), Err(ManifestError::Proxy(_))));
         Ok(())
     }
 }

@@ -26,6 +26,42 @@ export const OPS = [
     "summary": "List learned boxes, optionally for one site"
   },
   {
+    "access": "read",
+    "id": "autofill.universal-apps",
+    "kind": "query",
+    "summary": "List apps with remembered items and fill methods"
+  },
+  {
+    "access": "write",
+    "id": "autofill.universal-forget",
+    "kind": "action",
+    "summary": "Forget the items and fill method remembered for an app"
+  },
+  {
+    "access": "read",
+    "id": "autofill.universal-permission",
+    "kind": "query",
+    "summary": "Name the macOS privacy setting the autofill helper needs"
+  },
+  {
+    "access": "read",
+    "id": "autofill.universal-plan",
+    "kind": "query",
+    "summary": "Decide what to fill in the focused box of a Mac app and how"
+  },
+  {
+    "access": "write",
+    "id": "autofill.universal-result",
+    "kind": "action",
+    "summary": "Remember how a fill went in an app"
+  },
+  {
+    "access": "reveal",
+    "id": "autofill.universal-values",
+    "kind": "query",
+    "summary": "Give the Mac autofill helper the values to type"
+  },
+  {
     "access": "write",
     "id": "import.apply",
     "kind": "action",
