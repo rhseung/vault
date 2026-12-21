@@ -24,9 +24,7 @@ struct ItemColorButton: View {
     }
 
     private func icon(_ color: String?) -> some View {
-        ItemIcon(type: detail.type, title: detail.title, color: color)
-            .frame(width: 40, height: 40)
-            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.field, style: .continuous))
+        ItemIcon(type: detail.type, title: detail.title, color: color, size: .header)
     }
 }
 
@@ -36,7 +34,7 @@ struct ItemColorPalette: View {
     let current: String?
     let pick: (String?) -> Void
 
-    private static let columns = Array(repeating: GridItem(.fixed(28), spacing: Tokens.Space.grid * 2), count: 4)
+    private static let columns = Array(repeating: GridItem(.fixed(Tokens.Size.listIcon), spacing: Tokens.Space.grid * 2), count: 4)
 
     var body: some View {
         LazyVGrid(columns: Self.columns, spacing: Tokens.Space.grid * 2) {
@@ -45,8 +43,6 @@ struct ItemColorPalette: View {
                     pick(swatch.id)
                 } label: {
                     ItemIcon(type: type, title: title, color: swatch.id)
-                        .frame(width: 28, height: 28)
-                        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous))
                         .overlay {
                             if swatch.id == current {
                                 RoundedRectangle(cornerRadius: Tokens.Radius.listIcon + 3, style: .continuous)
