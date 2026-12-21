@@ -153,8 +153,6 @@ struct PaletteRowView: View {
     var body: some View {
         HStack(spacing: Tokens.Space.listItemHorizontal + 2) {
             icon
-                .frame(width: Tokens.Size.listIcon, height: Tokens.Size.listIcon)
-                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
                 Text(row.title)
                     .tokenFont(Tokens.Fonts.bodyStrong)
@@ -180,23 +178,10 @@ struct PaletteRowView: View {
         case .item:
             ItemIcon(type: row.type, title: row.title, color: row.color)
         case .code:
-            symbol("timer")
+            ItemIcon(symbol: "timer", color: row.color)
         case .field(_, let concealed):
-            symbol(concealed ? "key.horizontal" : "character.cursor.ibeam")
+            ItemIcon(symbol: concealed ? "key.horizontal" : "character.cursor.ibeam", color: row.color)
         }
-    }
-
-    private var swatch: ItemSwatch {
-        ItemSwatch.all.first { $0.id != nil && $0.id == row.color } ?? .sage
-    }
-
-    private func symbol(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(.token(swatch.glyph))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.token(swatch.background))
-            .accessibilityHidden(true)
     }
 
     @ViewBuilder private var trailing: some View {
