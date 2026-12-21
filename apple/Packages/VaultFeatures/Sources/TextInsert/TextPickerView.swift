@@ -121,12 +121,7 @@ public struct TextPickerView: View {
                     pick(item.item, field.id)
                 } label: {
                     ListRow(field.label, subtitle: field.concealed ? String(repeating: "•", count: 10) : nil) {
-                        Image(systemName: field.concealed ? "key.horizontal" : "character.cursor.ibeam")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.token(ItemSwatch.sage.glyph))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(.token(ItemSwatch.sage.background))
-                            .accessibilityHidden(true)
+                        ItemIcon(symbol: field.concealed ? "key.horizontal" : "character.cursor.ibeam", color: item.color)
                     }
                     .contentShape(Rectangle())
                 }
