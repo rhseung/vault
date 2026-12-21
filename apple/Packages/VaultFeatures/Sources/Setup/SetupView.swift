@@ -135,24 +135,11 @@ public struct SetupView: View {
         if let image = model.icon(bundleID: bundleID) {
             return AnyView(Image(nsImage: image).resizable().interpolation(.high).accessibilityHidden(true))
         }
-        return AnyView(
-            ItemIcon(type: "login", title: name)
-                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous))
-        )
+        return AnyView(ItemIcon(type: "login", title: name))
     }
 
     private func symbol(_ name: String) -> AnyView {
-        AnyView(
-            Image(systemName: name)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.token(ItemSwatch.sage.glyph))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(
-                    .token(ItemSwatch.sage.background),
-                    in: RoundedRectangle(cornerRadius: Tokens.Radius.listIcon, style: .continuous)
-                )
-                .accessibilityHidden(true)
-        )
+        AnyView(ItemIcon(symbol: name))
     }
 
     private func toggle(_ method: UnlockMethods, label: String) -> some View {
