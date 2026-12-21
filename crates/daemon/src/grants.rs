@@ -5,11 +5,15 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 use vault_core::grants::grant::{self, Grant, Use};
 use vault_core::model::Secret;
+use vault_core::proxy::fake::fake;
+use vault_core::proxy::rules::Proxy;
 use vault_core::refs::read::value;
 use vault_core::registry::{Address, AgentPolicy, Caller};
 use vault_core::wire::{ErrorCode, Response};
+use zeroize::Zeroizing;
 
 use crate::approvals::{Pending, hex_id};
+use crate::proxy::{self, Session};
 use crate::{Daemon, error, locked};
 
 #[derive(serde::Deserialize)]
@@ -32,6 +36,24 @@ struct Wanted {
     #[serde(default)]
     sealed: Option<String>,
     policy: AgentPolicy,
+}
+
+#[derive(serde::Deserialize)]
+struct ProxyInput {
+    project: String,
+    #[serde(default)]
+    command: Option<String>,
+    entries: Vec<Wanted>,
+    proxy: Proxy,
+}
+
+#[derive(Clone, Copy)]
+struct Access<'a> {
+    op: &'a str,
+    project: &'a str,
+    command: Option<&'a str>,
+    mode: AgentPolicy,
+    entries: &'a [Wanted],
 }
 
 #[derive(serde::Deserialize)]
@@ -102,8 +124,10 @@ impl Daemon {
             "grant.list" => Ok(json!({
                 "grants": self.grants.iter().filter(|g| g.is_active(now_ms)).collect::<Vec<_>>(),
             })),
-            "grant.revoke" => self.revoke_grant(input),
+            "grant.revoke" => self.revoke_grant(input, now_ms),
             "use" => self.use_secrets(input, caller, now_ms, seed),
+            "proxy.start" => self.start_proxy(input, caller, now_ms, seed),
+            "proxy.stop" => Ok(self.stop_proxy(input)),
             "request" => Ok(self.request(input, caller, now_ms, seed)),
             _ => return None,
         };
@@ -158,7 +182,7 @@ impl Daemon {
         Ok(json!(grant))
     }
 
-    fn revoke_grant(&mut self, input: &Value) -> Result<Value, Response> {
+    fn revoke_grant(&mut self, input: &Value, now_ms: u64) -> Result<Value, Response> {
         let id = input.get("id").and_then(Value::as_str).unwrap_or_default();
         let before = self.grants.len();
         self.grants.retain(|g| g.id != id);
@@ -167,6 +191,7 @@ impl Daemon {
         }
         self.save_grants()
             .map_err(|e| error(ErrorCode::Internal, &e.to_string()))?;
+        self.prune_proxy(now_ms);
         Ok(json!({ "revoked": id }))
     }
 
@@ -179,20 +204,60 @@ impl Daemon {
         seed: [u8; 16],
     ) -> Result<Value, Response> {
         let input: UseInput = parse(input)?;
+        if input.mode == AgentPolicy::Proxy {
+            return Err(error(
+                ErrorCode::Denied,
+                "proxy secrets stay inside vaultd; use `vault proxy run`",
+            ));
+        }
+        let access = Access {
+            op: "use",
+            project: &input.project,
+            command: input.command.as_deref(),
+            mode: input.mode,
+            entries: &input.entries,
+        };
+        self.check_grant(&access, caller, now_ms, seed)?;
+        self.resolve_values(&input.entries, now_ms).map(|values| {
+            let values: serde_json::Map<String, Value> = values
+                .iter()
+                .map(|(name, value)| (name.clone(), json!(value.expose())))
+                .collect();
+            if let Caller::Agent { name } = caller {
+                self.grants
+                    .retain(|g| !(g.once && &g.agent == name && g.project == input.project));
+            }
+            json!({ "values": values })
+        })
+    }
+
+    fn check_grant(
+        &mut self,
+        access: &Access<'_>,
+        caller: &Caller,
+        now_ms: u64,
+        seed: [u8; 16],
+    ) -> Result<(), Response> {
+        let Access {
+            op,
+            project,
+            command,
+            mode,
+            entries,
+        } = *access;
         if let Caller::Agent { name } = caller {
-            let outside: Vec<&str> = input
-                .entries
+            let outside: Vec<&str> = entries
                 .iter()
                 .filter(|e| {
                     !grant::allowed(
                         &self.grants,
                         &Use {
-                            project: &input.project,
+                            project,
                             agent: name,
                             secret: &e.name,
                             policy: e.policy,
-                            mode: input.mode,
-                            command: input.command.as_deref(),
+                            mode,
+                            command,
                         },
                         now_ms,
                     )
@@ -203,20 +268,20 @@ impl Daemon {
                 let names = outside.join(", ");
                 let secrets: Vec<String> = outside.iter().map(|s| (*s).to_owned()).collect();
                 let summary = object(&json!({
-                    "project": input.project,
+                    "project": project,
                     "secrets": secrets,
-                    "mode": input.mode,
-                    "command": input.command,
+                    "mode": mode,
+                    "command": command,
                 }));
                 let pending = Pending::Access {
-                    project: input.project.clone(),
+                    project: project.to_owned(),
                     secrets,
-                    mode: input.mode,
-                    command: input.command.clone(),
+                    mode,
+                    command: command.map(str::to_owned),
                 };
                 let id = self.ask(caller, pending, summary, now_ms, seed);
                 return Err(needs_approval(
-                    "use",
+                    op,
                     format!(
                         "{names} is outside this agent's grant; approve it in Vault, then wait with `vault approval wait {id}`"
                     ),
@@ -224,6 +289,10 @@ impl Daemon {
                 ));
             }
         }
+        Ok(())
+    }
+
+    fn resolve_values(&mut self, entries: &[Wanted], now_ms: u64) -> Result<Vec<(String, Secret)>, Response> {
         if self.is_unlocked() && now_ms.saturating_sub(self.last_used_ms) > self.idle_lock_ms {
             self.lock();
         }
@@ -231,8 +300,8 @@ impl Daemon {
             return Err(locked());
         }
         self.last_used_ms = now_ms;
-        let mut values = serde_json::Map::new();
-        for entry in &input.entries {
+        let mut values = Vec::new();
+        for entry in entries {
             let value = match (&entry.reference, &entry.sealed) {
                 (Some(reference), _) => self.lookup(reference)?,
                 (None, Some(armored)) => self.open_sealed(&entry.name, armored)?,
@@ -243,13 +312,9 @@ impl Daemon {
                     ));
                 }
             };
-            values.insert(entry.name.clone(), json!(value.expose()));
+            values.push((entry.name.clone(), value));
         }
-        if let Caller::Agent { name } = caller {
-            self.grants
-                .retain(|g| !(g.once && &g.agent == name && g.project == input.project));
-        }
-        Ok(json!({ "values": values }))
+        Ok(values)
     }
 
     fn lookup(&self, reference: &str) -> Result<Secret, Response> {
@@ -283,5 +348,118 @@ impl Daemon {
         };
         let id = self.ask(caller, pending, summary, now_ms, seed);
         json!({ "requested": true, "id": id })
+    }
+
+    // 진짜 값은 데몬 안의 프록시에만 넣고, 부른 쪽에는 가짜 값과 프록시 주소만 준다.
+    fn start_proxy(
+        &mut self,
+        input: &Value,
+        caller: &Caller,
+        now_ms: u64,
+        seed: [u8; 16],
+    ) -> Result<Value, Response> {
+        let input: ProxyInput = parse(input)?;
+        let wanted: Vec<&str> = input.proxy.secrets().collect();
+        let entries: Vec<Wanted> = input
+            .entries
+            .into_iter()
+            .filter(|e| wanted.contains(&e.name.as_str()))
+            .collect();
+        if let Some(missing) = wanted.iter().find(|w| !entries.iter().any(|e| e.name == **w)) {
+            return Err(error(
+                ErrorCode::Input,
+                &format!("proxy rule secret `{missing}` has no entry"),
+            ));
+        }
+        let access = Access {
+            op: "proxy.start",
+            project: &input.project,
+            command: input.command.as_deref(),
+            mode: AgentPolicy::Proxy,
+            entries: &entries,
+        };
+        self.check_grant(&access, caller, now_ms, seed)?;
+        let values = self.resolve_values(&entries, now_ms)?;
+        let mut secrets = Vec::new();
+        for (name, value) in values {
+            let real = Zeroizing::new(value.expose().to_owned());
+            let fake = loop {
+                let mut random = Zeroizing::new(vec![0u8; real.len().max(1)]);
+                getrandom::fill(&mut random).map_err(|e| error(ErrorCode::Internal, &e.to_string()))?;
+                let fake = fake(&real, &random);
+                if fake != *real {
+                    break fake;
+                }
+            };
+            let policy = entries
+                .iter()
+                .find(|e| e.name == name)
+                .map_or(AgentPolicy::Proxy, |e| e.policy);
+            secrets.push(proxy::Secret {
+                name,
+                policy,
+                fake,
+                real,
+            });
+        }
+        if self.proxy.is_none() {
+            let server = proxy::Server::start(proxy::Options::default())
+                .map_err(|e| error(ErrorCode::Internal, &format!("proxy did not start: {e}")))?;
+            self.proxy = Some(server);
+        }
+        let Some(server) = &self.proxy else {
+            return Err(error(ErrorCode::Internal, "proxy did not start"));
+        };
+        let mut token_bytes = [0u8; 24];
+        getrandom::fill(&mut token_bytes).map_err(|e| error(ErrorCode::Internal, &e.to_string()))?;
+        let token = token_bytes.iter().fold(String::new(), |mut out, b| {
+            use std::fmt::Write as _;
+            let _ = write!(out, "{b:02x}");
+            out
+        });
+        let fakes: serde_json::Map<String, Value> =
+            secrets.iter().map(|s| (s.name.clone(), json!(s.fake))).collect();
+        server.add(
+            token.clone(),
+            Session {
+                agent: match caller {
+                    Caller::Agent { name } => Some(name.clone()),
+                    Caller::Human => None,
+                },
+                project: input.project,
+                command: input.command,
+                proxy: input.proxy,
+                secrets,
+            },
+        );
+        Ok(json!({ "port": server.port, "token": token, "ca": server.ca_pem, "fakes": fakes }))
+    }
+
+    fn stop_proxy(&mut self, input: &Value) -> Value {
+        let token = input.get("token").and_then(Value::as_str).unwrap_or_default();
+        let stopped = self.proxy.as_ref().is_some_and(|p| p.remove(token));
+        json!({ "stopped": stopped })
+    }
+
+    // grant를 거두면 그 grant로 연 프록시 세션도 바로 닫는다.
+    pub(crate) fn prune_proxy(&self, now_ms: u64) {
+        let Some(server) = &self.proxy else { return };
+        server.retain(|session| {
+            let Some(agent) = &session.agent else { return true };
+            session.secrets.iter().all(|s| {
+                grant::allowed(
+                    &self.grants,
+                    &Use {
+                        project: &session.project,
+                        agent,
+                        secret: &s.name,
+                        policy: s.policy,
+                        mode: AgentPolicy::Proxy,
+                        command: session.command.as_deref(),
+                    },
+                    now_ms,
+                )
+            })
+        });
     }
 }
