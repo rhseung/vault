@@ -87,6 +87,25 @@ impl VaultKey {
         open(&self.0, &device_context(vault, device), sealed)
     }
 
+    pub fn seal_approval<R: TryCryptoRng + ?Sized>(
+        &self,
+        vault: &str,
+        approval: &str,
+        plaintext: &[u8],
+        rng: &mut R,
+    ) -> Result<Vec<u8>, CryptoError> {
+        seal(&self.0, &approval_context(vault, approval), plaintext, rng)
+    }
+
+    pub fn open_approval(
+        &self,
+        vault: &str,
+        approval: &str,
+        sealed: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
+        open(&self.0, &approval_context(vault, approval), sealed)
+    }
+
     // 항목을 다른 금고로 옮길 때 내용 암호문은 그대로 두고 항목 키만 새 금고 키로 다시 감싼다.
     pub fn rewrap_item_key<R: TryCryptoRng + ?Sized>(
         &self,
@@ -127,6 +146,14 @@ impl ItemKey {
             &self.0,
             &[ATTACHMENT_INFO.as_bytes(), b"/", attachment.as_bytes()],
         )
+    }
+}
+
+fn approval_context<'a>(vault: &'a str, approval: &'a str) -> Context<'a> {
+    Context {
+        vault,
+        record: approval,
+        kind: RecordKind::Approval,
     }
 }
 
