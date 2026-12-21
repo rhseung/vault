@@ -18,6 +18,7 @@ mod refs;
 mod schema;
 mod sealed;
 mod session;
+mod ssh;
 mod sudo;
 
 use std::io::{self, IsTerminal};
@@ -83,6 +84,7 @@ fn main() -> ExitCode {
         Some(("browser", sub)) => browser_command(sub),
         Some(("grant", sub)) => grant::command(sub).unwrap_or_else(refs::Failure::exit),
         Some(("proxy", sub)) => proxy_command(sub),
+        Some(("ssh", sub)) => ssh_command(sub),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(
@@ -153,6 +155,16 @@ fn proxy_command(matches: &clap::ArgMatches) -> ExitCode {
         .collect();
     let profile = project::profile(run.get_one::<String>("profile").map(String::as_str));
     proxy::run(&argv, run.get_flag("sandbox"), profile.as_deref()).unwrap_or_else(refs::Failure::exit)
+}
+
+fn ssh_command(matches: &clap::ArgMatches) -> ExitCode {
+    match matches.subcommand() {
+        Some(("agent", sub)) => ssh::agent(sub.get_one::<String>("socket").map(String::as_str)),
+        Some(("list", _)) => ssh::list(),
+        Some(("git-setup", sub)) => ssh::git_setup(arg(sub, "item"), sub.get_flag("local")),
+        _ => return output::fail("usage", "unknown ssh command", 2),
+    }
+    .unwrap_or_else(refs::Failure::exit)
 }
 
 fn arg<'a>(matches: &'a clap::ArgMatches, name: &str) -> &'a str {

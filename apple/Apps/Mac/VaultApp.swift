@@ -41,7 +41,7 @@ struct VaultApp: App {
 // 앱을 이루는 것들을 한곳에서 만든다. 잠금을 풀면 마지막 사본을 읽고 CloudKit 동기화를 시작한다.
 @MainActor
 final class AppServices {
-    static let appGroup = "group.me.rhseung.vault"
+    static let appGroup = Bundle.main.object(forInfoDictionaryKey: "VaultAppGroup") as? String ?? ""
     let model: ItemsModel
     let session: VaultSession
     let approvals = ApprovalsModel()
@@ -85,6 +85,7 @@ final class AppServices {
         // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
         let watcher = self.approvals
         Task { await watcher.watch() }
+        DaemonAgent.register()
     }
 }
 

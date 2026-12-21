@@ -33,6 +33,10 @@ run = [
 description = "Build VaultCoreFFI.xcframework and the Swift bindings for VaultKit"
 run = "scripts/build-vaultcore"
 
+[tasks.safari]
+description = "Build the Safari extension bundle the Mac app embeds"
+run = "pnpm --dir extension run build:safari"
+
 [tasks.gen]
 description = "Regenerate TypeScript registry types and design tokens"
 run = "cargo xtask gen"

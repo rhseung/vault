@@ -60,6 +60,14 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 webpki-roots = "1"
 time = "0.3"
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+signature = { version = "3", default-features = false }
+ssh-key = { version = "0.7", default-features = false, features = [
+  "std",
+  "ed25519",
+  "p256",
+  "p384",
+  "rsa",
+] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
