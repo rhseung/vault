@@ -279,6 +279,8 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
 | 앱 업데이트 후 갑자기 안 됨                     | 권한이 앱 서명에 묶여 있음      | 권한 상태를 표시하고 다시 켜는 버튼. 우리 헬퍼는 항상 같은 인증서로 서명 |
 | 터미널 `sudo`                                   | 일반 입력란이 아님              | 터미널 Automation 권한으로 입력, 또는 `vault` CLI의 sudo 도우미          |
 
+구현은 판단과 실행으로 나눈다. 판단은 코어 `autofill.universal-plan`이 한다(무엇을 채울지, 후보, 바로 채울지, 시도할 방법 순서). 앱별 기억(연결한 항목, 통한 방법, 실패한 방법)은 설정 레코드에 앱 하나당 필드 하나로 두어 기기 사이에 필드 단위로 합친다. 값은 `autofill.universal-values`(값 보기 권한, 승인 필요)로 받고, 결과는 `autofill.universal-result`로 남긴다. 실행(AX 읽기, 세 방법, 확인)은 헬퍼가 한다. 고르는 목록은 팔레트가 생기기 전까지 마우스 위치 메뉴로 띄우고, ⌥를 누른 채 고르면 그 앱에 기억한다. 터미널 `sudo`는 `vault sudo [--item <로그인>] -- <명령>`이 `sudo -A`와 `SUDO_ASKPASS`로 sudo에 연결된 로그인의 비밀번호를 넘긴다.
+
 1Password가 자주 실패하는 이유: 2026년 커뮤니티에 업데이트 후 빠른 검색창은 뜨는데 채워지지 않는다는 보고([스레드](https://www.1password.community/1password-at-home-31/universal-autofill-not-working-on-mac-apps-after-update-to-version-8-12-21-24622))와 Chromium 브라우저에서 못 채우는 버그([스레드](https://www.1password.community/discussions/1password/universal-autofill-and-quick-access-arent-working-in-chromium-browsers-like-chro/154560))가 있다. 근본 원인은 공개되지 않았다. (추측) 한 가지 방법에 의존하고 실패를 감지해 넘어가지 않는 것이 체감 실패의 큰 부분이다. 위 "확인 → 다음 방법 → 기억" 구조가 그 대책이다.
 
 권한(macOS 버전별 이름이 바뀜): 26 이하 '손쉬운 사용', 27.0~27.2 'Device Control and Data Access', 27.3 이상 'System and App Protection Override'. 터미널 채우기는 Automation 권한도 필요. 사용자가 제어 앱을 제한할 수 있으므로 권한이 일부만 있어도 동작하고 모자라는 앱을 안내한다. 샌드박스 밖 헬퍼로 만든다. FileVault·잠금 화면 자체는 범위 밖이다.
@@ -314,10 +316,10 @@ watchOS에는 자격 증명 제공자 확장이 없어 다른 앱에 값을 채�
 자세한 설계는 [developer-secrets.md](developer-secrets.md). 원칙: 코드와 에이전트는 시크릿을 참조로만 알고, 실제 값은 실행되는 프로세스 안에만 들어간다. 값이 파일, 셸 기록, AI 모델의 문맥에 남지 않는다.
 
 - 시크릿 참조 `vault://<금고>/<아이템>/<필드>`는 평문으로 커밋해도 안전하다.
-- CLI `vault`: `read`, `run`, `inject`, `item`, `set`, `env`, `grant`, `mcp`, `proxy`, `generate`, `ssh-agent`, `plugin`.
+- CLI `vault`: `read`, `run`, `inject`, `item`, `set`, `env`, `grant`, `mcp`, `proxy`, `generate`, `ssh`, `plugin`.
 - 프로젝트 시크릿: `vault.toml`을 커밋하고 `.env`는 디스크에서 없앤다.
 - 에이전트: 미리 준 grant 안에서는 Touch ID 없이 쓰되 값은 보지 못한다. 없는 키는 `request_secret`으로 사람 기기에 입력 창을 띄운다.
-- SSH 에이전트와 Git 서명: 저장된 SSH 키로 `ssh-agent` 소켓을 열고 Touch ID로 승인한다. 개인키는 디스크에 내려가지 않는다.
+- SSH 에이전트와 Git 서명: `vault ssh agent`가 저장된 SSH 키로 에이전트 소켓을 열고, 서명마다 Vault 승인(Touch ID)을 받는다. 승인 창에서 "한동안 묻지 않기"를 고르면 그 키는 정한 시간(기본 1시간) 동안 묻지 않고, 잠그면 다시 묻는다. 개인키는 vaultd 밖으로 나가지 않는다. `vault ssh git-setup`은 Git의 `gpg.format = ssh`와 `user.signingkey = key::<공개키>`를 설정해 커밋 서명도 이 에이전트로 한다. 개인키는 암호를 푼 OpenSSH 형식으로 저장한다. RSA는 `rsa-sha2-256`·`rsa-sha2-512`로만 서명한다.
 - SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제공한다.
 - 웹 로그인 대행: 브라우저 에이전트가 로그인 화면에 오면 Vault가 직접 채우고, 에이전트는 값을 받지 않는다(1Password for Claude, 2026-08과 같은 기능).
 - 평문 시크릿 탐지: 홈 폴더의 `.env`, `~/.ssh`의 암호 없는 키를 찾아 Vault로 옮기라고 안내한다.
