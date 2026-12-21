@@ -68,6 +68,18 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(
+            Command::new("sudo")
+                .about("Run a command with sudo, typing the Mac password from the login linked to sudo")
+                .arg(Arg::new("item").long("item").value_name("ITEM").help("Link this login to sudo first"))
+                .arg(
+                    Arg::new("command")
+                        .required(true)
+                        .num_args(1..)
+                        .last(true)
+                        .value_name("COMMAND"),
+                ),
+        )
+        .subcommand(
             Command::new("inject")
                 .about("Fill {{ vault://... }} slots in a template")
                 .arg(Arg::new("in").short('i').long("in"))
