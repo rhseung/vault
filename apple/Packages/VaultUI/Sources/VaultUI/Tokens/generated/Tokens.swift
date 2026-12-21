@@ -81,6 +81,7 @@ public enum Tokens {
 
     public enum Size {
         public static let control: Double = 28
+        public static let headerIcon: Double = 40
         public static let largeTypeCell: Double = 40
         public static let listIcon: Double = 26
         public static let lockField: Double = 36
@@ -100,6 +101,7 @@ public enum Tokens {
     public enum Radius {
         public static let card: Double = 12
         public static let field: Double = 8
+        public static let headerIcon: Double = 8
         public static let listIcon: Double = 5
         public static let listItem: Double = 12
         public static let menuItem: Double = 6
