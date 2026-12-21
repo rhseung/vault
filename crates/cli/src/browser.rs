@@ -113,6 +113,19 @@ impl Browser {
         relative.map(|relative| home.join(relative))
     }
 
+    // 다른 앱이 매니페스트를 깔면서 브라우저 폴더만 만들어 두는 경우가 있어, 브라우저가 직접 쓰는 파일로 판단한다.
+    fn installed(&self, home: &Path) -> bool {
+        match self.family {
+            Family::Chromium => self
+                .profile(home)
+                .is_some_and(|profile| profile.join("Local State").is_file()),
+            Family::Firefox if cfg!(target_os = "macos") => home
+                .join("Library/Application Support/Firefox/profiles.ini")
+                .is_file(),
+            Family::Firefox => home.join(".mozilla/firefox/profiles.ini").is_file(),
+        }
+    }
+
     fn manifest_path(&self, home: &Path, host: &str) -> Option<PathBuf> {
         let folder = match self.family {
             Family::Chromium => "NativeMessagingHosts",
@@ -161,7 +174,7 @@ fn chosen<'a>(names: &[&str], home: &Path) -> Result<Vec<&'a Browser>, String> {
     if names.is_empty() {
         return Ok(BROWSERS
             .iter()
-            .filter(|browser| browser.profile(home).is_some_and(|profile| profile.is_dir()))
+            .filter(|browser| browser.installed(home))
             .collect());
     }
     names
@@ -250,7 +263,6 @@ pub fn status() -> ExitCode {
     let browsers: Vec<Value> = BROWSERS
         .iter()
         .filter_map(|browser| {
-            let profile = browser.profile(&home)?;
             let path = browser.manifest_path(&home, &identity.host)?;
             let host = fs::read_to_string(&path)
                 .ok()
@@ -258,7 +270,7 @@ pub fn status() -> ExitCode {
                 .and_then(|manifest| manifest.get("path").and_then(Value::as_str).map(PathBuf::from));
             Some(json!({
                 "browser": browser.id,
-                "present": profile.is_dir(),
+                "present": browser.installed(&home),
                 "registered": host.is_some(),
                 "host_exists": host.as_deref().is_some_and(Path::is_file),
             }))
@@ -312,8 +324,12 @@ mod tests {
     #[test]
     fn installs_only_for_browsers_that_exist() {
         let home = std::env::temp_dir().join(format!("vault-browser-{}", std::process::id()));
-        let _ = fs::create_dir_all(home.join(".config/chromium"));
-        let _ = fs::create_dir_all(home.join("Library/Application Support/Chromium"));
+        for profile in [".config/chromium", "Library/Application Support/Chromium"] {
+            let _ = fs::create_dir_all(home.join(profile));
+            let _ = fs::write(home.join(profile).join("Local State"), "{}");
+        }
+        let _ = fs::create_dir_all(home.join(".config/vivaldi/NativeMessagingHosts"));
+        let _ = fs::create_dir_all(home.join("Library/Application Support/Vivaldi/NativeMessagingHosts"));
         let found: Vec<_> = chosen(&[], &home)
             .unwrap_or_default()
             .iter()
