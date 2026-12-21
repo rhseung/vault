@@ -96,6 +96,19 @@ public final class VaultEngine: @unchecked Sendable {
         try core.unlockWithDeviceCopy(copy: copy)
     }
 
+    public func vaultName() throws -> String {
+        try core.vaultName()
+    }
+
+    // 맥의 승인 요청(daemon.remote-records의 레코드 하나)을 금고 키로 봉인한다.
+    public func sealApproval(_ recordJSON: String) throws -> Data {
+        try core.sealApproval(recordJson: recordJSON)
+    }
+
+    public func openApproval(id: String, sealed: Data) throws -> String {
+        try core.openApproval(id: id, sealed: sealed)
+    }
+
     public func lock() throws {
         try core.lock()
     }
