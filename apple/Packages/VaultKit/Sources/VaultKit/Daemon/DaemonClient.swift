@@ -5,7 +5,7 @@ import Foundation
 public enum DaemonError: Error, Equatable {
     case unavailable
     case failed(code: String, message: String)
-    case needsApproval(String)
+    case needsApproval(message: String, id: String?)
     case malformed
 }
 
@@ -34,9 +34,28 @@ public struct DaemonClient: Sendable {
             throw DaemonError.failed(code: error["code"]?.string ?? "", message: error["message"]?.string ?? "")
         }
         if let pending = response["needs-approval"] {
-            throw DaemonError.needsApproval(pending["message"]?.string ?? "")
+            throw DaemonError.needsApproval(message: pending["message"]?.string ?? "", id: pending["id"]?.string)
         }
         throw DaemonError.malformed
+    }
+
+    // 승인이 필요하면 맥의 승인 패널에서 답이 올 때까지 기다렸다가 승인된 결과를 돌려준다.
+    public func callApproved(_ op: String, input: JSONValue = .object([:]), timeout: Duration = .seconds(120)) async throws -> JSONValue {
+        do {
+            return try call(op, input: input)
+        } catch DaemonError.needsApproval(let message, let id) {
+            guard let id else { throw DaemonError.needsApproval(message: message, id: nil) }
+            let deadline = ContinuousClock.now + timeout
+            while ContinuousClock.now < deadline {
+                let answer = try call("daemon.approval", input: .object(["id": .string(id)]))
+                switch answer["status"]?.string {
+                case "approved": return answer["result"] ?? .null
+                case "pending": try await Task.sleep(for: .milliseconds(500))
+                default: throw DaemonError.failed(code: "denied", message: "the request was not approved")
+                }
+            }
+            throw DaemonError.needsApproval(message: message, id: id)
+        }
     }
 
     public func relay(_ line: Data) throws -> Data {
