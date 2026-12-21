@@ -113,7 +113,9 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 | `vault lease ls` / `revoke`                                               | 단기 토큰 장부                                                                              | 3        |
 | `vault audit`                                                             | 접근 기록(값은 기록 안 함)                                                                  | 1        |
 | `vault generate --rules "..."`                                            | 비밀번호 생성(앱과 같은 생성기)                                                             | 1        |
-| `vault ssh-agent`                                                         | SSH 키 아이템을 에이전트 소켓으로, 서명마다(또는 세션당) Touch ID. Git 커밋 서명            | 2        |
+| `vault ssh agent [--socket 경로]`                                         | SSH 키 아이템을 에이전트 소켓(`~/.vault/ssh-agent.sock`)으로. 서명마다 Vault 승인           | 2        |
+| `vault ssh list`                                                          | SSH 키 아이템과 공개키                                                                      | 2        |
+| `vault ssh git-setup <아이템> [--local]`                                  | Git이 이 키로 커밋·태그를 서명하게 설정(`key::` 공개키 + 에이전트)                          | 2        |
 | `vault plugin add / ls / link`                                            | provider·lease·셸 플러그인 관리                                                             | 3        |
 | `vault doctor`                                                            | 데몬, iCloud, 플러그인, 권한 점검                                                           | 1        |
 | `vault cli search`, `vault schema`, `vault commands --json`, `vault docs` | 에이전트용 자기 설명(4.1)                                                                   | 1        |

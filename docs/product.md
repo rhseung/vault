@@ -310,10 +310,10 @@ watchOS에는 자격 증명 제공자 확장이 없어 다른 앱에 값을 채�
 자세한 설계는 [developer-secrets.md](developer-secrets.md). 원칙: 코드와 에이전트는 시크릿을 참조로만 알고, 실제 값은 실행되는 프로세스 안에만 들어간다. 값이 파일, 셸 기록, AI 모델의 문맥에 남지 않는다.
 
 - 시크릿 참조 `vault://<금고>/<아이템>/<필드>`는 평문으로 커밋해도 안전하다.
-- CLI `vault`: `read`, `run`, `inject`, `item`, `set`, `env`, `grant`, `mcp`, `proxy`, `generate`, `ssh-agent`, `plugin`.
+- CLI `vault`: `read`, `run`, `inject`, `item`, `set`, `env`, `grant`, `mcp`, `proxy`, `generate`, `ssh`, `plugin`.
 - 프로젝트 시크릿: `vault.toml`을 커밋하고 `.env`는 디스크에서 없앤다.
 - 에이전트: 미리 준 grant 안에서는 Touch ID 없이 쓰되 값은 보지 못한다. 없는 키는 `request_secret`으로 사람 기기에 입력 창을 띄운다.
-- SSH 에이전트와 Git 서명: 저장된 SSH 키로 `ssh-agent` 소켓을 열고 Touch ID로 승인한다. 개인키는 디스크에 내려가지 않는다.
+- SSH 에이전트와 Git 서명: `vault ssh agent`가 저장된 SSH 키로 에이전트 소켓을 열고, 서명마다 Vault 승인(Touch ID)을 받는다. 승인 창에서 "한동안 묻지 않기"를 고르면 그 키는 정한 시간(기본 1시간) 동안 묻지 않고, 잠그면 다시 묻는다. 개인키는 vaultd 밖으로 나가지 않는다. `vault ssh git-setup`은 Git의 `gpg.format = ssh`와 `user.signingkey = key::<공개키>`를 설정해 커밋 서명도 이 에이전트로 한다. 개인키는 암호를 푼 OpenSSH 형식으로 저장한다. RSA는 `rsa-sha2-256`·`rsa-sha2-512`로만 서명한다.
 - SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제공한다.
 - 웹 로그인 대행: 브라우저 에이전트가 로그인 화면에 오면 Vault가 직접 채우고, 에이전트는 값을 받지 않는다(1Password for Claude, 2026-08과 같은 기능).
 - 평문 시크릿 탐지: 홈 폴더의 `.env`, `~/.ssh`의 암호 없는 키를 찾아 Vault로 옮기라고 안내한다.

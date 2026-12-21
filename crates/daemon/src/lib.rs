@@ -25,6 +25,7 @@ mod peer;
 mod proxy;
 mod rng;
 mod sealed;
+mod ssh;
 
 use rng::OsRng;
 
@@ -51,6 +52,8 @@ pub struct Daemon {
     last_used_ms: u64,
     idle_lock_ms: u64,
     proxy: Option<proxy::Server>,
+    // 사람이 "한동안 묻지 않기"로 허락한 SSH 키 항목과 그 끝 시각.
+    ssh_allowed: BTreeMap<String, u64>,
 }
 
 impl Daemon {
@@ -74,6 +77,7 @@ impl Daemon {
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
             proxy: None,
+            ssh_allowed: BTreeMap::new(),
         }
     }
 
@@ -93,6 +97,7 @@ impl Daemon {
         if let Some(proxy) = &self.proxy {
             proxy.clear();
         }
+        self.ssh_allowed.clear();
         if self.keys.take().is_some() {
             self.revision += 1;
         }
@@ -225,6 +230,9 @@ impl Daemon {
             return response;
         }
         if let Some(response) = self.approval_control(op, &input, caller, now_ms, seed) {
+            return response;
+        }
+        if let Some(response) = self.ssh_control(op, &input, caller, now_ms, seed) {
             return response;
         }
         if matches!(caller, Caller::Agent { .. }) && matches!(op, "unlock" | "lock" | "changes") {
