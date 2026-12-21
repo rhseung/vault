@@ -133,7 +133,7 @@ Argon2id는 사람이 고른 비밀이 생길 때만 쓴다. 지금 설계에서
 2. 루트 키로 KeyBundle을 풀어 금고 키를 얻는다.
 3. 금고 키 묶음을 기기의 Secure Enclave P-256 키로 감싸 로컬 키체인(`ThisDeviceOnly`)에 두고 접근 제어 `.biometryCurrentSet`(또는 `.userPresence`로 기기 암호 허용)을 건다.
 4. 이후 잠금 해제는 Face ID, Touch ID, 기기 암호 중 하나다. 앱과 자동완성 확장은 App Group과 공유 키체인 그룹으로 같은 캐시와 키에 접근한다.
-5. 봉인된 KeyBundle은 CloudKit 개인 DB 기본 존의 `KeyBundle` 레코드(이름 `keybundle`) 하나다. 기기는 받은 것을 App Group 폴더에 `KeyBundle.sealed`로 두고, 금고 키를 바꾸면 둘 다 덮어쓰고 사본도 새로 만든다.
+5. 봉인된 KeyBundle은 CloudKit 개인 DB 기본 존의 `KeyBundle` 레코드(이름 `keybundle`) 하나다. 기기는 받은 것을 App Group 폴더에 `KeyBundle.sealed`로 두고(맥은 프로필 허가 없이 열리는 팀 ID 접두사 그룹 `355BQ3ZQBM.me.rhseung.vault`, iOS는 `group.me.rhseung.vault`), 금고 키를 바꾸면 둘 다 덮어쓰고 사본도 새로 만든다.
 
 구현(`VaultSession`): 사본이 있으면 생체 인증으로만 연다. 이때 인증을 취소하면 거기서 멈추고 루트 키 경로로 넘어가지 않는다(넘어가면 생체 인증을 건너뛰게 된다). 사본이 없을 때만 루트 키로 연다. 루트 키도 KeyBundle도 없으면 새 계정을 자동으로 만들지 않고 "새 금고 만들기"를 보인다. 새 기기에서 키체인 동기화가 늦게 오는 동안 다른 계정이 생기는 것을 막기 위해서다. 맥의 사본은 `.userPresence`로 감싸 Touch ID, Apple Watch, 기기 암호로 열린다.
 
@@ -309,7 +309,7 @@ Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 �
 ### 6.3 푸시와 승인
 
 - CloudKit 구독의 무음 푸시가 "바뀐 게 있다"만 알리고, 기기가 가져온다. 우리 APNs 서버는 없다.
-- 에이전트·CLI 승인: 맥의 `vaultd`가 `Approval` 레코드를 쓰면 아이폰과 워치가 푸시를 받고, 계정 서명키로 서명한 응답 레코드를 쓴다. `vaultd`는 서명을 확인한 뒤 진행한다. (추측) CloudKit 푸시는 수 초 지연될 수 있어, 맥 앞에 있으면 맥 Touch ID가 먼저 뜬다.
+- 에이전트·CLI 승인: 맥에서 15초 안에 답이 없으면 맥 앱이 `vaultd`의 대기 요청(`daemon.remote-records`, 값 없이 이름만)을 금고 키로 봉인해 `Approval` 레코드로 올린다. 아이폰과 워치는 푸시를 받아 열어 보고, 같은 레코드의 `answer`에 **기기 서명 키**(기기 목록의 Ed25519 공개키, 비밀 반쪽은 그 기기 키체인)로 서명한 답을 쓴다. 서명은 승인 id, 답, 범위, 기간, 기기, 시각을 묶는다. 맥 앱은 답을 믿지 않고 `daemon.decide-remote`로 넘기며, `vaultd`가 기기 키로 서명과 10분 시효를 확인한 뒤 진행한다. 같은 답을 다시 보내도 요청이 이미 끝나 거절된다. 계정 서명키 대신 기기 키를 쓰는 것은 어느 기기가 승인했는지 남기고 잃어버린 기기를 목록에서 빼면 바로 승인하지 못하게 하려는 것이다. `vaultd`는 잠겨 있어도 마지막으로 풀렸을 때의 승인 기기 공개키로 확인한다. (추측) CloudKit 푸시는 수 초 지연될 수 있다.
 
 ### 6.4 가족·팀 공유
 

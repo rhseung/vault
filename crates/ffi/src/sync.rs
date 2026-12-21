@@ -3,6 +3,7 @@ use vault_core::crypto::{AccountKeys, KeyBundle, RootKey, VaultKey};
 use vault_core::model::{Device, Effect, Item, ItemId};
 use vault_core::sync::receive::{ReceiveError, receive};
 use vault_core::sync::record::{DeviceRecord, ItemRecord};
+use vault_core::sync::remote_approval::ApprovalRecord;
 use vault_core::sync::rotate::rotate_vault_key;
 
 use crate::{Core, CoreError};
@@ -242,6 +243,28 @@ impl Core {
             DeviceRecord::seal(vault, key, device, &mut OsRng).map_err(|e| CoreError::Op(e.to_string()))
         })
         .map(|record| record.sealed)
+    }
+
+    /// # Errors
+    /// Locked, or the JSON is not an approval record from `daemon.remote-records`.
+    pub fn seal_approval(&self, record_json: &str) -> Result<Vec<u8>, CoreError> {
+        let record: ApprovalRecord = serde_json::from_str(record_json).map_err(|_| CoreError::InputJson)?;
+        let state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
+        self.with_vault_key(state.vault(), |vault, key| {
+            record
+                .seal(vault, key, &mut OsRng)
+                .map_err(|e| CoreError::Op(e.to_string()))
+        })
+    }
+
+    /// # Errors
+    /// Locked, or the record does not open with this vault key.
+    pub fn open_approval(&self, id: &str, sealed: &[u8]) -> Result<String, CoreError> {
+        let state = self.state.lock().map_err(|_| CoreError::Poisoned)?;
+        let record = self.with_vault_key(state.vault(), |vault, key| {
+            ApprovalRecord::open(vault, id, key, sealed).map_err(|e| CoreError::Op(e.to_string()))
+        })?;
+        serde_json::to_string(&record).map_err(|_| CoreError::Op("could not encode the record".into()))
     }
 
     /// # Errors
