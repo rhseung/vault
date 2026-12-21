@@ -1,14 +1,52 @@
 import SwiftUI
 
 public struct ItemIcon: View {
-    let type: String
-    let title: String
-    let color: String?
+    public enum Size: Sendable {
+        case list
+        case header
 
-    public init(type: String, title: String, color: String? = nil) {
-        self.type = type
-        self.title = title
+        var side: Double {
+            switch self {
+            case .list: Tokens.Size.listIcon
+            case .header: Tokens.Size.headerIcon
+            }
+        }
+
+        var radius: Double {
+            switch self {
+            case .list: Tokens.Radius.listIcon
+            case .header: Tokens.Radius.headerIcon
+            }
+        }
+
+        var glyph: Double {
+            switch self {
+            case .list: 12
+            case .header: 18
+            }
+        }
+    }
+
+    private enum Face {
+        case letter(String)
+        case symbol(String)
+    }
+
+    private let face: Face
+    private let color: String?
+    private let size: Size
+
+    public init(type: String, title: String, color: String? = nil, size: Size = .list) {
+        let letter = title.isEmpty ? "?" : String(title.prefix(1)).uppercased()
+        self.face = type == "login" ? .letter(letter) : .symbol(Self.systemImage(type))
         self.color = color
+        self.size = size
+    }
+
+    public init(symbol: String, color: String? = nil, size: Size = .list) {
+        self.face = .symbol(symbol)
+        self.color = color
+        self.size = size
     }
 
     private var swatch: ItemSwatch {
@@ -18,21 +56,25 @@ public struct ItemIcon: View {
         return .sage
     }
 
+    // 모양은 아이콘이 직접 그린다. 부르는 쪽이 따로 자르면 화면마다 반경이 달라진다.
     public var body: some View {
-        if type == "login" {
-            MonogramIcon(
-                title.isEmpty ? "?" : title,
-                background: .token(swatch.background),
-                foreground: .token(swatch.glyph)
-            )
-        } else {
-            Image(systemName: Self.systemImage(type))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.token(swatch.glyph))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.token(swatch.background))
-                .accessibilityHidden(true)
+        Group {
+            switch face {
+            case .letter(let letter):
+                if size == .list {
+                    Text(letter).tokenFont(Tokens.Fonts.bodyStrong)
+                } else {
+                    Text(letter).font(.system(size: 17, weight: .semibold))
+                }
+            case .symbol(let name):
+                Image(systemName: name)
+                    .font(.system(size: size.glyph, weight: .medium))
+            }
         }
+        .foregroundStyle(.token(swatch.glyph))
+        .frame(width: size.side, height: size.side)
+        .background(.token(swatch.background), in: RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+        .accessibilityHidden(true)
     }
 
     private static let symbols: [String: String] = [

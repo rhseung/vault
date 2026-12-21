@@ -85,6 +85,7 @@
   --space-section-gap: 18px;
   --space-toolbar: 44px;
   --size-control: 28px;
+  --size-header-icon: 40px;
   --size-large-type-cell: 40px;
   --size-list-icon: 26px;
   --size-lock-field: 36px;
@@ -101,6 +102,7 @@
   --size-window-width: 960px;
   --radius-card: 12px;
   --radius-field: 8px;
+  --radius-header-icon: 8px;
   --radius-list-icon: 5px;
   --radius-list-item: 12px;
   --radius-menu-item: 6px;
