@@ -334,3 +334,55 @@ mod tests {
         ));
     }
 }
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DeviceSigningKey {
+    // 이 기기 키체인에만 둔다.
+    pub secret: Vec<u8>,
+    pub public: Vec<u8>,
+}
+
+// 아이폰·워치가 맥의 승인 요청에 답할 때 쓰는 기기 서명 키(architecture.md 6.3).
+/// # Errors
+/// The system has no randomness.
+#[uniffi::export]
+pub fn new_device_signing_key() -> Result<DeviceSigningKey, CoreError> {
+    let mut entropy = zeroize::Zeroizing::new([0u8; 32]);
+    getrandom::fill(entropy.as_mut()).map_err(|_| CoreError::Op("no randomness".into()))?;
+    let (secret, public) = vault_core::sync::remote_approval::device_key(&entropy);
+    Ok(DeviceSigningKey {
+        secret: secret.to_vec(),
+        public: public.to_vec(),
+    })
+}
+
+/// # Errors
+/// The key is not 32 bytes.
+#[uniffi::export]
+pub fn sign_approval(
+    secret: Vec<u8>,
+    id: &str,
+    approve: bool,
+    scope: &str,
+    // 비우면 기간 없음
+    duration: &str,
+    device: &str,
+    decided_ms: u64,
+) -> Result<String, CoreError> {
+    let secret = zeroize::Zeroizing::new(secret);
+    let key: [u8; 32] = secret
+        .as_slice()
+        .try_into()
+        .map_err(|_| CoreError::Op("signing key must be 32 bytes".into()))?;
+    let key = zeroize::Zeroizing::new(key);
+    let answer = vault_core::sync::remote_approval::RemoteAnswer::sign(
+        id,
+        approve,
+        scope,
+        (!duration.is_empty()).then_some(duration),
+        device,
+        decided_ms,
+        &key,
+    );
+    serde_json::to_string(&answer).map_err(|_| CoreError::Op("could not encode the answer".into()))
+}
