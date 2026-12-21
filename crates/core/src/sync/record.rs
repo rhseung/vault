@@ -67,7 +67,8 @@ impl RecordType {
 
     pub fn fields(self) -> &'static [RecordField] {
         match self {
-            Self::KeyBundle | Self::RecoverySlot | Self::Device | Self::Approval => SEALED,
+            Self::KeyBundle | Self::RecoverySlot | Self::Device => SEALED,
+            Self::Approval => APPROVAL,
             Self::Account => ACCOUNT,
             Self::Item => ITEM,
             Self::Attachment => ATTACHMENT,
@@ -77,6 +78,12 @@ impl RecordType {
 }
 
 const SEALED: &[RecordField] = &[field("layout", FieldType::Int), field("sealed", FieldType::Bytes)];
+// 맥이 봉인한 요청을 올리고, 아이폰·워치가 같은 레코드의 answer에 기기 키로 서명한 답(JSON)을 쓴다.
+const APPROVAL: &[RecordField] = &[
+    field("layout", FieldType::Int),
+    field("sealed", FieldType::Bytes),
+    field("answer", FieldType::Bytes),
+];
 const ACCOUNT: &[RecordField] = &[
     field("exchangeKey", FieldType::Bytes),
     field("signingKey", FieldType::Bytes),

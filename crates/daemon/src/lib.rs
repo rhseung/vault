@@ -22,6 +22,7 @@ mod approvals;
 mod audit;
 mod grants;
 mod peer;
+mod proxy;
 mod rng;
 mod sealed;
 mod ssh;
@@ -47,9 +48,12 @@ pub struct Daemon {
     grants: Vec<Grant>,
     grants_file: Option<PathBuf>,
     approvals: Vec<approvals::Approval>,
+    // 잠겨 있어도 아이폰·워치 답을 확인하도록 마지막으로 풀었을 때의 공개 키를 들고 있다. 비밀은 아니다.
+    approvers: Vec<vault_core::sync::remote_approval::Approver>,
     audit: audit::Audit,
     last_used_ms: u64,
     idle_lock_ms: u64,
+    proxy: Option<proxy::Server>,
     // 사람이 "한동안 묻지 않기"로 허락한 SSH 키 항목과 그 끝 시각.
     ssh_allowed: BTreeMap<String, u64>,
 }
@@ -71,9 +75,11 @@ impl Daemon {
             grants: Vec::new(),
             grants_file: None,
             approvals: Vec::new(),
+            approvers: Vec::new(),
             audit: audit::Audit::default(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
+            proxy: None,
             ssh_allowed: BTreeMap::new(),
         }
     }
@@ -91,6 +97,9 @@ impl Daemon {
     // 잠그면 키와 평문을 버린다. 아직 앱이 가져가지 않은 변경은 봉인해서 들고 있다가 다음 `daemon.changes`로 넘긴다.
     pub fn lock(&mut self) {
         self.seal_changes();
+        if let Some(proxy) = &self.proxy {
+            proxy.clear();
+        }
         self.ssh_allowed.clear();
         if self.keys.take().is_some() {
             self.revision += 1;
@@ -334,6 +343,7 @@ impl Daemon {
             }
         }
         let count = state.items().count();
+        self.approvers = vault_core::sync::remote_approval::approvers(state.devices());
         self.state = state;
         self.records = records;
         self.keys = Some(keys);

@@ -7,7 +7,7 @@ shift
 # macOS의 bash 3.2에는 mapfile이 없어 while 루프로 읽는다.
 files=()
 if [ "$#" -eq 0 ]; then
-  while IFS= read -r file; do files+=("$file"); done < <(find apple -name '*.swift' -not -path '*/.build/*' -not -path '*/generated/*')
+  while IFS= read -r file; do files+=("$file"); done < <(find apple sdk/swift -name '*.swift' -not -path '*/.build/*' -not -path '*/generated/*')
 else
   files=("$@")
 fi

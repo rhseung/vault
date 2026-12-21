@@ -33,6 +33,7 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(grant_command())
+        .subcommand(proxy_command())
         .subcommand(ssh_command())
         .subcommand(browser_command())
         .subcommand(
@@ -58,6 +59,18 @@ pub fn command() -> Command {
                 .about("Run a command with vault:// environment variables resolved, masking their values in its output")
                 .arg(Arg::new("no-masking").long("no-masking").action(ArgAction::SetTrue))
                 .arg(Arg::new("profile").short('p').long("profile"))
+                .arg(
+                    Arg::new("command")
+                        .required(true)
+                        .num_args(1..)
+                        .last(true)
+                        .value_name("COMMAND"),
+                ),
+        )
+        .subcommand(
+            Command::new("sudo")
+                .about("Run a command with sudo, typing the Mac password from the login linked to sudo")
+                .arg(Arg::new("item").long("item").value_name("ITEM").help("Link this login to sudo first"))
                 .arg(
                     Arg::new("command")
                         .required(true)
@@ -486,6 +499,30 @@ fn browser_command() -> Command {
                 .arg(browsers()),
         )
         .subcommand(Command::new("status").about("Show which browsers can reach the Vault app"))
+}
+
+fn proxy_command() -> Command {
+    Command::new("proxy")
+        .about("Run an agent with fake values; vaultd swaps in the real ones on allowed hosts")
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("run")
+                .about("Run a command behind the injection proxy from vault.toml [proxy]")
+                .arg(
+                    Arg::new("sandbox")
+                        .long("sandbox")
+                        .help("macOS: block other network and private folders with sandbox-exec")
+                        .action(ArgAction::SetTrue),
+                )
+                .arg(Arg::new("profile").short('p').long("profile"))
+                .arg(
+                    Arg::new("command")
+                        .required(true)
+                        .num_args(1..)
+                        .last(true)
+                        .value_name("COMMAND"),
+                ),
+        )
 }
 
 fn ssh_command() -> Command {

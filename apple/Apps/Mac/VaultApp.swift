@@ -47,7 +47,7 @@ struct VaultApp: App {
 // 앱을 이루는 것들을 한곳에서 만든다. 잠금을 풀면 마지막 사본을 읽고 CloudKit 동기화를 시작한다.
 @MainActor
 final class AppServices {
-    static let appGroup = "group.me.rhseung.vault"
+    static let appGroup = Bundle.main.object(forInfoDictionaryKey: "VaultAppGroup") as? String ?? ""
     let model: ItemsModel
     let session: VaultSession
     let approvals = ApprovalsModel()
@@ -56,6 +56,7 @@ final class AppServices {
     private let syncBox: SyncBox
 
     init() {
+        AutofillHelperItem.register()
         let engine = VaultEngine(device: DeviceName.current)
         let directory =
             FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
@@ -86,11 +87,13 @@ final class AppServices {
                 box.sync = started
                 await started?.start()
                 await started?.loadCache()
+                box.startRelay(engine: engine)
             }
         )
         // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
         let watcher = self.approvals
         Task { await watcher.watch() }
+        DaemonAgent.register()
     }
 }
 
@@ -110,6 +113,24 @@ private struct ActivityCommands: Commands {
 @MainActor
 private final class SyncBox {
     var sync: VaultSync?
+    private var relay: ApprovalRelay?
+
+    // 맥 앞에 없을 때 아이폰·워치로 승인하도록 요청을 올린다(architecture.md 6.3).
+    func startRelay(engine: VaultEngine) {
+        guard relay == nil, let vault = try? engine.vaultName() else { return }
+        let started = ApprovalRelay(
+            daemon: DaemonClient(),
+            cloud: CloudKitApprovals(vault: vault),
+            seal: { try engine.sealApproval($0) }
+        )
+        relay = started
+        Task {
+            while !Task.isCancelled {
+                try? await started.sync()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
 }
 
 // 기기 목록에서 이 맥을 가리키는 고정 아이디. 처음 실행할 때 만들어 둔다.
