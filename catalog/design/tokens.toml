@@ -267,6 +267,8 @@ panel = 360
 lock-field = 36
 # 줄 높이는 그대로 두고 아이콘을 줄여 둘레 여백을 넓힌다. 두 줄 글자는 아이콘 높이에 맞춰 가운데 둔다.
 list-icon = 26
+# 상세 머리의 항목 아이콘. 반경은 목록 아이콘과 같은 비율(5/26)로 둔다.
+header-icon = 40
 tag = 20
 large-type-cell = 40
 sidebar = 224
@@ -284,6 +286,7 @@ menu-item = 6
 # 아이콘 5 + 줄 안 여백 7 = 줄 12, 줄 12 + list-padding 6 = 판 18, 판 18 + panel-inset 6 = 창 24.
 list-item = 12
 list-icon = 5
+header-icon = 8
 field = 8
 # 사이드바 카드와 줄은 창 모서리에 닿지 않아 창 반경과 따로 둔다.
 sidebar = 12
