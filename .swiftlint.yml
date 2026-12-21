@@ -1,6 +1,7 @@
 # 레이아웃은 swift-format이 맡으므로 레이아웃 규칙은 여기서 끈다.
 included:
   - apple
+  - sdk/swift
 excluded:
   - "**/.build"
   - "**/generated"

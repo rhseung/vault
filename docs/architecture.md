@@ -132,7 +132,7 @@ Argon2id는 사람이 고른 비밀이 생길 때만 쓴다. 지금 설계에서
 2. 루트 키로 KeyBundle을 풀어 금고 키를 얻는다.
 3. 금고 키 묶음을 기기의 Secure Enclave P-256 키로 감싸 로컬 키체인(`ThisDeviceOnly`)에 두고 접근 제어 `.biometryCurrentSet`(또는 `.userPresence`로 기기 암호 허용)을 건다.
 4. 이후 잠금 해제는 Face ID, Touch ID, 기기 암호 중 하나다. 앱과 자동완성 확장은 App Group과 공유 키체인 그룹으로 같은 캐시와 키에 접근한다.
-5. 봉인된 KeyBundle은 CloudKit 개인 DB 기본 존의 `KeyBundle` 레코드(이름 `keybundle`) 하나다. 기기는 받은 것을 App Group 폴더에 `KeyBundle.sealed`로 두고, 금고 키를 바꾸면 둘 다 덮어쓰고 사본도 새로 만든다.
+5. 봉인된 KeyBundle은 CloudKit 개인 DB 기본 존의 `KeyBundle` 레코드(이름 `keybundle`) 하나다. 기기는 받은 것을 App Group 폴더에 `KeyBundle.sealed`로 두고(맥은 프로필 허가 없이 열리는 팀 ID 접두사 그룹 `355BQ3ZQBM.me.rhseung.vault`, iOS는 `group.me.rhseung.vault`), 금고 키를 바꾸면 둘 다 덮어쓰고 사본도 새로 만든다.
 
 구현(`VaultSession`): 사본이 있으면 생체 인증으로만 연다. 이때 인증을 취소하면 거기서 멈추고 루트 키 경로로 넘어가지 않는다(넘어가면 생체 인증을 건너뛰게 된다). 사본이 없을 때만 루트 키로 연다. 루트 키도 KeyBundle도 없으면 새 계정을 자동으로 만들지 않고 "새 금고 만들기"를 보인다. 새 기기에서 키체인 동기화가 늦게 오는 동안 다른 계정이 생기는 것을 막기 위해서다. 맥의 사본은 `.userPresence`로 감싸 Touch ID, Apple Watch, 기기 암호로 열린다.
 
