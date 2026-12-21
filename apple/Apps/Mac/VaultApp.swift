@@ -56,6 +56,7 @@ final class AppServices {
     private let syncBox: SyncBox
 
     init() {
+        AutofillHelperItem.register()
         let engine = VaultEngine(device: SharedDevice.id(appGroup: Self.appGroup))
         let directory =
             FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
@@ -88,6 +89,7 @@ final class AppServices {
                 await started?.start()
                 await started?.loadCache()
                 await CredentialIdentities.refresh(from: engine)
+                box.startRelay(engine: engine)
             }
         )
         self.session = session
@@ -127,4 +129,22 @@ private struct ActivityCommands: Commands {
 @MainActor
 private final class SyncBox {
     var sync: VaultSync?
+    private var relay: ApprovalRelay?
+
+    // 맥 앞에 없을 때 아이폰·워치로 승인하도록 요청을 올린다(architecture.md 6.3).
+    func startRelay(engine: VaultEngine) {
+        guard relay == nil, let vault = try? engine.vaultName() else { return }
+        let started = ApprovalRelay(
+            daemon: DaemonClient(),
+            cloud: CloudKitApprovals(vault: vault),
+            seal: { try engine.sealApproval($0) }
+        )
+        relay = started
+        Task {
+            while !Task.isCancelled {
+                try? await started.sync()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
 }
