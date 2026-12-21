@@ -13,6 +13,7 @@ mod import;
 mod mcp;
 mod output;
 mod project;
+mod proxy;
 mod refs;
 mod schema;
 mod sealed;
@@ -97,6 +98,7 @@ fn main() -> ExitCode {
         },
         Some(("browser", sub)) => browser_command(sub),
         Some(("grant", sub)) => grant::command(sub).unwrap_or_else(refs::Failure::exit),
+        Some(("proxy", sub)) => proxy_command(sub),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(
@@ -125,6 +127,20 @@ fn main() -> ExitCode {
         .unwrap_or_else(refs::Failure::exit),
         _ => run(&matches),
     }
+}
+
+fn proxy_command(matches: &clap::ArgMatches) -> ExitCode {
+    let Some(("run", run)) = matches.subcommand() else {
+        return output::fail("usage", "unknown proxy command", 2);
+    };
+    let argv: Vec<String> = run
+        .get_many::<String>("command")
+        .into_iter()
+        .flatten()
+        .cloned()
+        .collect();
+    let profile = project::profile(run.get_one::<String>("profile").map(String::as_str));
+    proxy::run(&argv, run.get_flag("sandbox"), profile.as_deref()).unwrap_or_else(refs::Failure::exit)
 }
 
 fn arg<'a>(matches: &'a clap::ArgMatches, name: &str) -> &'a str {

@@ -109,7 +109,7 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 | `vault grant add / ls / revoke`                                           | 에이전트 사전 권한                                                                          | 1        |
 | `vault approval wait <id> --timeout N`                                    | 승인 대기                                                                                   | 1        |
 | `vault agent setup <claude-code·codex·cursor>`                            | 에이전트 연결을 한 번에(4.3)                                                                | 1        |
-| `vault proxy run [--sandbox] -- <명령>`                                   | 가짜 값 + 주입 프록시로 실행(5.5)                                                           | 2        |
+| `vault proxy run [--sandbox] -- <명령>`                                   | 가짜 값 + 주입 프록시로 실행(5.7)                                                           | 2        |
 | `vault lease ls` / `revoke`                                               | 단기 토큰 장부                                                                              | 3        |
 | `vault audit`                                                             | 접근 기록(값은 기록 안 함)                                                                  | 1        |
 | `vault generate --rules "..."`                                            | 비밀번호 생성(앱과 같은 생성기)                                                             | 1        |
@@ -372,18 +372,30 @@ Vault 전체를 풀려면 Touch ID가 필요하다. 그래서 grant마다 별도
 
 ### 5.7 프록시와 샌드박스
 
-`vault proxy run -- claude`는 에이전트 환경에 가짜 값과 `HTTPS_PROXY`, 임시 CA만 넣는다. 데몬 안의 프록시가 규칙에 맞는 요청에서만 헤더의 가짜 값을 진짜로 바꾸고, 응답에 진짜 값이 섞여 오면 다시 가짜로 바꾼다. 규칙이 없는 호스트는 기본으로 막는다.
+`vault proxy run -- claude`는 에이전트 환경에 가짜 값과 `HTTPS_PROXY`, 임시 CA만 넣는다. 데몬 안의 프록시가 규칙에 맞는 요청에서만 헤더의 가짜 값을 진짜로 바꾸고, 응답에 진짜 값이 섞여 오면 다시 가짜로 바꾼다. 규칙이 없는 호스트는 기본으로 막고, `pass`에 적은 호스트만 풀지 않고 그대로 잇는다. 에이전트가 자기 API(예: `api.anthropic.com`)와 패키지 저장소에 닿으려면 `pass`에 적는다.
 
 ```toml
+[proxy]
+pass = ["api.anthropic.com", "registry.npmjs.org"]
+
 [proxy.rules.stripe]
-secret = "STRIPE_SECRET_KEY"
-host = "api.stripe.com"
-header = "Authorization"
-format = "Bearer {}"
-methods = ["GET", "POST"]
+secret = "STRIPE_SECRET_KEY" # [env]에 있는 이름
+host = "api.stripe.com" # *만 쓰는 glob
+header = "Authorization" # 기본값
+format = "Bearer {}" # 기본값. 헤더가 없을 때 이 모양으로 만든다
+methods = ["GET", "POST"] # 비우면 전부
+paths = ["/v1/*"] # 비우면 전부
 ```
 
-`--sandbox`는 맥에서 `sandbox-exec` 프로필로 프록시 외의 네트워크와 `~/.ssh`, `~/.aws`, Vault 설정 폴더를 막는다. 구현 후보: `hudsucker` + `rcgen`.
+- 진짜 값은 vaultd 밖으로 나가지 않는다. `daemon.proxy.start`가 grant(`proxy` 방식)를 확인하고 값을 데몬 프록시 세션에만 넣은 뒤, 부른 쪽에는 포트, 세션 토큰, CA, 가짜 값만 돌려준다. `daemon.use`는 `proxy` 방식을 거절한다.
+- 가짜 값은 진짜와 길이, 글자 종류, 접두사(`sk_live_`, `ghp_`)가 같다. 응답을 같은 길이로 바꿔야 `Content-Length`와 청크 크기가 그대로 맞고, SDK의 형식 검사도 통과한다.
+- 요청 헤더에 가짜 값이 있으면 그 자리만 바꾸고, 헤더가 없으면 `format`으로 만든다. 다른 값이 이미 있으면 건드리지 않는다. 응답을 바꾸려고 `Accept-Encoding: identity`, `Connection: close`로 보낸다.
+- 평문 HTTP에는 진짜 값을 싣지 않는다. 평문은 `pass` 호스트만 통과한다.
+- CA는 데몬이 뜰 때 메모리에서 만들고 디스크에 쓰지 않는다. 호스트 인증서는 30일짜리를 그때그때 만든다. CLI는 CA(공개 인증서)만 임시 폴더에 써서 `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, `DENO_CERT`로 알리고 끝나면 지운다. Node는 `NODE_USE_ENV_PROXY=1`로 프록시 변수를 읽는다.
+- 세션은 명령이 끝나거나, grant를 거두거나, 금고가 잠기면 닫힌다.
+- 구현은 rustls + rcgen으로 데몬 안에 직접 했다(hudsucker는 tokio·hyper 전체를 끌고 와서 쓰지 않음).
+
+`--sandbox`는 맥에서 `sandbox-exec` 프로필로 이 기기 밖으로 나가는 연결(프록시와 localhost 개발 서버, 유닉스 소켓만 허용)과 `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.docker`, `~/.config/gh`, `~/.config/vault`, `~/.netrc`를 막는다.
 
 ### 5.8 에이전트 셸 감지
 
