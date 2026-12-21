@@ -93,9 +93,16 @@ final class AppServices {
             }
         )
         self.session = session
-        let items = model
-        setup = SetupModel(
-            appGroup: Self.appGroup,
+        setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
+        // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
+        let watcher = self.approvals
+        Task { await watcher.watch() }
+        DaemonAgent.register()
+    }
+
+    private static func makeSetup(engine: VaultEngine, box: SyncBox, items: ItemsModel, session: VaultSession) -> SetupModel {
+        SetupModel(
+            appGroup: appGroup,
             importer: { name, data, password in
                 let received = try CredentialExchange.received(file: name, data: data, password: password)
                 let result = try CredentialExchange.apply(received, engine: engine)
@@ -105,10 +112,6 @@ final class AppServices {
             },
             apply: { methods in try? session.useUnlockMethods(methods) }
         )
-        // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
-        let watcher = self.approvals
-        Task { await watcher.watch() }
-        DaemonAgent.register()
     }
 }
 
