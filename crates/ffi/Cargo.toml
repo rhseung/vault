@@ -28,7 +28,6 @@ zeroize.workspace = true
 thiserror.workspace = true
 uniffi.workspace = true
 getrandom.workspace = true
-zeroize.workspace = true
 rand_core.workspace = true
 
 # UniFFI가 만드는 코드는 unsafe를 쓰므로 이 크레이트만 workspace의 unsafe 금지를 따르지 않는다.
