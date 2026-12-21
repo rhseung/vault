@@ -2,7 +2,10 @@
 import CloudKit
 import Foundation
 import Observation
+import OSLog
 import Security
+
+private let log = Logger(subsystem: "me.rhseung.vault", category: "session")
 
 public enum VaultSessionError: Error, Equatable {
     case noAccount
@@ -51,10 +54,31 @@ public final class VaultSession {
         self.onUnlock = onUnlock
     }
 
+    // 이 기기에 KeyBundle이 없으면 처음부터 금고 만들기를 보여 준다. 그전에는 물어볼 기기 사본이 없어 생체 인증이 뜨지 않는다.
+    // 루트 키만 있는 것은 금고 만들기가 중간에 멈춘 흔적이거나 새 기기라 아직 KeyBundle을 받지 않은 경우다. 둘 다 금고 만들기에서 처리한다.
+    public func prepare() {
+        guard !deviceCopy.exists else {
+            log.info("prepare device copy present")
+            return
+        }
+        let root = try? rootKeys.load()
+        let bundle = try? bundles.load()
+        needsAccount = bundle == nil
+        log.info("prepare root=\(root != nil, privacy: .public) bundle=\(bundle != nil, privacy: .public)")
+    }
+
     public func unlock(reason: String) async throws {
         if deviceCopy.exists {
-            // 사본이 있는데 생체 인증이 취소되면 여기서 멈춘다. 루트 키로 넘어가면 생체 인증을 건너뛰게 된다.
-            guard let copy = try? deviceCopy.open(reason: reason) else { throw VaultSessionError.cancelled }
+            // 사본이 있는데 생체 인증이 실패하면 여기서 멈춘다. 루트 키로 넘어가면 생체 인증을 건너뛰게 된다.
+            let copy: Data
+            do {
+                copy = try deviceCopy.open(reason: reason)
+            } catch KeychainError.cancelled, KeychainError.status(errSecUserCanceled) {
+                throw VaultSessionError.cancelled
+            } catch {
+                log.error("device copy open failed: \(String(describing: error), privacy: .public)")
+                throw error
+            }
             try engine.unlockWithDeviceCopy(copy)
         } else {
             try await openWithRootKey()
@@ -65,9 +89,18 @@ public final class VaultSession {
         lock.unlocked()
     }
 
+    // 이미 KeyBundle이 있으면(다른 기기에서 만든 금고) 새로 만들지 않고 그것으로 연다.
+    // KeyBundle이 어디에도 없는데 루트 키만 있으면 만들다 멈춘 흔적이라 지우고 새 키로 만든다. 그 키로 잠근 것은 아무것도 없다.
     public func createAccount() async throws {
-        guard try rootKeys.load() == nil, try bundles.load() == nil, try await cloud?.fetch() == nil else {
-            throw VaultSessionError.cancelled
+        var existing = try bundles.load() != nil
+        if !existing { existing = try await cloud?.fetch() != nil }
+        if existing {
+            try await unlock(reason: "금고 열기")
+            return
+        }
+        if try rootKeys.load() != nil {
+            log.info("discarding root key left by an unfinished vault creation")
+            try rootKeys.delete()
         }
         let root = try Self.newRootKey()
         try rootKeys.save(root)
@@ -114,6 +147,7 @@ public final class VaultSession {
             needsRecovery = true
             throw VaultSessionError.noRootKey
         case (_?, nil):
+            needsAccount = true
             throw VaultSessionError.noKeyBundle
         }
         try deviceCopy.store(try engine.deviceCopy())
