@@ -48,6 +48,8 @@ pub struct Daemon {
     grants: Vec<Grant>,
     grants_file: Option<PathBuf>,
     approvals: Vec<approvals::Approval>,
+    // 잠겨 있어도 아이폰·워치 답을 확인하도록 마지막으로 풀었을 때의 공개 키를 들고 있다. 비밀은 아니다.
+    approvers: Vec<vault_core::sync::remote_approval::Approver>,
     audit: audit::Audit,
     last_used_ms: u64,
     idle_lock_ms: u64,
@@ -73,6 +75,7 @@ impl Daemon {
             grants: Vec::new(),
             grants_file: None,
             approvals: Vec::new(),
+            approvers: Vec::new(),
             audit: audit::Audit::default(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
@@ -340,6 +343,7 @@ impl Daemon {
             }
         }
         let count = state.items().count();
+        self.approvers = vault_core::sync::remote_approval::approvers(state.devices());
         self.state = state;
         self.records = records;
         self.keys = Some(keys);
