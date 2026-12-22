@@ -52,11 +52,15 @@ public final class ItemsModel {
     // 항목 창 모델. 그 창은 고른 항목 하나에 묶이고(pinned), 메인이 다시 읽거나 잠기면 따라간다.
     var pinned: String?
     let windows = NSHashTable<ItemsModel>.weakObjects()
+    // 잠긴 항목 창은 메인이 다시 읽어도 따라 읽지 않는다. 공유 금고 엔진은 잠가도 상태가 남아 있다.
+    var suspended = false
 
     var engine: VaultEngine
     var record: @MainActor ([Data]) -> Void
     // 고른 금고의 첨부파일을 봉인하고 받는 곳. 잠금을 풀고 동기화가 시작되면 앱이 넣는다.
-    public var files: (any VaultFiles)?
+    public var files: (any VaultFiles)? {
+        didSet { for window in windows.allObjects where window.engine === engine { window.files = files } }
+    }
     public var personalFiles: (any VaultFiles)? {
         didSet { if vault == nil { files = personalFiles } }
     }
@@ -89,6 +93,7 @@ public final class ItemsModel {
     public var isEditing: Bool { draft != nil }
 
     public func reload() {
+        if suspended { return }
         do {
             let active = try list(trashed: false)
             let trashed = try list(trashed: true)
@@ -133,6 +138,7 @@ public final class ItemsModel {
         draft = nil
         detail = nil
         items = []
+        if pinned != nil { suspended = true }
         for window in windows.allObjects { window.lockDown() }
     }
 

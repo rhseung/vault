@@ -34,7 +34,7 @@ struct VaultApp: App {
 
         WindowGroup("항목", id: "item", for: String.self) { $id in
             if let id {
-                ItemWindow(model: services.model, id: id)
+                ItemWindow(model: services.model, id: id, lock: services.session.lock)
             }
         }
         .defaultSize(width: 520, height: 560)
