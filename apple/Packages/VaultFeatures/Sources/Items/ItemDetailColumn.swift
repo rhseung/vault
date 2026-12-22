@@ -29,10 +29,8 @@ struct ItemDetailColumn: View {
             ItemDetailView(model: model, detail: detail, staticRendering: staticRendering)
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
-                .dropDestination(for: URL.self) { urls, _ in
-                    guard detail.trashedMs == nil else { return false }
+                .fileDrop(enabled: !staticRendering && detail.trashedMs == nil) { urls in
                     Task { await model.attach(urls) }
-                    return true
                 }
         }
     }
@@ -386,6 +384,21 @@ struct ConcealedFieldRow: View {
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.2))
             copied = false
+        }
+    }
+}
+
+// ImageRenderer는 끌어놓기 영역을 그리지 못하고 노란 자리표시로 덮으므로, 스냅숏에서는 붙이지 않는다.
+extension View {
+    @ViewBuilder
+    func fileDrop(enabled: Bool, perform: @escaping ([URL]) -> Void) -> some View {
+        if enabled {
+            dropDestination(for: URL.self) { urls, _ in
+                perform(urls)
+                return true
+            }
+        } else {
+            self
         }
     }
 }
