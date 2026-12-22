@@ -1,4 +1,5 @@
 import { callApproved, call } from "../../platform/native";
+import { readSettings } from "../../platform/settings";
 import { defineFeature } from "../feature";
 
 import { codeInput, identifierInput, passwordInputs, setValue, usernameInput } from "./form";
@@ -64,6 +65,9 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
       return "ok" in reply ? reply.ok : undefined;
     }
     case "offer": {
+      if (!(await readSettings()).saveOffer) {
+        return false;
+      }
       const offer: Offer = {
         host: new URL(url).hostname,
         username: request.username,
@@ -193,8 +197,9 @@ const ask = (request: LoginRequest) => browser.runtime.sendMessage({ kind: LOGIN
 const seen = new WeakSet<HTMLInputElement>();
 
 async function scan() {
+  const settings = await readSettings();
   const code = codeInput();
-  if (code !== undefined && !seen.has(code)) {
+  if (settings.codePanel && code !== undefined && !seen.has(code)) {
     seen.add(code);
     const last = (await ask({ action: "last" })) as LastFilled | undefined;
     if (last !== undefined) {
@@ -217,7 +222,7 @@ async function scan() {
   const usable = accounts?.accounts.filter((a) => a.password) ?? [];
   const same = usable.filter((a) => remembered !== undefined && a.user === remembered);
   const shown = same.length > 0 ? same : usable;
-  if (shown.length > 0) {
+  if (settings.accountPanel && shown.length > 0) {
     show.accounts(accounts?.host ?? window.location.hostname, shown, (item) => fillLogin(item));
   }
 }
