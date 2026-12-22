@@ -57,8 +57,12 @@ fn target(raw: &str) -> Option<Target> {
 }
 
 // IP 주소는 등록 도메인이 없어 호스트 전체로 본다. psl은 192.168.0.1을 0.1로 줄인다.
+fn is_ip(host: &str) -> bool {
+    host.trim_matches(['[', ']']).parse::<std::net::IpAddr>().is_ok()
+}
+
 fn registrable(host: &str) -> &str {
-    if host.trim_matches(['[', ']']).parse::<std::net::IpAddr>().is_ok() {
+    if is_ip(host) {
         return host;
     }
     psl::domain_str(host).unwrap_or(host)
@@ -272,6 +276,10 @@ pub fn lookalike<'a>(page: &str, saved: impl IntoIterator<Item = &'a str>) -> Op
         return None;
     };
     let page_host = page.host_str()?.to_ascii_lowercase();
+    // 주소가 숫자뿐이면 닮은 이름이라는 개념이 없다. 192.168.0.1과 .2는 다른 기기일 뿐이다.
+    if is_ip(&page_host) {
+        return None;
+    }
     let page_domain = registrable(&page_host).to_owned();
     let page_core = core_label(&page_domain);
     let page_skeleton = skeleton(page_core);
@@ -285,7 +293,11 @@ pub fn lookalike<'a>(page: &str, saved: impl IntoIterator<Item = &'a str>) -> Op
     if hosts.iter().any(|h| shares_credentials(h, &page_host)) {
         return None;
     }
-    let mut domains: Vec<String> = hosts.iter().map(|h| registrable(h).to_owned()).collect();
+    let mut domains: Vec<String> = hosts
+        .iter()
+        .filter(|h| !is_ip(h))
+        .map(|h| registrable(h).to_owned())
+        .collect();
     domains.sort();
     domains.dedup();
     if domains.contains(&page_domain) {
@@ -371,6 +383,8 @@ mod tests {
 
     #[test]
     fn ip_hosts_match_only_themselves() {
+        assert_eq!(lookalike("http://192.168.0.2", ["http://192.168.0.1"]), None);
+        assert_eq!(lookalike("https://example.com", ["http://192.168.0.1"]), None);
         assert!(!matches(
             "http://192.168.0.1",
             UrlMatch::Domain,
