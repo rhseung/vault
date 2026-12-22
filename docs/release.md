@@ -11,6 +11,7 @@ main에 앱 코드가 머지되면 `.github/workflows/release.yml`이 새 빌드
 
 - 버전은 `apple/project.yml`의 `MARKETING_VERSION`, 빌드 번호는 `<실행 번호>.<재시도 번호>`다. 태그는 `v1.0-123.1` 꼴이다.
 - 배포 중에 여러 번 머지되면 마지막 커밋만 이어서 배포한다.
+- 암호화 수출 신고는 "서류 면제"(`ITSAppUsesNonExemptEncryption: false`)로 한다. 프랑스 App Store에 내게 되면 프랑스 신고서를 올리고 이 값을 바꾼다.
 - 릴리스 노트는 지난 릴리스 뒤에 머지된 PR의 `## 패치 노트`를 모은 것이다.
 - 맥 앱은 받은 업데이트를 앱과 `vaultd`가 모두 잠겨 있을 때 설치한다. 바로 설치하려면 앱 메뉴의 "업데이트하고 다시 시작"을 누른다. 새 버전이 처음 뜰 때 `vaultd`와 자동완성 헬퍼도 새것으로 다시 띄운다.
 - CLI는 `Vault.app/Contents/Helpers/vault`에 들어 있다. 한 번 링크해 두면 앱과 함께 업데이트된다: `sudo ln -sf /Applications/Vault.app/Contents/Helpers/vault /usr/local/bin/vault`
