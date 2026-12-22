@@ -8,7 +8,7 @@ use super::site;
 use crate::import::draft::host;
 use crate::items::structured::text;
 use crate::items::{create, edit};
-use crate::model::{ItemId, Secret, State};
+use crate::model::{Item, ItemId, Secret, State};
 use crate::registry::{Change, Env, OpError};
 use crate::urls::{self, Strength};
 
@@ -49,16 +49,23 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     }
     // 같은 아이디의 항목이 있으면 비밀번호만 바꾼다. 옛 비밀번호는 필드 기록에 남는다.
     // 도메인만 같은 항목(portal.univ.ac.kr과 lms.univ.ac.kr)은 비밀번호가 다를 수 있어 덮지 않고 새로 만든다.
-    let existing = site::logins(state, &input.url)
+    // 저장 제안은 로그인 다음 페이지에서 오므로 "주소 전체"나 "제안 안 함" 항목도 호스트가 같으면 후보로 본다.
+    let same_host = |i: &Item| {
+        site::website_matches(i)
+            .iter()
+            .any(|(saved, _)| urls::same_host_ignoring_www(saved, &input.url))
+    };
+    let existing = state
+        .items()
+        .filter(|i| i.in_use() && !i.draft && i.item_type == "login")
         .filter(|i| text(i, "username") == input.username)
-        .max_by_key(|i| site::on_page(i, &input.url))
         .filter(|i| {
-            site::on_page(i, &input.url) > Some(Strength::Domain)
-                || site::website_matches(i)
-                    .iter()
-                    .any(|(saved, _)| urls::same_host_ignoring_www(saved, &input.url))
-                || text(i, "password") == input.password.expose()
-        });
+            let strength = site::on_page(i, &input.url);
+            strength > Some(Strength::Domain)
+                || same_host(i)
+                || (strength.is_some() && text(i, "password") == input.password.expose())
+        })
+        .max_by_key(|i| (site::on_page(i, &input.url), same_host(i)));
     if let Some(item) = existing {
         if text(item, "password") == input.password.expose() {
             return Ok(Change {
@@ -252,5 +259,56 @@ mod tests {
         );
         assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
         assert_eq!(state.items().count(), 1);
+    }
+
+    #[test]
+    fn the_same_host_wins_over_a_shared_credentials_site() {
+        let mut state = State::default();
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://instagram.com", "username": "octo", "password": "not-real-1" }),
+        );
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://threads.net", "username": "octo", "password": "not-real-9" }),
+        );
+        let changed = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://www.instagram.com", "username": "octo", "password": "not-real-2" }),
+        );
+        assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
+        assert_eq!(state.items().count(), 2);
+    }
+
+    #[test]
+    fn exact_and_never_logins_still_get_their_password_updated() {
+        for mode in ["exact", "never"] {
+            let mut state = State::default();
+            let first = apply(
+                &mut state,
+                &super::SPEC,
+                json!({ "url": "https://example.com/login", "username": "octo", "password": "not-real-1" }),
+            );
+            let id = first.map_or_default(|o| o["item"].clone());
+            apply(
+                &mut state,
+                &crate::items::edit_field::SPEC,
+                json!({ "item": id, "field": "website", "value": "https://example.com/login", "url_match": mode }),
+            );
+            let changed = apply(
+                &mut state,
+                &super::SPEC,
+                json!({ "url": "https://example.com/home", "username": "octo", "password": "not-real-2" }),
+            );
+            assert_eq!(
+                changed.map(|o| o["created"].clone()),
+                Some(json!(false)),
+                "{mode}"
+            );
+            assert_eq!(state.items().count(), 1, "{mode}");
+        }
     }
 }

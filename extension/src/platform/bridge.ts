@@ -68,7 +68,7 @@ async function relayFill(input: unknown): Promise<Reply> {
 // 로그인한 탭에서 곧 코드 칸이 나오면 같은 항목의 일회용 코드를 넣는다.
 const lastLogin = new Map<number, { item: string; at: number }>();
 // 코드 칸은 포커스마다 요청이 오므로, 승인을 기다리는 요청이 있으면 그것을 같이 기다린다.
-const codeRequests = new Map<number, Promise<Reply>>();
+const codeRequests = new Map<string, Promise<Reply>>();
 
 // 페이지 주소는 메시지 내용이 아니라 브라우저가 알려 준 보낸 쪽 주소를 쓴다. 다른 사이트 항목을 꺼내 가지 못하게 한다.
 export function serve() {
@@ -105,7 +105,9 @@ async function answer(message: Ask, page: string, tab: number | undefined): Prom
       if (login === undefined || Date.now() - login.at > CODE_WINDOW_MS) {
         return { error: { code: "no-login", message: "no recent login in this tab" } };
       }
-      const pending = tab === undefined ? undefined : codeRequests.get(tab);
+      // 같은 탭이라도 다른 사이트나 프레임이면 새로 물어 데몬이 그 주소로 사이트를 확인하게 한다.
+      const key = JSON.stringify([tab, page, login.item, message.index]);
+      const pending = codeRequests.get(key);
       if (pending !== undefined) {
         return pending;
       }
@@ -121,10 +123,8 @@ async function answer(message: Ask, page: string, tab: number | undefined): Prom
         }
         return reply;
       });
-      if (tab !== undefined) {
-        codeRequests.set(tab, request);
-        void request.finally(() => codeRequests.delete(tab));
-      }
+      codeRequests.set(key, request);
+      void request.finally(() => codeRequests.delete(key));
       return request;
     }
     case "learn":
