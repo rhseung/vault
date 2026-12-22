@@ -219,11 +219,8 @@ actor Asked {
     #expect(field.id == "password")
     #expect(model.fieldHistory("password").isEmpty)
     model.beginEditing()
-    model.draft?.fields = model.draft?.fields.map { draft in
-        var draft = draft
-        if draft.id == "password" { draft.value = "fake-password-2" }
-        return draft
-    } ?? []
+    let index = try #require(model.draft?.fields.firstIndex { $0.id == "password" })
+    model.draft?.fields[index].value = "fake-password-2"
     model.saveEditing()
     let history = model.fieldHistory("password")
     #expect(history.map(\.value) == ["fake-password-1"])
