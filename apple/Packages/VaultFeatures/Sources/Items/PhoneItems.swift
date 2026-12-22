@@ -40,11 +40,26 @@ struct PhoneItemList: View {
                 .padding(.bottom, Tokens.Space.sectionGap)
         }
         .background(.token(Tokens.Colors.background))
-        .navigationTitle("모든 항목")
+        .navigationTitle(model.vault.flatMap { id in model.vaults.first { $0.id == id }?.name } ?? "모든 항목")
         .navigationDestination(for: String.self) { id in
             PhoneDetail(model: model, id: id)
         }
         .toolbar {
+            if !model.vaults.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("금고", selection: Binding(get: { model.vault }, set: { model.open(vault: $0) })) {
+                            Text("개인").tag(String?.none)
+                            ForEach(model.vaults) { vault in
+                                Text(vault.name).tag(String?.some(vault.id))
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "person.2")
+                            .accessibilityLabel("금고")
+                    }
+                }
+            }
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
                     ForEach(ItemCategory.allCases, id: \.self) { category in
@@ -277,10 +292,26 @@ struct PhoneSearch: View {
     }
 }
 
+// 기능 폴더끼리 import하지 않으므로, 공유 금고 화면은 앱이 환경으로 넣어 준다.
+public struct SettingsDestination: Sendable {
+    public let title: String
+    public let make: @MainActor @Sendable () -> AnyView
+
+    public init(title: String, make: @escaping @MainActor @Sendable () -> AnyView) {
+        self.title = title
+        self.make = make
+    }
+}
+
+extension EnvironmentValues {
+    @Entry public var sharingSettings: SettingsDestination?
+}
+
 struct PhoneSettings: View {
     let model: ItemsModel
     let lock: VaultLock
     @AppStorage(PhoneWidgetCodes.enabledKey) private var widgetCodes = false
+    @Environment(\.sharingSettings) private var sharing
     @AppStorage(PhoneWatchSettings.enabledKey) private var watchFavorites = false
 
     private static let choices: [(String, TimeInterval)] = [
@@ -307,6 +338,18 @@ struct PhoneSettings: View {
                     }
                 }
                 .onChange(of: widgetCodes) { _, _ in PhoneWidgetCodes.update(from: model) }
+                if let sharing {
+                    FieldGroup {
+                        NavigationLink {
+                            sharing.make()
+                        } label: {
+                            FieldRow(sharing.title) {
+                                Text("가족과 팀")
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                 FieldGroup("Apple Watch") {
                     FieldRow("즐겨찾기 보내기") {
                         Toggle("즐겨찾기 보내기", isOn: $watchFavorites)

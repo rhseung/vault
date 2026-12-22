@@ -42,6 +42,7 @@ key_type!(VaultKey);
 key_type!(ItemKey);
 
 const BUNDLE_RECORD: &str = "keybundle";
+pub const VAULT_INFO_RECORD: &str = "vaultinfo";
 const BUNDLE_LAYOUT_V1: u8 = 1;
 const BUNDLE_LAYOUT: u8 = 2;
 // 교체한 옛 금고 키는 이만큼 둔다. 교체를 모르고 옛 키로 봉인한 다른 기기의 레코드를 열어 새 키로 다시 올리기 위해서다.
@@ -106,6 +107,20 @@ impl VaultKey {
         open(&self.0, &approval_context(vault, approval), sealed)
     }
 
+    // 공유 금고의 이름처럼 금고 전체에 하나인 정보. 레코드 이름은 vaultinfo 하나다.
+    pub fn seal_info<R: TryCryptoRng + ?Sized>(
+        &self,
+        vault: &str,
+        plaintext: &[u8],
+        rng: &mut R,
+    ) -> Result<Vec<u8>, CryptoError> {
+        seal(&self.0, &info_context(vault), plaintext, rng)
+    }
+
+    pub fn open_info(&self, vault: &str, sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
+        open(&self.0, &info_context(vault), sealed)
+    }
+
     // 항목을 다른 금고로 옮길 때 내용 암호문은 그대로 두고 항목 키만 새 금고 키로 다시 감싼다.
     pub fn rewrap_item_key<R: TryCryptoRng + ?Sized>(
         &self,
@@ -146,6 +161,14 @@ impl ItemKey {
             &self.0,
             &[ATTACHMENT_INFO.as_bytes(), b"/", attachment.as_bytes()],
         )
+    }
+}
+
+fn info_context(vault: &str) -> Context<'_> {
+    Context {
+        vault,
+        record: VAULT_INFO_RECORD,
+        kind: RecordKind::VaultInfo,
     }
 }
 
