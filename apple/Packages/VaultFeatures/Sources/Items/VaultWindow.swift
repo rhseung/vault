@@ -56,6 +56,13 @@ struct VaultSidebar: View {
                     card("보안 점검", systemImage: "shield.fill", tint: "#E5484D", count: model.atRiskCount, filter: .atRisk)
                 }
             }
+            if !model.vaults.isEmpty {
+                SidebarSection("금고")
+                vaultRow("개인", systemImage: "person.fill", id: nil)
+                ForEach(model.vaults) { vault in
+                    vaultRow(vault.name, systemImage: "person.2.fill", id: vault.id)
+                }
+            }
             SidebarSection("종류")
             ForEach(ItemCategory.allCases, id: \.self) { category in
                 row(category.title, systemImage: Self.symbol(category), tint: Self.tint(category), count: nil, filter: .category(category))
@@ -103,6 +110,15 @@ struct VaultSidebar: View {
             model.filter = filter
         } label: {
             SidebarCard(title, systemImage: systemImage, tint: Self.solid(tint), count: count, selected: model.filter == filter)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func vaultRow(_ title: String, systemImage: String, id: String?) -> some View {
+        Button {
+            model.open(vault: id)
+        } label: {
+            SidebarRow(title, systemImage: systemImage, tint: Self.solid("#1F8A6B"), count: nil, selected: model.vault == id)
         }
         .buttonStyle(.plain)
     }

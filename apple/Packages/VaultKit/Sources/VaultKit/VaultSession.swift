@@ -120,6 +120,17 @@ public final class VaultSession {
         try deviceCopy.store(try engine.deviceCopy())
     }
 
+    // 공유 금고 키를 더하거나 빼면 KeyBundle을 루트 키로 다시 봉인해 저장한다.
+    func resealBundle(_ change: (Data, String) throws -> Data) async throws {
+        guard let root = try rootKeys.load() else { throw VaultSessionError.noRootKey }
+        try await saveRotatedBundle(try change(root, account))
+    }
+
+    func rootKeyAndAccount() throws -> (Data, String) {
+        guard let root = try rootKeys.load() else { throw VaultSessionError.noRootKey }
+        return (root, account)
+    }
+
     // 여는 방법을 바꾸면 사본을 새 조건으로 다시 감싼다. 잠겨 있으면 다음에 열 때 만든다.
     public func useUnlockMethods(_ methods: UnlockMethods) throws {
         deviceCopy = DeviceKeyCache(methods: methods)

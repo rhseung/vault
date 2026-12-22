@@ -64,6 +64,7 @@ impl Core {
     }
 
     /// For a member who has checked the sender's safety number: opens the shared vault key and adds it to the bundle.
+    /// After the owner rotates the key, the old one is kept as retired so records sealed before the rotation still open.
     /// Returns the resealed key bundle.
     ///
     /// # Errors
@@ -74,15 +75,38 @@ impl Core {
         account: &str,
         sealed: &[u8],
         sender: &PublicKeys,
+        now_ms: u64,
     ) -> Result<Vec<u8>, CoreError> {
         let vault = self.vault_name()?;
         let sender = public_keys(sender)?;
-        let key = {
-            let keys = self.keys.lock().map_err(|_| CoreError::Poisoned)?;
-            let bundle = keys.as_ref().ok_or(CoreError::Locked)?;
-            ShareKey::open(sealed, &vault, &bundle.account, &sender).map_err(crypto)?
+        let root = RootKey::from_slice(root_key).map_err(crypto)?;
+        let mut keys = self.keys.lock().map_err(|_| CoreError::Poisoned)?;
+        let bundle = keys.as_mut().ok_or(CoreError::Locked)?;
+        let key = ShareKey::open(sealed, &vault, &bundle.account, &sender).map_err(crypto)?;
+        let mut next = bundle.clone();
+        if next
+            .vaults
+            .get(&vault)
+            .is_some_and(|current| current.expose() == key.expose())
+        {
+            return next.seal(&root, account, &mut OsRng).map_err(crypto);
+        }
+        next.replace_vault_key(&vault, key, now_ms);
+        let resealed = next.seal(&root, account, &mut OsRng).map_err(crypto)?;
+        *bundle = next;
+        Ok(resealed)
+    }
+
+    /// Whether this core already holds a key for its vault.
+    #[must_use]
+    pub fn has_vault_key(&self) -> bool {
+        let Ok(vault) = self.vault_name() else {
+            return false;
         };
-        self.add_vault_key(root_key, account, &vault, key)
+        self.keys.lock().is_ok_and(|keys| {
+            keys.as_ref()
+                .is_some_and(|bundle| bundle.vaults.contains_key(&vault))
+        })
     }
 
     /// Seals this vault's key for a member whose safety number the owner checked.
@@ -266,10 +290,13 @@ mod tests {
         };
         assert!(
             joined
-                .accept_shared_key(&ROOT, "member", &granted.sealed, &stranger)
+                .accept_shared_key(&ROOT, "member", &granted.sealed, &stranger, 1)
                 .is_err()
         );
-        joined.accept_shared_key(&ROOT, "member", &granted.sealed, &owner_id.keys)?;
+        assert!(!joined.has_vault_key());
+        joined.accept_shared_key(&ROOT, "member", &granted.sealed, &owner_id.keys, 1)?;
+        assert!(joined.has_vault_key());
+        joined.accept_shared_key(&ROOT, "member", &granted.sealed, &owner_id.keys, 2)?;
         assert_eq!(joined.open_vault_info(&info)?, "가족");
         assert!(member.is_unlocked());
 

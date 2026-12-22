@@ -40,6 +40,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         NSUserActivityTypes: [ASCredentialExchangeActivityType]
         NSLocationUsageDescription: 저장된 Wi-Fi 이름을 읽으려면 위치 접근이 필요합니다.
+        CKSharingSupported: true
         VaultAppGroup: $(APP_GROUP)
     entitlements:
       path: Apps/Mac/Vault.entitlements
@@ -71,6 +72,8 @@ targets:
         product: AutofillSetup
       - package: VaultFeatures
         product: Developer
+      - package: VaultFeatures
+        product: Sharing
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_macOS
@@ -94,6 +97,7 @@ targets:
         NSUserActivityTypes: [ASCredentialExchangeActivityType]
         NSFaceIDUsageDescription: 금고를 열 때 Face ID로 본인을 확인합니다.
         NSCameraUsageDescription: QR 코드, 카드, 신분증, 복구 코드를 찍어 항목에 넣습니다.
+        CKSharingSupported: true
         VaultAppGroup: $(APP_GROUP)
     entitlements:
       path: Apps/iOS/Vault.entitlements
@@ -114,6 +118,8 @@ targets:
         product: Items
       - package: VaultFeatures
         product: Approvals
+      - package: VaultFeatures
+        product: Sharing
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_iOS
