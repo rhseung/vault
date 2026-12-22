@@ -40,10 +40,10 @@ pub struct Output {
 )]
 pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> {
     let mut reminders = Vec::new();
-    for item in state.items().filter(|i| i.trashed_ms.is_none() && !i.draft) {
+    for item in state.items().filter(|i| i.in_use() && !i.draft) {
         let Ok(spec) = layout::spec(item) else { continue };
         for field in layout::ordered(item, spec) {
-            if !matches!(field.kind, FieldKind::Date | FieldKind::MonthYear) {
+            if field.concealed || !matches!(field.kind, FieldKind::Date | FieldKind::MonthYear) {
                 continue;
             }
             let label = field.label.to_lowercase();
@@ -102,6 +102,21 @@ mod tests {
             &mut state,
             &crate::items::add_field::SPEC,
             json!({ "item": id, "kind": "date", "label": "가입일", "value": "2020-01-01" }),
+        );
+        apply(
+            &mut state,
+            &crate::items::add_field::SPEC,
+            json!({ "item": id, "kind": "date", "label": "비밀 알림", "value": "2027-03-01", "concealed": true }),
+        );
+        let archived = apply(
+            &mut state,
+            &crate::items::create::SPEC,
+            json!({ "type": "card", "title": "보관한 카드", "fields": { "expiry": "2027-05" } }),
+        );
+        apply(
+            &mut state,
+            &crate::items::archive::SPEC,
+            json!({ "id": archived.map_or_default(|o| o["id"].clone()), "archived": true }),
         );
         let out = apply(&mut state, &super::SPEC, json!({})).map_or_default(|o| o["reminders"].clone());
         let list = out.as_array().cloned().unwrap_or_default();
