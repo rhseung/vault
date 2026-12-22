@@ -41,7 +41,7 @@ pub struct TextField {
 pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> {
     let mut items: Vec<TextItem> = state
         .items()
-        .filter(|item| item.trashed_ms.is_none())
+        .filter(|item| item.in_use())
         .filter_map(|item| {
             let spec = layout::spec(item).ok()?;
             let fields: Vec<TextField> = layout::ordered(item, spec)
