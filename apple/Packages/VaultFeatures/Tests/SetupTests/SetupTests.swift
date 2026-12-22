@@ -2,6 +2,7 @@
 import AppKit
 import SwiftUI
 import Testing
+import UniformTypeIdentifiers
 import VaultKit
 import VaultUI
 
@@ -13,11 +14,22 @@ private let installed: Set<String> = ["com.apple.Passwords", "com.1password.1pas
 private func fakeSystem(home: URL, opened: @escaping @MainActor (String?) -> Void = { _ in }, file: URL? = nil) -> SetupSystem {
     SetupSystem(
         appURL: { installed.contains($0) ? URL(fileURLWithPath: "/Applications/\($0).app") : nil },
+        appIcon: runnerIcon,
         home: home,
         nativeHost: URL(fileURLWithPath: "/Applications/Vault.app/Contents/MacOS/vault-native-host"),
         open: { page, _ in opened(page) },
         pickFile: { _, _ in file }
     )
+}
+
+// 스냅숏이 실제 앱 아이콘으로 그려지도록 CI 맥에 깔린 앱은 그 아이콘을, 없는 앱은 macOS 기본 앱 아이콘을 쓴다.
+@MainActor
+private func runnerIcon(_ url: URL) -> NSImage? {
+    let bundleID = url.deletingPathExtension().lastPathComponent
+    if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+        return NSWorkspace.shared.icon(forFile: app.path)
+    }
+    return NSWorkspace.shared.icon(for: .application)
 }
 
 @MainActor
