@@ -166,9 +166,13 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
         }
         "daemon.request" => copy(&mut detail, input, &["kind", "name", "secrets", "project"]),
         "daemon.unlock" | "daemon.lock" | "daemon.age.identity" => {}
-        "daemon.fill" => {
+        "daemon.fill" | "daemon.login" => {
             copy(&mut detail, input, &["item"]);
-            if let Some(page) = input.get("page").and_then(Value::as_str) {
+            if let Some(page) = input
+                .get("page")
+                .or_else(|| input.get("url"))
+                .and_then(Value::as_str)
+            {
                 detail.insert("site".into(), json!(vault_core::import::draft::host(page)));
             }
         }
