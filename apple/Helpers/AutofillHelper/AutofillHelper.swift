@@ -55,13 +55,21 @@ final class Shortcut {
         register()
     }
 
-    // 맥 앱이 설정에서 바꾼 단축키는 데몬에 있다. 데몬이 아직 없으면 기본값으로 건다.
-    func register() {
+    // 맥 앱이 설정에서 바꾼 단축키는 데몬에 있다. 데몬이 아직 뜨지 않았으면 기본값으로 걸어 두고,
+    // 데몬이 답할 때까지 다시 읽어 사용자가 고른 단축키로 바꾼다.
+    func register(attempt: Int = 0) {
         if let hotKey { UnregisterEventHotKey(hotKey) }
         if let paletteKey { UnregisterEventHotKey(paletteKey) }
         hotKey = nil
         paletteKey = nil
-        let saved = try? DaemonClient().call("daemon.shortcuts")
+        let result = Result { try DaemonClient().call("daemon.shortcuts") }
+        if case .failure = result, attempt < 30 {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                self.register(attempt: attempt + 1)
+            }
+        }
+        let saved = try? result.get()
         if let fill = HelperShortcut.read(saved, .fill) {
             let id = EventHotKeyID(signature: OSType(0x5641_4C54), id: 1)
             RegisterEventHotKey(fill.key, fill.modifiers, id, GetApplicationEventTarget(), 0, &hotKey)
