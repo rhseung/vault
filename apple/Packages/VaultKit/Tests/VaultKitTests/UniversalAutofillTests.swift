@@ -41,6 +41,10 @@ private final class FakeWriter: FieldWriter {
         self.steps = steps
         return works.contains(method)
     }
+
+    func stillFocused(on context: FocusContext) -> Bool { focusKept }
+
+    var focusKept = true
 }
 
 @MainActor
@@ -77,6 +81,18 @@ struct UniversalAutofillTests {
         let results = daemon.results()
         #expect(results.map { $0["method"]?.string } == ["ax", "keys"])
         #expect(results.map { $0["ok"] } == [.bool(false), .bool(true)])
+    }
+
+    @Test func typesNothingWhenFocusMovedDuringApproval() async throws {
+        let daemon = FakeDaemon()
+        daemon.plan = plan(["keys"])
+        let writer = FakeWriter(works: [.keys])
+        writer.focusKept = false
+        let autofill = UniversalAutofill(daemon: daemon, writer: writer, copy: { _ in Issue.record("should not copy") })
+        let planned = try await autofill.plan(context)
+        let outcome = await autofill.fill(context, plan: planned, item: "i1", link: false)
+        #expect(outcome == .failed("focus moved"))
+        #expect(writer.tried.isEmpty)
     }
 
     @Test func copiesTheLastValueWhenNothingWorks() async throws {
