@@ -258,7 +258,7 @@ impl Daemon {
         if let Some(response) = self.ssh_control(op, &input, caller, now_ms, seed) {
             return response;
         }
-        if let Some(response) = self.fill_control(op, input.clone(), caller, now_ms) {
+        if let Some(response) = self.fill_control(op, input.clone(), caller, now_ms, seed) {
             return response;
         }
         if matches!(caller, Caller::Agent { .. }) && matches!(op, "unlock" | "lock" | "changes") {

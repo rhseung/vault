@@ -1,4 +1,4 @@
-import { call, type Response } from "./native";
+import { call, callApproved, type Response } from "./native";
 
 export type PageOption = { value: string; text: string };
 
@@ -30,7 +30,7 @@ export type Ask =
   | { kind: "ignore"; signature: string }
   | { kind: "unlock" };
 
-export type Reply = Response | { error: { code: "no-host" | "no-login"; message: string } };
+export type Reply = Response | { error: { code: string; message: string } };
 
 const CODE_WINDOW_MS = 5 * 60 * 1000;
 
@@ -54,6 +54,16 @@ async function relay(op: Parameters<typeof call>[0], input: unknown): Promise<Re
   }
 }
 
+// 카드나 신분 정보, 다시 확인할 칸은 맥 앱 확인을 거친 뒤에 값이 온다.
+async function relayFill(input: unknown): Promise<Reply> {
+  const reply = await callApproved("daemon.fill", input);
+  if ("ok" in reply) {
+    const failed = (reply.ok as { error?: string } | undefined)?.error;
+    return failed === undefined ? reply : { error: { code: "not-filled", message: failed } };
+  }
+  return reply;
+}
+
 // 로그인한 탭에서 곧 코드 칸이 나오면 같은 항목의 일회용 코드를 넣는다.
 const lastLogin = new Map<number, { item: string; at: number }>();
 
@@ -75,7 +85,7 @@ async function answer(message: Ask, page: string, tab: number | undefined): Prom
     case "candidates":
       return relay("daemon.fill-candidates", { page, fields: message.fields });
     case "fill": {
-      const reply = await relay("daemon.fill", {
+      const reply = await relayFill({
         page,
         item: message.item,
         fields: message.fields,
@@ -92,7 +102,7 @@ async function answer(message: Ask, page: string, tab: number | undefined): Prom
       if (login === undefined || Date.now() - login.at > CODE_WINDOW_MS) {
         return { error: { code: "no-login", message: "no recent login in this tab" } };
       }
-      return relay("daemon.fill", {
+      return relayFill({
         page,
         item: login.item,
         fields: message.fields,

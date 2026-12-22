@@ -44,6 +44,7 @@ public final class ItemsModel {
     let personal: (engine: VaultEngine, record: @MainActor ([Data]) -> Void)
     var resolve: @MainActor (String) -> VaultBinding? = { _ in nil }
     let copier: @MainActor (String, Bool) -> Void
+    var confirm: @MainActor (String) async -> Bool = Authenticator.confirm
     let breaches: BreachRanges?
     let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -105,8 +106,10 @@ public final class ItemsModel {
     func toggleReveal(_ field: ItemDetail.Field) {
         if revealed[field.id] != nil {
             revealed[field.id] = nil
-        } else if let value = try? concealedValue(field.id) {
-            revealed[field.id] = value
+            return
+        }
+        reauthenticated(field, "\(field.label) 보기") { [weak self] approved in
+            if let value = try? self?.concealedValue(field.id, approved: approved) { self?.revealed[field.id] = value }
         }
     }
 
@@ -115,8 +118,21 @@ public final class ItemsModel {
             copier(field.text, false)
             return
         }
-        if let value = try? concealedValue(field.id) {
-            copier(value, true)
+        reauthenticated(field, "\(field.label) 복사") { [weak self] approved in
+            if let value = try? self?.concealedValue(field.id, approved: approved) { self?.copier(value, true) }
+        }
+    }
+
+    // "볼 때 다시 확인"을 켠 칸은 잠금이 풀려 있어도 매번 Touch ID나 기기 암호를 묻는다.
+    func reauthenticated(_ field: ItemDetail.Field, _ reason: String, then action: @escaping @MainActor (Bool) -> Void) {
+        guard field.reauth == true else {
+            action(false)
+            return
+        }
+        let item = selection
+        Task { @MainActor [weak self] in
+            guard let self, await confirm(reason), selection == item else { return }
+            action(true)
         }
     }
 
@@ -200,17 +216,17 @@ public final class ItemsModel {
         detail = try? decoder.decode(ItemDetail.self, from: engine.run("item.get", input: IdInput(id: selection)).output)
     }
 
-    private func concealedValue(_ field: String) throws -> String? {
-        try reveal(field: field)[field]
+    private func concealedValue(_ field: String, approved: Bool = false) throws -> String? {
+        try reveal(field: field, approved: approved)[field]
     }
 
-    func allConcealedValues() throws -> [String: String] {
-        try reveal(field: nil)
+    func allConcealedValues(approved: Bool = false) throws -> [String: String] {
+        try reveal(field: nil, approved: approved)
     }
 
-    private func reveal(field: String?) throws -> [String: String] {
+    private func reveal(field: String?, approved: Bool) throws -> [String: String] {
         guard let selection else { return [:] }
-        let result = try engine.run("item.reveal", input: RevealInput(id: selection, field: field))
+        let result = try engine.run("item.reveal", input: RevealInput(id: selection, field: field), approved: approved)
         return try decoder.decode(RevealOutput.self, from: result.output).values
     }
 }

@@ -44,6 +44,10 @@ pub(crate) enum Pending {
         caller: Caller,
         claim: String,
     },
+    // 카드, 신분 정보, 다시 확인할 칸을 페이지에 넣는 것. 결과에 값이 들어가므로 사람 호출자만 읽는다.
+    Fill {
+        input: Value,
+    },
     // SSH 서명은 매번 사람이 확인한다. 서명할 데이터는 세션 해시라 비밀이 아니다.
     Sign {
         item: String,
@@ -70,6 +74,7 @@ impl Approval {
     fn kind(&self) -> &'static str {
         match self.pending {
             Pending::Op { .. } | Pending::Login { .. } => "op",
+            Pending::Fill { .. } => "fill",
             Pending::Grant(_) => "grant",
             Pending::Access { .. } => "access",
             Pending::Secret => "secret",
@@ -347,7 +352,7 @@ impl Daemon {
                 grant::parse_duration(decision.duration.as_deref().unwrap_or("30d"))
                     .ok_or_else(|| error(ErrorCode::Input, "for takes 30d, 12h, 2w or until-revoked"))?
             }
-            (Pending::Op { .. } | Pending::Login { .. } | Pending::Sign { .. }, _)
+            (Pending::Op { .. } | Pending::Login { .. } | Pending::Sign { .. } | Pending::Fill { .. }, _)
                 if decision.approve && !self.is_unlocked() =>
             {
                 return Err(locked());
@@ -455,6 +460,7 @@ impl Daemon {
                 Some(self.ssh_signature(&item, &data, flags))
             }
             Pending::Login { input, caller, .. } => Some(self.login_values(input, caller, now_ms, seed)),
+            Pending::Fill { input } => Some(self.confirmed_fill(input, now_ms)),
             Pending::Secret => None,
         }
     }

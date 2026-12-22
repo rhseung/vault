@@ -4,7 +4,7 @@ use vault_macros::query;
 
 use crate::items::{layout, structured};
 use crate::model::{Item, Secret, State};
-use crate::registry::{Address, Env, OpError};
+use crate::registry::{Address, ApprovalRequest, Env, OpError};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
@@ -22,8 +22,17 @@ pub struct Output {
     summary = "Read the value a vault:// reference points to",
     access = "reveal"
 )]
-pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
+pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     let address = Address::parse(&input.reference).map_err(|_| OpError::Input)?;
+    if !env.approved
+        && let Ok((item, field)) = locate(state, &address)
+        && item.fields.get(&field).is_some_and(|f| f.reauth)
+    {
+        return Err(OpError::NeedsApproval(ApprovalRequest {
+            op: "ref.read".into(),
+            caller: env.caller.clone(),
+        }));
+    }
     Ok(Output {
         value: value(state, &address)?,
     })

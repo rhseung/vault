@@ -57,6 +57,9 @@ private struct FieldRowMenu: View {
                     }
                 }
             }
+            if field.concealed {
+                Toggle("볼 때 다시 확인", isOn: $field.reauth)
+            }
             Divider()
             Button("칸 지우기", role: .destructive, action: actions.remove)
         } label: {
