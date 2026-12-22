@@ -33,6 +33,19 @@ struct MacWiFiImport: View {
             Text("Mac에 저장된 Wi-Fi")
                 .tokenFont(Tokens.Fonts.title)
                 .foregroundStyle(.token(Tokens.Colors.text))
+            if saved.count > 1 {
+                FieldGroup {
+                    Toggle(sources: saved.map { binding($0.ssid) }, isOn: \.self) {
+                        FieldRow("모두 선택") {
+                            Text("\(picked.count) / \(saved.count)")
+                                .monospacedDigit()
+                        } actions: {
+                            EmptyView()
+                        }
+                    }
+                    .toggleStyle(.vaultCheckbox)
+                }
+            }
             // ImageRenderer는 ScrollView 안을 그리지 않으므로 미리 받은 목록(스냅숏)은 그대로 놓는다.
             if preset {
                 networks

@@ -2,22 +2,24 @@ import SwiftUI
 
 // 여러 개 중에 고르는 자리에 쓴다. 바로 켜고 끄는 설정은 vaultSwitch.
 // 라벨까지 눌러 고를 수 있게 상자와 라벨을 한 줄로 묶는다.
+// 전체 선택처럼 Toggle(sources:)로 만들면 일부만 켜졌을 때 가로줄을 그린다.
 public struct VaultCheckboxStyle: ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.checkbox, style: .continuous)
+        let filled = configuration.isOn || configuration.isMixed
         HStack(spacing: 0) {
             shape
-                .fill(configuration.isOn ? SwiftUI.Color(Tokens.Colors.accent) : .clear)
+                .fill(filled ? SwiftUI.Color(Tokens.Colors.accent) : .clear)
                 .overlay {
-                    if !configuration.isOn {
+                    if !filled {
                         shape.strokeBorder(SwiftUI.Color(Tokens.Colors.outline), lineWidth: 1.5)
                     }
                 }
                 .overlay {
-                    if configuration.isOn {
-                        Image(systemName: "checkmark")
+                    if filled {
+                        Image(systemName: configuration.isMixed ? "minus" : "checkmark")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.token(Tokens.Colors.onAccent))
                     }
