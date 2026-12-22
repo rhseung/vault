@@ -62,6 +62,16 @@ export function codeInput(root: ParentNode = document): HTMLInputElement | undef
 const SUBMIT = 'button[type="submit"], input[type="submit"], button:not([type])';
 const LOGIN = /^(log ?in|sign ?in|continue|next|submit|로그인|계속|다음|확인)$/i;
 const REVEAL = /show|hide|reveal|toggle|보기|숨기/i;
+// 하나뿐인 버튼이라도 이런 동작이면 누르지 않는다. 비밀번호 재확인 폼에서 되돌릴 수 없는 일이 일어난다.
+const OTHER =
+  /delete|remove|change|update|sign ?up|register|pay|purchase|buy|삭제|변경|가입|결제|구매|탈퇴|해지/i;
+
+function isLogin(element: HTMLElement): boolean {
+  const text = element instanceof HTMLInputElement ? element.value : element.textContent;
+  return (
+    LOGIN.test((text ?? "").trim()) || LOGIN.test((element.getAttribute("aria-label") ?? "").trim())
+  );
+}
 
 function label(element: HTMLElement): string {
   const value = element instanceof HTMLInputElement ? element.value : element.textContent;
@@ -87,22 +97,26 @@ function looseButton(password: HTMLInputElement): HTMLElement | undefined {
   }
   return [...scope.querySelectorAll<HTMLElement>('button, input[type="submit"], [role="button"]')]
     .filter((b) => shown(b) && (b as HTMLButtonElement).disabled !== true)
-    .find((b) => LOGIN.test(label(b)));
+    .find(isLogin);
 }
 
 // 사이트가 버튼 클릭에 로그인을 걸어 두는 일이 많아 로그인 버튼(라벨이 맞거나 하나뿐인 제출 버튼)을 누른다.
 // 그 버튼이 비활성이면 캡차나 검증을 기다리는 것이라 건드리지 않고, 버튼이 아예 없을 때는 비밀번호가 URL에 실리지 않는 POST 폼만 제출한다.
 // 프레임워크가 넣은 값을 상태에 반영할 틈을 준다.
-export function submitAfterFill(password: HTMLInputElement) {
+// 아이디 칸이 없고 앞 화면에서 받은 아이디도 없으면 로그인 폼이 아니라 재확인 폼일 수 있어 제출하지 않는다.
+export function submitAfterFill(password: HTMLInputElement, rememberedUser: boolean) {
   window.setTimeout(() => {
     const form = password.form;
+    if (usernameInput(password) === undefined && !rememberedUser) {
+      return;
+    }
     if (form === null) {
       looseButton(password)?.click();
       return;
     }
     const buttons = [...form.querySelectorAll<HTMLElement>(SUBMIT)].filter(shown);
-    const chosen =
-      buttons.find((b) => LOGIN.test(label(b))) ?? (buttons.length === 1 ? buttons[0] : undefined);
+    const only = buttons.length === 1 && !OTHER.test(label(buttons[0])) ? buttons[0] : undefined;
+    const chosen = buttons.find(isLogin) ?? only;
     if (chosen !== undefined) {
       if ((chosen as HTMLButtonElement).disabled !== true) {
         chosen.click();
