@@ -10,7 +10,8 @@ struct VaultSidebar: View {
             // 태그와 금고가 많으면 휴지통이 창 밖으로 밀리므로 넘칠 때만 스크롤한다.
             ViewThatFits(in: .vertical) {
                 sections
-                PaneScroll { sections }
+                PaneScroll { sections.padding(.bottom, Self.fade) }
+                    .mask { fadedEdges }
             }
             .frame(maxHeight: .infinity, alignment: .top)
             if model.archiveCount > 0 || model.filter == .archive {
@@ -18,6 +19,19 @@ struct VaultSidebar: View {
             }
             row("휴지통", systemImage: "trash.fill", count: model.trashCount == 0 ? nil : model.trashCount, filter: .trash)
                 .padding(.bottom, Tokens.Space.listPadding)
+        }
+    }
+
+    // 고정된 카드와 휴지통 옆에서 줄이 칼같이 잘리지 않게 위아래 끝을 흐린다. 위쪽 너비는 섹션 제목의 윗여백과 같다.
+    private static let fade = 12.0
+
+    private var fadedEdges: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.fade)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.fade)
         }
     }
 
