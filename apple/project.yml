@@ -198,3 +198,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.autofill-helper
     dependencies:
       - package: VaultKit
+      - package: VaultUI
+      - package: VaultFeatures
+        product: Palette

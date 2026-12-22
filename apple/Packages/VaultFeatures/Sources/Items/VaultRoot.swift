@@ -36,6 +36,7 @@ public struct VaultRoot: View {
                 VaultWindow(model: model)
             }
         }
+        .environment(\.siteIcons, .live)
         .frame(minWidth: Tokens.Size.windowMinWidth, minHeight: Tokens.Size.windowMinHeight)
         .onChange(of: lock.isLocked) { _, locked in
             if locked {
@@ -126,7 +127,7 @@ public struct VaultMenuBarContent: View {
                         open()
                     } label: {
                         ListRow(item.title, subtitle: item.subtitle) {
-                            ItemIcon(type: item.type, title: item.title, color: item.color)
+                            ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site)
                         }
                         .contentShape(Rectangle())
                     }
@@ -136,6 +137,7 @@ public struct VaultMenuBarContent: View {
         }
         .padding(Tokens.Space.grid * 3)
         .frame(width: 300)
+        .environment(\.siteIcons, .live)
     }
 
     private func open() {
