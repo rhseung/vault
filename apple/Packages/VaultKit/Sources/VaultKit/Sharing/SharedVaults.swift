@@ -73,8 +73,8 @@ public final class SharedVaults {
     private let container: CKContainer
     private let device: String
     private let directory: URL
-    private var engines: [String: VaultEngine] = [:]
-    private var syncs: [String: VaultSync] = [:]
+    var engines: [String: VaultEngine] = [:]
+    var syncs: [String: VaultSync] = [:]
     private let pins: SenderPins
     public let emergency: EmergencyAccess
 
@@ -114,6 +114,7 @@ public final class SharedVaults {
             }
             try await announceMyself()
             try await acceptKnownSenders()
+            await sweepTrash()
             await refresh()
             await emergency.refresh()
             failure = nil

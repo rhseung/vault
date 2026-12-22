@@ -6,6 +6,7 @@ struct ItemActionsMenu: View {
     let model: ItemsModel
     let trashed: Bool
     var login = false
+    @State private var confirmingPurge = false
     @State private var history: ItemDetail.Field?
 
     var body: some View {
@@ -22,7 +23,7 @@ struct ItemActionsMenu: View {
             }
             if trashed {
                 Button("복원") { model.restore() }
-                Button("영구 삭제", role: .destructive) { model.purge() }
+                Button("영구 삭제…", role: .destructive) { confirmingPurge = true }
             } else {
                 Button("복제") { Task { await model.duplicate() } }
                 Button(model.isArchived ? "보관함에서 꺼내기" : "보관") { model.archive(!model.isArchived) }
@@ -50,6 +51,9 @@ struct ItemActionsMenu: View {
         .menuIndicator(.hidden)
         .buttonStyle(.icon)
         .fixedSize()
+        .confirmationDialog("이 항목을 영구 삭제할까요?", isPresented: $confirmingPurge) {
+            Button("영구 삭제", role: .destructive) { model.purge() }
+        }
         #if os(macOS)
         .sheet(item: $history) { field in
             FieldHistorySheet(model: model, field: field) { history = nil }

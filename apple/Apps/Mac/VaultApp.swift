@@ -116,8 +116,7 @@ final class AppServices {
             slots: RecoverySlotFile(directory: directory),
             slotCloud: RecoverySlotCloud(container: container),
             onUnlock: { engine in
-                // 잠그면 엔진 상태가 비므로 다시 열 때 로컬 사본을 다시 읽는다.
-                guard box.sync == nil else { return await box.sync?.loadCache() ?? () }
+                guard box.sync == nil else { return await Self.resume(box.sync, items: items, shared: sharedBox.shared) }
                 let started = try? VaultSync(
                     engine: engine,
                     cache: RecordCache(directory: directory.appendingPathComponent("Records", isDirectory: true)),
@@ -128,6 +127,7 @@ final class AppServices {
                 items.personalFiles = started
                 await started?.start()
                 await started?.loadCache()
+                items.sweepTrash(syncing: started)
                 await CredentialIdentities.refresh(from: engine)
                 box.startRelay(engine: engine)
                 await sharedBox.shared?.discover()
@@ -141,8 +141,20 @@ final class AppServices {
         setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
         updater = AppUpdater(lock: session.lock)
         startBackground()
+        Self.bindReminders(model)
+    }
+
+    private static func bindReminders(_ items: ItemsModel) {
         let reminders = ReminderScheduler()
-        model.remind = { await reminders.schedule($0) }
+        items.remind = { await reminders.schedule($0) }
+    }
+
+    // 잠그면 코어의 항목이 비므로 다시 풀 때마다 캐시를 넣고, 금고마다 동기화한 뒤 휴지통을 비운다.
+    private static func resume(_ sync: VaultSync?, items: ItemsModel, shared: SharedVaults?) async {
+        await sync?.loadCache()
+        items.sweepTrash(syncing: sync)
+        // 잠금 해제는 여기서 끝나야 잠금 화면이 걷힌다. 공유 금고 동기화는 기다리지 않는다.
+        Task { await shared?.sweepTrash() }
     }
 
     func rotateVaultKey() async throws {

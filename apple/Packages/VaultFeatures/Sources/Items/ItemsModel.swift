@@ -161,6 +161,7 @@ public final class ItemsModel {
             filter = .all
             selection = id
             beginEditing()
+            draft?.isNew = true
         }
     }
 
