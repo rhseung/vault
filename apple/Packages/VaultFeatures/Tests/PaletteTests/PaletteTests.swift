@@ -1,0 +1,102 @@
+#if os(macOS)
+import Foundation
+import Testing
+import VaultKit
+
+@testable import Palette
+
+typealias SnapshotDaemon = FakeDaemon
+
+final class FakeDaemon: DaemonCalling, @unchecked Sendable {
+    var asked: [(String, JSONValue)] = []
+
+    func call(_ op: String, input: JSONValue) throws -> JSONValue {
+        asked.append((op, input))
+        switch op {
+        case "item.list" where input["query"] != nil:
+            return .object([
+                "items": .array([
+                    .object([
+                        "id": .string("i1"), "type": .string("login"), "title": .string("Slack"),
+                        "subtitle": .string("test@example.com"), "two_factor": .bool(true),
+                    ]),
+                    .object([
+                        "id": .string("i3"), "type": .string("login"), "title": .string("Slack"),
+                        "subtitle": .string("hyeon@example.com"),
+                    ]),
+                ])
+            ])
+        case "item.list":
+            return .object([
+                "items": .array([
+                    .object([
+                        "id": .string("i1"), "type": .string("login"), "title": .string("Slack"),
+                        "subtitle": .string("test@example.com"), "two_factor": .bool(true),
+                    ]),
+                    .object(["id": .string("i2"), "type": .string("card"), "title": .string("카드"), "subtitle": .string("")]),
+                ])
+            ])
+        case "item.get":
+            return .object([
+                "type": .string("card"),
+                "fields": .array([
+                    .object(["id": .string("holder"), "label": .string("이름"), "concealed": .bool(false), "value": .string("Test User")]),
+                    .object(["id": .string("number"), "label": .string("카드 번호"), "concealed": .bool(true)]),
+                    .object(["id": .string("notes"), "label": .string("메모"), "concealed": .bool(false), "value": .string("")]),
+                ]),
+            ])
+        default:
+            return .null
+        }
+    }
+
+    func callApproved(_ op: String, input: JSONValue, timeout: Duration) throws -> JSONValue {
+        try call(op, input: input)
+    }
+}
+
+@MainActor
+private func settle() async {
+    for _ in 0..<5 { await Task.yield() }
+}
+
+@Test @MainActor func searchesAndOffersCodesBesideLogins() async {
+    var chosen: [PaletteChoice] = []
+    let model = PaletteModel(daemon: FakeDaemon()) { chosen.append($0) }
+    model.reset()
+    await settle()
+    #expect(model.rows.map(\.title) == ["Slack", "Slack 인증 코드", "카드"])
+    model.press(.enter)
+    #expect(chosen.last == .fill(item: "i1", fill: ["fill": .string("login")]))
+    model.press(.copy)
+    #expect(chosen.last == .copy(item: "i1", fill: ["fill": .string("password")]))
+    model.press(.down)
+    model.press(.enter)
+    #expect(chosen.last == .fill(item: "i1", fill: ["fill": .string("one-time-code")]))
+}
+
+@Test @MainActor func opensOtherItemsToPickAField() async {
+    var chosen: [PaletteChoice] = []
+    let model = PaletteModel(daemon: FakeDaemon()) { chosen.append($0) }
+    model.reset()
+    await settle()
+    model.selected = 2
+    model.press(.enter)
+    await settle()
+    #expect(model.opened?.title == "카드")
+    #expect(model.rows.map(\.title) == ["이름", "카드 번호"])
+    model.press(.down)
+    model.press(.large)
+    #expect(chosen.last == .show(item: "i2", fill: ["fill": .string("field"), "field": .string("number")], label: "카드 번호"))
+    model.press(.left)
+    await settle()
+    #expect(model.opened == nil)
+    #expect(model.rows.count == 3)
+}
+
+@Test @MainActor func startsFromUniversalAutofillCandidates() {
+    let model = PaletteModel(daemon: FakeDaemon()) { _ in }
+    model.present(candidates: [FillCandidate(id: "a", title: "GitHub", subtitle: "octo", reason: "website")])
+    #expect(model.rows.map(\.id) == ["a"])
+}
+#endif

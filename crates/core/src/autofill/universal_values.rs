@@ -8,7 +8,7 @@ use crate::crypto::Totp;
 use crate::items::layout;
 use crate::items::structured::text;
 use crate::model::{Item, ItemId, Script, Secret, State};
-use crate::registry::{Env, OpError};
+use crate::registry::{Env, FieldKind, OpError};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
@@ -65,6 +65,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
         Fill::Password => vec![step(item, "password", Then::Nothing)?],
         Fill::OneTimeCode => vec![code(item, env)?],
         Fill::Kind { kind } => vec![by_kind(item, kind)?],
+        Fill::Field { field } => vec![by_field(item, field, env)?],
     };
     Ok(Output { item: id, steps })
 }
@@ -91,6 +92,31 @@ fn code(item: &Item, env: &Env) -> Result<Step, OpError> {
     Ok(Step {
         field: "otp".into(),
         value: Secret::new(window.current.expose()),
+        then: Then::Nothing,
+    })
+}
+
+fn by_field(item: &Item, id: &str, env: &Env) -> Result<Step, OpError> {
+    let spec = layout::spec(item)?;
+    let field = layout::ordered(item, spec)
+        .into_iter()
+        .find(|f| f.id == id)
+        .ok_or_else(|| OpError::Invalid(format!("{} has no {id}", item.title)))?;
+    if field.kind == FieldKind::Totp {
+        return code(item, env);
+    }
+    let raw = field.field.value.expose();
+    // 이름과 주소는 JSON 값이라 사람이 읽는 첫 줄을 넣는다.
+    let value = crate::items::fill::display(field.kind, raw)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| raw.to_owned());
+    if value.is_empty() {
+        return Err(OpError::Invalid(format!("{} has no {id}", item.title)));
+    }
+    Ok(Step {
+        field: id.to_owned(),
+        value: Secret::new(value),
         then: Then::Nothing,
     })
 }

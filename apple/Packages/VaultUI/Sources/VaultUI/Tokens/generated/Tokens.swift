@@ -41,6 +41,7 @@ public enum Tokens {
         public static let sidebarCardEdge = Token.Color(light: "#2826220F", dark: "#FFFFFF0F")
         public static let sidebarEdge = Token.Color(light: "#28262214", dark: "#FFFFFF14")
         public static let sidebarSelection = Token.Color(light: "#1F7A6326", dark: "#3FC49A26")
+        public static let siteIconBackground = Token.Color(light: "#FFFFFF", dark: "#E9E7E2")
         public static let success = Token.Color(light: "#1E7D4F", dark: "#5CCB91")
         public static let successSoft = Token.Color(light: "#E1F2E9", dark: "#5CCB9124")
         public static let text = Token.Color(light: "#1F1E1C", dark: "#F2F0EC")
