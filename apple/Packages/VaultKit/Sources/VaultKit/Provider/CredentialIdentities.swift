@@ -58,10 +58,18 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
         case "exact":
             return trimmed(identifier) == trimmed(service)
         case "host":
-            return page == host(service)
+            return origin(identifier) == origin(service)
         default:
             return page == service || page.hasSuffix(".\(service)") || service.hasSuffix(".\(page)")
         }
+    }
+
+    static func origin(_ identifier: String) -> String? {
+        let url = URL(string: identifier.contains("://") ? identifier : "https://\(identifier)")
+        guard let url, let host = url.host()?.lowercased() else { return nil }
+        let scheme = url.scheme?.lowercased() ?? "https"
+        let port = url.port ?? (scheme == "http" ? 80 : 443)
+        return "\(scheme)://\(host):\(port)"
     }
 
     private static func trimmed(_ url: String) -> String {

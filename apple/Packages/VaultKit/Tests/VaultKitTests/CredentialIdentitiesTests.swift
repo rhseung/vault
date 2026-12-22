@@ -9,7 +9,7 @@ struct CredentialIdentitiesTests {
         let json = """
             {"passwords":[
             {"item":"a","service":"github.com","match":"domain","user":"octo"},
-            {"item":"b","service":"gist.github.com","match":"host","user":"gist"},
+            {"item":"b","service":"https://gist.github.com","match":"host","user":"gist"},
             {"item":"c","service":"https://example.com/admin","match":"exact","user":"admin"}],
             "passkeys":[],"codes":[]}
             """
@@ -22,6 +22,7 @@ struct CredentialIdentitiesTests {
         #expect(identities.passwords(for: ["https://github.com/login"]).map(\.item) == ["a"])
         #expect(identities.passwords(for: ["https://example.com/admin/"]).map(\.item) == ["c"])
         #expect(identities.passwords(for: ["https://example.com/"]).isEmpty)
+        #expect(identities.passwords(for: ["https://gist.github.com:8443/"]).map(\.item) == ["a"])
     }
 }
 #endif

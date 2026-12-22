@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 use std::sync::OnceLock;
 
@@ -68,14 +68,15 @@ enum SharedRule {
 }
 
 // 한 회사가 여러 도메인에서 같은 계정을 쓰는 경우. Apple password-manager-resources 목록을 따른다.
-fn shared_pairs() -> &'static BTreeSet<(String, String)> {
-    static PAIRS: OnceLock<BTreeSet<(String, String)>> = OnceLock::new();
+// 목록에는 id.atlassian.com처럼 하위 도메인으로 적힌 것도 있어 원문 그대로 두고, 비교할 때 점 경계 접미사로 맞춘다.
+fn shared_pairs() -> &'static BTreeMap<String, BTreeSet<String>> {
+    static PAIRS: OnceLock<BTreeMap<String, BTreeSet<String>>> = OnceLock::new();
     PAIRS.get_or_init(|| {
         let rules: Vec<SharedRule> = serde_json::from_str(include_str!(
             "../../../catalog/password-rules/shared-credentials.json"
         ))
         .unwrap_or_default();
-        let mut pairs = BTreeSet::new();
+        let mut pairs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for rule in rules {
             let (saved, pages) = match rule {
                 SharedRule::Shared { shared } => (shared.clone(), shared),
@@ -84,7 +85,10 @@ fn shared_pairs() -> &'static BTreeSet<(String, String)> {
             for a in &saved {
                 for b in &pages {
                     if a != b {
-                        pairs.insert((a.to_ascii_lowercase(), b.to_ascii_lowercase()));
+                        pairs
+                            .entry(a.to_ascii_lowercase())
+                            .or_default()
+                            .insert(b.to_ascii_lowercase());
                     }
                 }
             }
@@ -93,11 +97,18 @@ fn shared_pairs() -> &'static BTreeSet<(String, String)> {
     })
 }
 
+fn suffixes(host: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(host), |h| h.split_once('.').map(|(_, rest)| rest)).filter(|h| h.contains('.'))
+}
+
 fn shares_credentials(saved: &str, page: &str) -> bool {
-    shared_pairs().contains(&(
-        registrable(saved).to_ascii_lowercase(),
-        registrable(page).to_ascii_lowercase(),
-    ))
+    let (saved, page) = (saved.to_ascii_lowercase(), page.to_ascii_lowercase());
+    let pairs = shared_pairs();
+    suffixes(&saved).any(|a| {
+        pairs
+            .get(a)
+            .is_some_and(|pages| suffixes(&page).any(|b| pages.contains(b)))
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -248,15 +259,17 @@ pub fn lookalike<'a>(page: &str, saved: impl IntoIterator<Item = &'a str>) -> Op
     let page_domain = registrable(&page_host).to_owned();
     let page_core = core_label(&page_domain);
     let page_skeleton = skeleton(page_core);
-    let mut domains: Vec<String> = saved
+    let hosts: Vec<String> = saved
         .into_iter()
         .filter_map(|s| match target(s)? {
-            Target::Web(u) => u
-                .host_str()
-                .map(|h| registrable(&h.to_ascii_lowercase()).to_owned()),
+            Target::Web(u) => u.host_str().map(str::to_ascii_lowercase),
             Target::App(_) => None,
         })
         .collect();
+    if hosts.iter().any(|h| shares_credentials(h, &page_host)) {
+        return None;
+    }
+    let mut domains: Vec<String> = hosts.iter().map(|h| registrable(h).to_owned()).collect();
     domains.sort();
     domains.dedup();
     if domains.contains(&page_domain) {
@@ -351,6 +364,12 @@ mod tests {
             Some(Strength::Domain)
         );
         assert!(!matches("themeforest.net", UrlMatch::Host, "https://envato.com"));
+        assert!(matches(
+            "trello.com",
+            UrlMatch::Domain,
+            "https://id.atlassian.com/login"
+        ));
+        assert!(!matches("trello.com", UrlMatch::Domain, "https://atlassian.com"));
     }
 
     #[test]
@@ -420,6 +439,7 @@ mod tests {
 
     #[test]
     fn catches_lookalike_domains() {
+        assert_eq!(warn("https://www.airbnb.co.kr", &["airbnb.com"]), None);
         assert_eq!(
             warn("https://githuh.com", &["github.com"]),
             Some(Resemblance::Typo)
