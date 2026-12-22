@@ -1,8 +1,23 @@
 use crate::model::{DEFAULT_PROFILE, DbConnection, EnvTable, Field, Item, Secret};
-use crate::registry::OpError;
+use crate::registry::{FieldKind, OpError};
+
+use super::layout;
 
 pub fn text<'a>(item: &'a Item, id: &str) -> &'a str {
     item.fields.get(id).map_or("", |f| f.value.expose())
+}
+
+// 로그인에는 웹사이트를 여러 개 둘 수 있다. 기본 웹사이트 칸과 url 종류의 사용자 정의 칸을 화면 순서대로 모은다.
+pub fn websites(item: &Item) -> Vec<&str> {
+    let Ok(spec) = layout::spec(item) else {
+        return Vec::new();
+    };
+    layout::ordered(item, spec)
+        .into_iter()
+        .filter(|f| f.kind == FieldKind::Url)
+        .map(|f| f.field.value.expose().trim())
+        .filter(|v| !v.is_empty())
+        .collect()
 }
 
 pub fn set(item: &mut Item, id: &str, value: Secret) -> bool {
