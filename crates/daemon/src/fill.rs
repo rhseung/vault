@@ -210,7 +210,7 @@ impl Daemon {
     fn shapes(&self) -> Vec<Shape<'_>> {
         self.state
             .items()
-            .filter(|item| item.trashed_ms.is_none() && !item.draft)
+            .filter(|item| item.in_use() && !item.draft)
             .filter_map(shape)
             .collect()
     }
@@ -283,7 +283,7 @@ impl Daemon {
         let Some(s) = self
             .state
             .item(&input.item)
-            .filter(|i| i.trashed_ms.is_none())
+            .filter(|i| i.in_use())
             .and_then(shape)
         else {
             return error(ErrorCode::NotFound, &format!("no item `{}`", input.item.0));

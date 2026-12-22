@@ -3,11 +3,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use zeroize::Zeroizing;
 
-use crate::model::stamp::{self, COLOR, DRAFT, FAVORITE, ICON, TAGS, TITLE, TRASHED, TYPE};
+use crate::model::stamp::{self, ARCHIVED, COLOR, DRAFT, FAVORITE, ICON, TAGS, TITLE, TRASHED, TYPE};
 use crate::model::{Field, Hlc, Item, RecoveryCode, Revision, Secret, Section, Stamp};
 use crate::registry::{self, FieldKind, ItemTypeSpec, MergeRule};
 
-pub const HISTORY_PER_FIELD: usize = 20;
+pub use crate::model::stamp::HISTORY_PER_FIELD;
 
 // 같은 항목의 두 판을 합친다. 교환, 결합, 멱등이라 어느 기기에서 어떤 순서로 합쳐도 같은 결과가 나온다.
 // CKSyncEngine의 serverRecordChanged에서 서버 판과 내 판을 넣고, 결과를 다시 보낸다.
@@ -27,6 +27,7 @@ pub fn merge(a: &Item, b: &Item) -> Item {
     out.schema = a.schema.max(b.schema);
     out.tags = m.lww(TAGS, a.tags.clone(), b.tags.clone()).0;
     out.trashed_ms = m.lww(TRASHED, a.trashed_ms, b.trashed_ms).0;
+    out.archived_ms = m.lww(ARCHIVED, a.archived_ms, b.archived_ms).0;
     out.draft = m.lww(DRAFT, a.draft, b.draft).0;
     out.favorite = m.lww(FAVORITE, a.favorite, b.favorite).0;
     out.color = m.lww(COLOR, a.color.clone(), b.color.clone()).0;

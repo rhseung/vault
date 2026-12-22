@@ -433,7 +433,7 @@ mod tests {
         }
         assert_eq!(gone.output["trashed"].as_array().map(Vec::len), Some(1));
         let live: Vec<String> = passkeys(&state, "example.com")
-            .filter(|(item, _)| item.trashed_ms.is_none())
+            .filter(|(item, _)| item.in_use())
             .map(|(_, s)| s.username)
             .collect();
         assert_eq!(live, ["bee"]);

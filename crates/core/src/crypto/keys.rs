@@ -162,6 +162,36 @@ impl ItemKey {
             &[ATTACHMENT_INFO.as_bytes(), b"/", attachment.as_bytes()],
         )
     }
+
+    pub fn seal_attachment<R: TryCryptoRng + ?Sized>(
+        &self,
+        item: &str,
+        attachment: &str,
+        plaintext: &[u8],
+        rng: &mut R,
+    ) -> Result<Vec<u8>, CryptoError> {
+        let key = self.attachment_key(attachment)?;
+        seal(&key, &attachment_context(item, attachment), plaintext, rng)
+    }
+
+    pub fn open_attachment(
+        &self,
+        item: &str,
+        attachment: &str,
+        sealed: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
+        let key = self.attachment_key(attachment)?;
+        open(&key, &attachment_context(item, attachment), sealed)
+    }
+}
+
+// 첨부파일은 금고 대신 항목 ID에 묶는다. 항목을 다른 금고로 옮겨도 항목 키만 다시 감싸고 파일은 그대로 둔다.
+fn attachment_context<'a>(item: &'a str, attachment: &'a str) -> Context<'a> {
+    Context {
+        vault: item,
+        record: attachment,
+        kind: RecordKind::Attachment,
+    }
 }
 
 fn info_context(vault: &str) -> Context<'_> {
@@ -603,6 +633,20 @@ mod tests {
         let b = item.attachment_key("b")?;
         assert_ne!(a.expose(), b.expose());
         assert_ne!(a.expose(), item.expose());
+        Ok(())
+    }
+
+    #[test]
+    fn attachments_open_only_for_their_item_and_id() -> Result<(), CryptoError> {
+        let mut rng = Counter::default();
+        let key = ItemKey::generate(&mut rng)?;
+        let sealed = key.seal_attachment("item", "scan", b"fake pdf", &mut rng)?;
+        assert_eq!(
+            key.open_attachment("item", "scan", &sealed)?.as_slice(),
+            b"fake pdf"
+        );
+        assert!(key.open_attachment("other", "scan", &sealed).is_err());
+        assert!(key.open_attachment("item", "other", &sealed).is_err());
         Ok(())
     }
 

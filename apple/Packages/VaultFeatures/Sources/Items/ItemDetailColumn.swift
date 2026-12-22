@@ -29,6 +29,9 @@ struct ItemDetailColumn: View {
             ItemDetailView(model: model, detail: detail, staticRendering: staticRendering)
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
+                .fileDrop(enabled: !staticRendering && detail.trashedMs == nil) { urls in
+                    Task { await model.attach(urls) }
+                }
         }
     }
 
@@ -66,7 +69,7 @@ struct ItemDetailColumn: View {
                         .buttonStyle(.capsule())
                 }
                 if !staticRendering {
-                    ItemActionsMenu(model: model, trashed: detail.trashedMs != nil)
+                    ItemActionsMenu(model: model, trashed: detail.trashedMs != nil, login: detail.type == "login")
                 }
             }
         }
@@ -76,13 +79,31 @@ struct ItemDetailColumn: View {
 struct ItemActionsMenu: View {
     let model: ItemsModel
     let trashed: Bool
+    var login = false
+    @State private var history: ItemDetail.Field?
 
     var body: some View {
         Menu {
+            #if os(macOS)
+            if login && !trashed {
+                Button("화면에서 QR 찾기") { model.findCodesOnScreen(for: model.selection) }
+                Divider()
+            }
+            #endif
+            if let field = model.historyField, !trashed {
+                Button("\(field.label) 기록") { history = field }
+                Divider()
+            }
             if trashed {
                 Button("복원") { model.restore() }
                 Button("영구 삭제", role: .destructive) { model.purge() }
             } else {
+                Button("복제") { Task { await model.duplicate() } }
+                Button(model.isArchived ? "보관함에서 꺼내기" : "보관") { model.archive(!model.isArchived) }
+                #if os(macOS)
+                Button("파일 첨부…") { Task { await model.chooseFiles() } }
+                #endif
+                Divider()
                 Button("휴지통으로 옮기기", role: .destructive) { model.trash() }
             }
         } label: {
@@ -93,6 +114,11 @@ struct ItemActionsMenu: View {
         .menuIndicator(.hidden)
         .buttonStyle(.icon)
         .fixedSize()
+        #if os(macOS)
+        .sheet(item: $history) { field in
+            FieldHistorySheet(model: model, field: field) { history = nil }
+        }
+        #endif
     }
 }
 
@@ -124,6 +150,13 @@ struct ItemDetailView: View {
                     }
                 }
             }
+            if !attachedFiles.isEmpty {
+                FieldGroup("파일") {
+                    ForEach(attachedFiles) { field in
+                        FileFieldRow(model: model, field: field, staticRendering: staticRendering)
+                    }
+                }
+            }
             if detail.type == "wifi" && detail.trashedMs == nil {
                 WiFiPanel(model: model, staticRendering: staticRendering)
             }
@@ -135,8 +168,12 @@ struct ItemDetailView: View {
         }
     }
 
+    private var attachedFiles: [ItemDetail.Field] {
+        detail.fields.filter { $0.file != nil }
+    }
+
     private var groups: [DetailGroup] {
-        let visible = detail.fields.filter { !$0.text.isEmpty || $0.concealed }
+        let visible = detail.fields.filter { ($0.file == nil) && (!$0.text.isEmpty || $0.concealed) }
         var result: [DetailGroup] = []
         let loose = visible.filter { $0.section == nil }
         if !loose.isEmpty { result.append(DetailGroup(id: "", title: nil, fields: loose)) }

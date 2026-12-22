@@ -383,7 +383,7 @@ fn overview(item: &Value, category: &Category) -> Draft {
         .map(str::to_owned)
         .collect();
     if item.get("state").and_then(Value::as_str) == Some("archived") {
-        draft.tags.push("archived".into());
+        draft.archived = true;
     }
     draft.urls = array(&overview, "urls")
         .filter_map(|u| u.get("url").and_then(Value::as_str))
@@ -652,7 +652,7 @@ mod tests {
         );
         assert_eq!(parsed.items[4].item_type, "blank");
         assert_eq!(parsed.items[4].source_type.as_deref(), Some("Membership"));
-        assert!(parsed.items[4].tags.contains(&"archived".to_owned()));
+        assert!(parsed.items[4].archived);
         assert_eq!(parsed.skipped, []);
 
         let env = vault_core::registry::Env::fixed(vault_core::registry::Caller::Human);
