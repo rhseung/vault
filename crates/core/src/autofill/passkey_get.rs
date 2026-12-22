@@ -32,6 +32,8 @@ pub struct Choice {
     pub item: ItemId,
     pub title: String,
     pub username: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -80,6 +82,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
                             item: item.id.clone(),
                             title: item.title.clone(),
                             username: s.username.clone(),
+                            color: item.color.clone(),
                         })
                         .collect(),
                     credential: None,

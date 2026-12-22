@@ -46,3 +46,41 @@ export async function unlock(): Promise<Status> {
   }
   return status();
 }
+
+const APPROVAL_WAIT_MS = 120_000;
+const APPROVAL_POLL_MS = 500;
+
+export type Approved = { ok: unknown } | { error: { code: string; message: string } };
+
+async function waitForApproval(id: string, deadline: number): Promise<Approved> {
+  const reply = await call("daemon.approval", { id });
+  if (!("ok" in reply)) {
+    return { error: { code: "no-answer", message: "Vault did not answer" } };
+  }
+  const answer = reply.ok as { status?: string; result?: unknown };
+  if (answer.status === "approved") {
+    return { ok: answer.result ?? {} };
+  }
+  if (answer.status !== "pending" || Date.now() >= deadline) {
+    return { error: { code: "not-approved", message: "Not approved" } };
+  }
+  await new Promise((done) => setTimeout(done, APPROVAL_POLL_MS));
+  return waitForApproval(id, deadline);
+}
+
+// 값을 돌려주는 동작은 맥 앱이 Touch ID 창을 띄운다. 확장은 결과가 나올 때까지 기다린다.
+export async function callApproved(op: OpId, input: unknown): Promise<Approved> {
+  let reply: Response;
+  try {
+    reply = await call(op, input);
+  } catch {
+    return { error: { code: "no-host", message: "Vault is not installed" } };
+  }
+  if ("needs-approval" in reply) {
+    const id = reply["needs-approval"].id;
+    return id === undefined
+      ? { error: { code: "not-approved", message: reply["needs-approval"].message } }
+      : waitForApproval(id, Date.now() + APPROVAL_WAIT_MS);
+  }
+  return reply;
+}

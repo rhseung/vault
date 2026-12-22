@@ -278,23 +278,42 @@
   font-size: var(--font-code-size);
 }
 
-.passkey-picker {
-  width: 320px;
+/* 페이지 오른쪽 위 패널. 그림자는 패널 바깥 틀에만 두고 안쪽 카드는 평평하게. */
+.panel {
+  width: 340px;
+  box-sizing: border-box;
+  padding: var(--space-list-padding);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-list-padding);
+  border: 1px solid var(--color-sidebar-edge);
+  border-radius: var(--radius-window-inner);
   box-shadow:
     0 12px 36px rgb(0 0 0 / 16%),
     0 1px 3px rgb(0 0 0 / 8%);
 }
 
-.passkey-picker__header {
+.panel__header {
   display: flex;
   align-items: center;
-  gap: var(--space-list-item-horizontal);
-  height: var(--size-title-row);
-  padding: 0 var(--space-row-leading);
-  border-bottom: 1px solid var(--color-separator);
+  gap: calc(var(--space-list-item-horizontal) + 2px);
+  min-height: var(--size-control);
+  padding: 0 0 0 var(--space-list-item-horizontal);
 }
 
-.passkey-picker__title {
+.panel__site {
+  width: var(--size-list-icon);
+  height: var(--size-list-icon);
+  border-radius: var(--radius-list-icon);
+  overflow: hidden;
+  flex: none;
+  font-size: var(--font-secondary-size);
+  font-weight: var(--font-body-strong-weight);
+}
+
+.panel__title {
+  flex: 1;
+  min-width: 0;
   font-size: var(--font-body-strong-size);
   font-weight: var(--font-body-strong-weight);
   white-space: nowrap;
@@ -302,10 +321,86 @@
   text-overflow: ellipsis;
 }
 
-.passkey-picker__footer {
+.panel__body > .list {
+  padding: 0;
+}
+
+.panel__footer {
   display: flex;
-  justify-content: flex-end;
-  padding: 0 var(--space-list-padding) var(--space-list-padding);
+  justify-content: space-between;
+  gap: var(--space-group-gap);
+}
+
+.key-cap {
+  font-family: var(--font-sans);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  color: var(--color-text-tertiary);
+  background: var(--color-fill);
+  border-radius: 5px;
+  padding: 1px 6px;
+  flex: none;
+}
+
+.list-row[aria-selected="true"] .key-cap {
+  color: var(--color-accent-text);
+  background: transparent;
+}
+
+.list-row__icon--symbol {
+  background: var(--color-fill);
+  color: var(--color-text-secondary);
+}
+
+.list-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-list-item-horizontal) + 2px);
+  text-align: left;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--size-tag);
+  padding: 0 var(--space-list-item-horizontal);
+  border-radius: 999px;
+  background: var(--color-fill);
+  font-size: var(--font-secondary-size);
+}
+
+.dots {
+  letter-spacing: 2px;
+  font-size: 8px;
+  vertical-align: middle;
+}
+
+.code-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-group-gap);
+  padding: calc(var(--space-grid) * 3) var(--space-row-leading);
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.code-card__value {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  min-height: 1.2em;
+  margin-right: auto;
+}
+
+.code-card__seconds {
+  font-size: var(--font-secondary-size);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
 .list-row:not([aria-selected="true"]):hover,

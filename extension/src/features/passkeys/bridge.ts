@@ -1,7 +1,14 @@
-import { pick } from "./picker";
+import { confirmCreate, pick } from "./picker";
 import { BRIDGE, PAGE, type Reply, type Request, RUNTIME } from "./wire";
 
-async function forward(request: Request): Promise<Reply> {
+async function forward(request: Request, confirmed = false): Promise<Reply> {
+  if (request.action === "create" && !confirmed) {
+    const { user, rp } = request.options;
+    const title = rp.name === "" ? (rp.id ?? window.location.hostname) : rp.name;
+    if (!(await confirmCreate(user.name, title))) {
+      return { fallback: true };
+    }
+  }
   const reply = (await browser.runtime.sendMessage({ kind: RUNTIME, request })) as
     | Reply
     | undefined;
