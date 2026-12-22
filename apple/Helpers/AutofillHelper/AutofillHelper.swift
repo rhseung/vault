@@ -1,6 +1,9 @@
 import AppKit
 import Carbon.HIToolbox
+import Palette
+import SwiftUI
 import VaultKit
+import VaultUI
 
 @main
 enum AutofillHelper {
@@ -20,15 +23,27 @@ enum AutofillHelper {
 final class Shortcut {
     static let shared = Shortcut()
     private var hotKey: EventHotKeyRef?
+    private var paletteKey: EventHotKeyRef?
     private let runner = Runner()
 
     func install() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(
             GetApplicationEventTarget(),
-            { _, _, _ in
+            { _, event, _ in
+                var id = EventHotKeyID()
+                GetEventParameter(
+                    event,
+                    EventParamName(kEventParamDirectObject),
+                    EventParamType(typeEventHotKeyID),
+                    nil,
+                    MemoryLayout<EventHotKeyID>.size,
+                    nil,
+                    &id
+                )
+                let palette = id.id == 2
                 DispatchQueue.main.async {
-                    MainActor.assumeIsolated { Shortcut.shared.pressed() }
+                    MainActor.assumeIsolated { Shortcut.shared.pressed(palette: palette) }
                 }
                 return noErr
             },
@@ -37,12 +52,18 @@ final class Shortcut {
             nil,
             nil
         )
-        let id = EventHotKeyID(signature: OSType(0x5641_4C54), id: 1)
-        RegisterEventHotKey(UInt32(kVK_ANSI_Backslash), UInt32(cmdKey), id, GetApplicationEventTarget(), 0, &hotKey)
+        let fill = EventHotKeyID(signature: OSType(0x5641_4C54), id: 1)
+        RegisterEventHotKey(UInt32(kVK_ANSI_Backslash), UInt32(cmdKey), fill, GetApplicationEventTarget(), 0, &hotKey)
+        let palette = EventHotKeyID(signature: OSType(0x5641_4C54), id: 2)
+        RegisterEventHotKey(UInt32(kVK_Space), UInt32(cmdKey | shiftKey), palette, GetApplicationEventTarget(), 0, &paletteKey)
     }
 
-    func pressed() {
-        Task { await runner.run() }
+    func pressed(palette: Bool) {
+        if palette {
+            runner.palette()
+        } else {
+            Task { await runner.run() }
+        }
     }
 }
 
@@ -50,6 +71,9 @@ final class Shortcut {
 final class Runner {
     private let writer = AccessibilityWriter()
     private lazy var autofill = UniversalAutofill(daemon: DaemonClient(), writer: writer)
+    private lazy var palettePanel = PalettePanel { [weak self] choice, context in
+        Task { await self?.perform(choice, in: context) }
+    }
     private var running = false
 
     func run() async {
@@ -72,62 +96,171 @@ final class Runner {
             NSSound.beep()
             return
         }
-        let choice: (item: String, link: Bool)?
         if plan.direct, let first = plan.candidates.first {
-            choice = (first.id, false)
+            await write(context, plan: plan, item: first.id, link: false)
         } else {
-            choice = CandidateMenu.choose(plan.candidates, offerLink: plan.askToLink)
+            palettePanel.show(context: context, plan: plan)
         }
-        guard let choice else { return }
-        let outcome = await autofill.fill(context, plan: plan, item: choice.item, link: choice.link)
-        switch outcome {
+    }
+
+    // 팔레트는 칸을 못 읽어도 연다. 그때는 고른 값을 복사만 한다.
+    func palette() {
+        let context = AccessibilityWriter.isTrusted ? writer.read() : nil
+        palettePanel.show(context: context, plan: nil)
+    }
+
+    private func perform(_ choice: PaletteChoice, in target: PalettePanel.Target) async {
+        switch choice {
+        case .fill(let item, let fill, let remember):
+            guard let context = target.context else {
+                await copy(item: item, fill: fill)
+                return
+            }
+            // 유니버설 자동완성에서 열린 팔레트는 그 계획(채울 칸, 방법 순서)을 그대로 쓴다. 코드나 필드를 따로 고르면 그것만 넣는다.
+            let plan = fill == ["fill": .string("login")] ? target.plan ?? FillPlan.manual(fill) : FillPlan.manual(fill)
+            // 원래 앱이 다시 앞으로 올라와 입력란이 포커스를 되찾을 때까지 잠깐 기다린다.
+            try? await Task.sleep(for: .milliseconds(150))
+            await write(context, plan: plan, item: item, link: remember)
+        case .copy(let item, let fill):
+            await copy(item: item, fill: fill)
+        case .show(let item, let fill, let label):
+            guard let value = await value(item: item, fill: fill) else { return }
+            LargeTypePanel.show(value, label: label)
+        }
+    }
+
+    private func write(_ context: FocusContext, plan: FillPlan, item: String, link: Bool) async {
+        switch await autofill.fill(context, plan: plan, item: item, link: link) {
         case .filled: break
         case .copied: Toast.show("복사됨, ⌘V로 붙여 넣으세요")
         case .failed: NSSound.beep()
         }
     }
-}
 
-// 고르는 목록은 팔레트가 생기기 전까지 마우스 위치의 메뉴로 띄운다. ⌥를 누르면 고른 항목을 이 앱에 기억한다.
-@MainActor
-enum CandidateMenu {
-    static func choose(_ candidates: [FillCandidate], offerLink: Bool) -> (item: String, link: Bool)? {
-        guard !candidates.isEmpty else {
+    private func copy(item: String, fill: [String: JSONValue]) async {
+        guard let value = await value(item: item, fill: fill) else { return }
+        Clipboard.shared.copy(value, concealed: true)
+        Toast.show("복사됨")
+    }
+
+    private func value(item: String, fill: [String: JSONValue]) async -> String? {
+        var input = fill
+        input["item"] = .string(item)
+        let values = try? await DaemonClient().callApproved("autofill.universal-values", input: .object(input), timeout: .seconds(120))
+        guard let value = values?["steps"]?.array?.last?["value"]?.string else {
             NSSound.beep()
             return nil
         }
-        let menu = NSMenu()
-        let target = MenuTarget()
-        for candidate in candidates {
-            let title = candidate.subtitle.isEmpty ? candidate.title : "\(candidate.title)  \(candidate.subtitle)"
-            menu.addItem(target.item(title, id: candidate.id, link: false))
-            if offerLink {
-                let remember = target.item("\(title)  이 앱에 기억", id: candidate.id, link: true)
-                remember.keyEquivalentModifierMask = .option
-                remember.isAlternate = true
-                menu.addItem(remember)
-            }
-        }
-        NSApp.activate()
-        _ = menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-        return target.chosen
+        return value
     }
 }
 
+// 키를 받아야 해서 키 창이 될 수 있는 패널이다. 앱을 앞으로 올리지 않고 떠 있다가, 고르면 원래 앱으로 돌아간다.
 @MainActor
-final class MenuTarget: NSObject {
-    var chosen: (item: String, link: Bool)?
-
-    func item(_ title: String, id: String, link: Bool) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: #selector(pick(_:)), keyEquivalent: "")
-        item.target = self
-        item.representedObject = [id, link ? "link" : ""]
-        return item
+final class PalettePanel {
+    struct Target {
+        let context: FocusContext?
+        let plan: FillPlan?
     }
 
-    @objc func pick(_ sender: NSMenuItem) {
-        guard let values = sender.representedObject as? [String], let id = values.first else { return }
-        chosen = (id, values.last == "link")
+    private let panel: KeyPanel
+    private let model: PaletteModel
+    private var target = Target(context: nil, plan: nil)
+    private var previous: NSRunningApplication?
+
+    init(choose: @escaping @MainActor (PaletteChoice, Target) -> Void) {
+        panel = KeyPanel(
+            contentRect: NSRect(x: 0, y: 0, width: PaletteView.width, height: 420),
+            styleMask: [.nonactivatingPanel, .borderless],
+            backing: .buffered,
+            defer: false
+        )
+        var forward: (@MainActor (PaletteChoice) -> Void)?
+        model = PaletteModel(daemon: DaemonClient()) { forward?($0) }
+        panel.level = .floating
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        forward = { [weak self] choice in
+            guard let self else { return }
+            let target = self.target
+            self.hide()
+            choose(choice, target)
+        }
+        let root = PaletteView(model: model) { [weak self] in self?.hide() }
+            .frame(width: PaletteView.width)
+            .fixedSize()
+        panel.contentView = NSHostingView(rootView: root)
+        panel.onResignKey = { [weak self] in self?.hide() }
+    }
+
+    func show(context: FocusContext?, plan: FillPlan?) {
+        target = Target(context: context, plan: plan)
+        previous = NSWorkspace.shared.frontmostApplication
+        if let plan {
+            model.present(candidates: plan.candidates)
+        } else {
+            model.reset()
+        }
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        panel.setFrameTopLeftPoint(NSPoint(x: screen.midX - PaletteView.width / 2, y: screen.maxY - screen.height * 0.22))
+        panel.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    private func hide() {
+        guard panel.isVisible else { return }
+        panel.orderOut(nil)
+        previous?.activate()
+    }
+}
+
+final class KeyPanel: NSPanel {
+    var onResignKey: (() -> Void)?
+
+    override var canBecomeKey: Bool { true }
+
+    override func resignKey() {
+        super.resignKey()
+        onResignKey?()
+    }
+}
+
+// 가상 키패드처럼 붙여 넣을 수 없는 칸을 위해 값을 크게 띄워 보고 누르게 한다.
+@MainActor
+enum LargeTypePanel {
+    private static var panel: KeyPanel?
+
+    static func show(_ value: String, label: String) {
+        let view = VStack(alignment: .leading, spacing: 12) {
+            Text(label)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+            LargeType(value)
+        }
+        .padding(24)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Tokens.Radius.window, style: .continuous))
+        .fixedSize()
+        let hosting = NSHostingView(rootView: view)
+        let next = KeyPanel(
+            contentRect: NSRect(origin: .zero, size: hosting.fittingSize),
+            styleMask: [.nonactivatingPanel, .borderless],
+            backing: .buffered,
+            defer: false
+        )
+        next.level = .floating
+        next.isOpaque = false
+        next.backgroundColor = .clear
+        next.hasShadow = true
+        next.contentView = hosting
+        next.center()
+        next.onResignKey = { [weak next] in next?.orderOut(nil) }
+        panel?.orderOut(nil)
+        panel = next
+        next.makeKeyAndOrderFront(nil)
+        NSApp.activate()
     }
 }
 

@@ -202,3 +202,6 @@ targets:
         ENABLE_HARDENED_RUNTIME: true
     dependencies:
       - package: VaultKit
+      - package: VaultUI
+      - package: VaultFeatures
+        product: Palette

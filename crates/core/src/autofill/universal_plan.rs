@@ -52,6 +52,8 @@ pub enum Fill {
     Password,
     OneTimeCode,
     Kind { kind: String },
+    // 입력 팔레트에서 필드 하나를 골라 넣는다.
+    Field { field: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]

@@ -10,6 +10,7 @@ mod backup;
 mod browser;
 mod cxp;
 mod recovery;
+mod site_icon;
 mod sync;
 mod two_factor;
 

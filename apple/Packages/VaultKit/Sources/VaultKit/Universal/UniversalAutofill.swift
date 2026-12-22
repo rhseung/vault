@@ -81,6 +81,13 @@ public struct FillCandidate: Sendable, Equatable, Identifiable {
     public let title: String
     public let subtitle: String
     public let reason: String
+
+    public init(id: String, title: String, subtitle: String, reason: String) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.reason = reason
+    }
 }
 
 public struct FillPlan: Sendable, Equatable {
@@ -94,7 +101,7 @@ public struct FillPlan: Sendable, Equatable {
 
     init(_ json: JSONValue) {
         var fill: [String: JSONValue] = [:]
-        for key in ["fill", "kind"] {
+        for key in ["fill", "kind", "field"] {
             if let value = json[key] { fill[key] = value }
         }
         self.fill = fill
@@ -113,6 +120,11 @@ public struct FillPlan: Sendable, Equatable {
     }
 
     public var isCode: Bool { fill["fill"]?.string == "one-time-code" }
+
+    // 팔레트에서 고른 채우기. 방법은 기억된 것 없이 기본 순서로 해 본다.
+    public static func manual(_ fill: [String: JSONValue]) -> FillPlan {
+        FillPlan(.object(fill))
+    }
 }
 
 public enum FillOutcome: Sendable, Equatable {

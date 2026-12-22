@@ -247,3 +247,24 @@ fn terminals_get_the_password_through_apple_events() -> Result<(), OpError> {
     assert_eq!(out["fill"], "one-time-code");
     Ok(())
 }
+
+#[test]
+fn the_palette_types_one_field_at_a_time() -> Result<(), OpError> {
+    let (mut state, id) = login();
+    let out = values(
+        &state,
+        json!({ "item": id, "fill": "field", "field": "password" }),
+    )?;
+    assert_eq!(out["steps"][0]["value"], "hunter2");
+    assert_eq!(out["steps"][0]["then"], "nothing");
+    apply(
+        &mut state,
+        &crate::items::edit::SPEC,
+        json!({ "id": id, "fields": { "otp": OTP } }),
+    );
+    let code = values(&state, json!({ "item": id, "fill": "field", "field": "otp" }))?;
+    assert_eq!(code["steps"][0]["value"].as_str().map(str::len), Some(6));
+    let missing = values(&state, json!({ "item": id, "fill": "field", "field": "notes" }));
+    assert!(matches!(missing, Err(OpError::Invalid(_))));
+    Ok(())
+}
