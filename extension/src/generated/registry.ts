@@ -344,6 +344,12 @@ export const OPS = [
     "summary": "Save a site's 2FA recovery codes from pasted or recognized text"
   },
   {
+    "access": "read",
+    "id": "item.reminders",
+    "kind": "query",
+    "summary": "List expiry dates and reminder dates to notify about"
+  },
+  {
     "access": "destroy",
     "id": "item.remove-field",
     "kind": "action",
