@@ -5,7 +5,7 @@ import VaultUI
 struct ConcealedFieldRow: View {
     let label: String
     let value: String?
-    let copy: @MainActor () -> Void
+    let copy: @MainActor (@escaping @MainActor () -> Void) -> Void
     let toggle: @MainActor () -> Void
     @State private var copied = false
     @State private var large = false
@@ -41,11 +41,12 @@ struct ConcealedFieldRow: View {
     }
 
     private func perform() {
-        copy()
-        copied = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1.2))
-            copied = false
+        copy {
+            copied = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.2))
+                copied = false
+            }
         }
     }
 }

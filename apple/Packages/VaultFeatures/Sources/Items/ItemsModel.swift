@@ -136,13 +136,17 @@ public final class ItemsModel {
         }
     }
 
-    func copy(_ field: ItemDetail.Field) {
+    // 다시 확인할 칸은 Touch ID 뒤에 복사하므로, 실제로 복사했을 때만 done을 부른다.
+    func copy(_ field: ItemDetail.Field, then done: @escaping @MainActor () -> Void = {}) {
         guard field.concealed else {
             copier(field.text, false)
+            done()
             return
         }
         reauthenticated(field, "\(field.label) 복사") { [weak self] approved in
-            if let value = try? self?.concealedValue(field.id, approved: approved) { self?.copier(value, true) }
+            guard let value = try? self?.concealedValue(field.id, approved: approved) else { return }
+            self?.copier(value, true)
+            done()
         }
     }
 
@@ -262,15 +266,20 @@ extension ItemsModel {
         return oneTimeCode(for: selection)
     }
 
-    func copyOneTimeCode() {
+    func copyOneTimeCode(then done: @escaping @MainActor () -> Void = {}) {
         guard let id = selection else { return }
         let field = detail?.fields.first { $0.id == "otp" }
         guard let field else {
-            if let code = oneTimeCode(for: id) { copier(code.code, true) }
+            if let code = oneTimeCode(for: id) {
+                copier(code.code, true)
+                done()
+            }
             return
         }
         reauthenticated(field, "\(field.label) 복사") { [weak self] approved in
-            if let code = self?.oneTimeCode(for: id, approved: approved) { self?.copier(code.code, true) }
+            guard let code = self?.oneTimeCode(for: id, approved: approved) else { return }
+            self?.copier(code.code, true)
+            done()
         }
     }
 
