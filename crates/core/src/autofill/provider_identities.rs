@@ -51,7 +51,12 @@ fn service(saved: &str, mode: UrlMatch) -> Option<(String, &'static str)> {
     };
     match mode {
         UrlMatch::Domain => Some((host(saved), "domain")).filter(|(h, _)| !h.is_empty()),
-        UrlMatch::Host => Some((host(saved), "host")).filter(|(h, _)| !h.is_empty()),
+        // 같은 호스트는 www와 포트까지 구분하므로 스킴과 포트를 살린 origin을 넘긴다.
+        UrlMatch::Host => url::Url::parse(&with_scheme(saved.trim()))
+            .ok()
+            .map(|u| u.origin())
+            .filter(url::Origin::is_tuple)
+            .map(|o| (o.ascii_serialization(), "host")),
         UrlMatch::Exact => Some((with_scheme(saved), "exact")),
         UrlMatch::Regex | UrlMatch::Never => None,
     }
