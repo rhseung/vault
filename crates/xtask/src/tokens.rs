@@ -143,7 +143,7 @@ pub fn css(tokens: &Tokens) -> String {
     }
     format!(
         "/* cargo xtask gen이 catalog/design/tokens.toml에서 만든다. 손으로 고치지 않는다. */\n\n\
-         :root {{\n{light}}}\n\n@media (prefers-color-scheme: dark) {{\n  :root {{\n{dark}  }}\n}}\n{classes}"
+         :root,\n:host {{\n{light}}}\n\n@media (prefers-color-scheme: dark) {{\n  :root,\n  :host {{\n{dark}  }}\n}}\n{classes}"
     )
 }
 

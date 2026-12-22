@@ -29,13 +29,18 @@ public final class ItemsModel {
     public private(set) var trashCount = 0
     public private(set) var categoryCounts: [ItemCategory: Int] = [:]
     public private(set) var failure: String?
+    public internal(set) var health = HealthReport.empty
+    public internal(set) var checkingBreaches = false
     private(set) var revealed: [String: String] = [:]
     var draft: ItemDraft?
+    var breachRanges: [String: String] = [:]
+    var summaries: [String: ItemSummary] = [:]
 
-    private let engine: VaultEngine
+    let engine: VaultEngine
     private let record: @MainActor ([Data]) -> Void
     private let copier: @MainActor (String, Bool) -> Void
-    private let decoder: JSONDecoder = {
+    let breaches: BreachRanges?
+    let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
@@ -44,11 +49,13 @@ public final class ItemsModel {
     public init(
         engine: VaultEngine,
         record: @escaping @MainActor ([Data]) -> Void = { _ in },
-        copier: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
+        copier: @escaping @MainActor (String, Bool) -> Void = { _, _ in },
+        breaches: BreachRanges? = nil
     ) {
         self.engine = engine
         self.record = record
         self.copier = copier
+        self.breaches = breaches
     }
 
     public var isEditing: Bool { draft != nil }
@@ -57,10 +64,12 @@ public final class ItemsModel {
         do {
             let active = try list(trashed: false)
             let trashed = try list(trashed: true)
+            health = try checkHealth()
+            summaries = Dictionary(active.map { ($0.id, $0) }) { first, _ in first }
             allCount = active.count
             favoriteCount = active.count(where: \.favorite)
             twoFactorCount = active.count(where: \.twoFactor)
-            atRiskCount = active.count(where: \.atRisk)
+            atRiskCount = health.findings.count
             trashCount = trashed.count
             tags = Array(Set(active.flatMap(\.tags))).sorted()
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
@@ -80,6 +89,8 @@ public final class ItemsModel {
 
     public func lockDown() {
         revealed = [:]
+        breachRanges = [:]
+        health = .empty
         draft = nil
         detail = nil
         items = []
@@ -224,7 +235,7 @@ public final class ItemsModel {
         case .all, .trash: items
         case .favorites: items.filter(\.favorite)
         case .twoFactor: items.filter(\.twoFactor)
-        case .atRisk: items.filter(\.atRisk)
+        case .atRisk: items.filter { health.items.contains($0.id) }
         case .category(let category): items.filter { category.types.contains($0.type) }
         case .tag(let tag): items.filter { $0.tags.contains(tag) }
         }
@@ -305,25 +316,6 @@ private struct ListOutput: Decodable {
 private struct RevealInput: Encodable {
     let id: String
     let field: String?
-}
-
-struct OneTimeCode: Decodable, Equatable {
-    let code: String
-    let remainingSeconds: Double
-    let period: Double
-}
-
-struct RecoveryCode: Decodable, Equatable {
-    let code: String
-    let used: Bool
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        code = try container.decode(String.self, forKey: .code)
-        used = try container.decodeIfPresent(Bool.self, forKey: .used) ?? false
-    }
-
-    private enum CodingKeys: String, CodingKey { case code, used }
 }
 
 private struct RevealOutput: Decodable {
