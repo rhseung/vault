@@ -148,3 +148,12 @@ export function CodeIcon(props: IconProps) {
     </Svg>
   );
 }
+
+export function KeyIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="5.5" cy="10.5" r="2.5" />
+      <path d="M7.3 8.7L13 3M11 5l1.5 1.5M9.5 6.5L11 8" />
+    </Svg>
+  );
+}

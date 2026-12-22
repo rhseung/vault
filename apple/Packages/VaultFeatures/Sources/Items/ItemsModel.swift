@@ -31,7 +31,7 @@ public final class ItemsModel {
     public internal(set) var failure: String?
     public internal(set) var health = HealthReport.empty
     public internal(set) var checkingBreaches = false
-    private(set) var revealed: [String: String] = [:]
+    var revealed: [String: String] = [:]
     var draft: ItemDraft?
     #if os(macOS)
     var importReview: ImportReview?
@@ -42,6 +42,11 @@ public final class ItemsModel {
 
     var engine: VaultEngine
     var record: @MainActor ([Data]) -> Void
+    // 고른 금고의 첨부파일을 봉인하고 받는 곳. 잠금을 풀고 동기화가 시작되면 앱이 넣는다.
+    public var files: (any VaultFiles)?
+    public var personalFiles: (any VaultFiles)? {
+        didSet { if vault == nil { files = personalFiles } }
+    }
     // 개인 금고 말고 공유 금고도 고를 수 있다. 고른 금고의 엔진과 동기화로 목록과 편집이 바뀐다.
     public internal(set) var vaults: [VaultChoice] = []
     public internal(set) var vault: String?
@@ -98,6 +103,7 @@ public final class ItemsModel {
     }
 
     public func lockDown() {
+        Self.removeOpenedFiles()
         revealed = [:]
         breachRanges = [:]
         health = .empty

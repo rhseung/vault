@@ -56,22 +56,23 @@ import VaultUI
 }
 
 @MainActor
-@Test func writesImportReviewSnapshot() throws {
+@Test func writesPasswordHistorySnapshot() throws {
     guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let model = try seededModel()
-    let csv = """
-        name,url,username,password,note
-        GitHub,https://github.com,rhseung,fake-password-9,
-        Vercel,https://vercel.com,rhseung,fake-password-8,
-        Linear,https://linear.app,rhseung,fake-password-7,
-        """
-    let received = try CredentialExchange.received(file: "Chrome Passwords.csv", data: Data(csv.utf8))
-    model.review(received, from: "Chrome Passwords.csv")
-    let review = try #require(model.importReview)
-    try writeView("mac-import-review", to: folder) {
-        ImportReviewSheet(model: model, review: review, staticRendering: true) {}
+    model.selection = model.items.first { $0.title == "GitHub" }?.id
+    let field = try #require(model.historyField)
+    let day: UInt64 = 86_400_000
+    let entries = [
+        FieldRevision(value: "fake-old-password-3", atMs: 1_797_552_000_000, counter: 0, device: "mac"),
+        FieldRevision(value: "fake-old-password-2", atMs: 1_797_552_000_000 - 40 * day, counter: 0, device: "iphone"),
+        FieldRevision(value: "fake-old-password-1", atMs: 1_797_552_000_000 - 200 * day, counter: 0, device: "mac"),
+    ]
+    try writeView("mac-password-history", to: folder) {
+        FieldHistorySheet(model: model, field: field, initial: entries, shown: [entries[1].id], staticRendering: true) {}
+            .environment(\.locale, Locale(identifier: "ko_KR"))
+            .environment(\.timeZone, TimeZone(identifier: "Asia/Seoul") ?? .current)
     }
 }
 
@@ -119,7 +120,7 @@ import VaultUI
 }
 
 @MainActor
-private func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
+func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
@@ -188,3 +189,23 @@ private func prefetchedIcons(_ hosts: [String]) async -> SiteIconLoader {
     return SiteIconLoader(cached: { icons[$0] }, load: { icons[$0] })
 }
 #endif
+
+@MainActor
+@Test func writesImportReviewSnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let model = try seededModel()
+    let csv = """
+        name,url,username,password,note
+        GitHub,https://github.com,rhseung,fake-password-9,
+        Vercel,https://vercel.com,rhseung,fake-password-8,
+        Linear,https://linear.app,rhseung,fake-password-7,
+        """
+    let received = try CredentialExchange.received(file: "Chrome Passwords.csv", data: Data(csv.utf8))
+    model.review(received, from: "Chrome Passwords.csv")
+    let review = try #require(model.importReview)
+    try writeView("mac-import-review", to: folder) {
+        ImportReviewSheet(model: model, review: review, staticRendering: true) {}
+    }
+}
