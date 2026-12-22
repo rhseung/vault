@@ -8,6 +8,8 @@ pub const ALLOWED: &[&str] = &[
     "daemon.status",
     "daemon.unlock",
     "daemon.lock",
+    "daemon.fill-candidates",
+    "daemon.fill",
     "item.list",
     "autofill.rules",
     "autofill.learn",

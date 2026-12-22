@@ -129,6 +129,20 @@ final class Copies {
     #expect(model.detail?.fields.contains { $0.label == "계정 번호" && $0.value == "123456789012" } == true)
 }
 
+@Test @MainActor func addsASecondWebsite() throws {
+    let model = try seededModel()
+    model.query = "AWS"
+    model.beginEditing()
+    model.addField(.website)
+    if let last = model.draft?.fields.indices.last {
+        model.draft?.fields[last].value = "https://signin.aws.amazon.com"
+    }
+    model.saveEditing()
+    let websites = model.detail?.fields.filter { $0.kind == "url" }.map(\.value)
+    #expect(websites?.last == "https://signin.aws.amazon.com")
+    #expect(model.detail?.fields.last?.label == "웹사이트")
+}
+
 @Test @MainActor func trashesAndRestores() throws {
     let model = try seededModel()
     model.query = "카카오"
