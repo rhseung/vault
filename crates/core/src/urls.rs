@@ -70,14 +70,24 @@ fn registrable(host: &str) -> &str {
 
 // www.만 다른 같은 호스트. 이 PR 전 저장은 www.를 떼고 적어서 저장할 때는 같은 사이트로 본다.
 pub fn same_host_ignoring_www(saved: &str, page: &str) -> bool {
+    web_hosts(saved, page).is_some_and(|(a, b)| a == b)
+}
+
+// 페이지가 저장한 호스트의 하위 도메인(naver.com으로 저장하고 nid.naver.com에서 로그인). 같은 사이트의 로그인으로 본다.
+pub fn page_under_saved_host(saved: &str, page: &str) -> bool {
+    web_hosts(saved, page)
+        .is_some_and(|(a, b)| b.strip_suffix(a.as_str()).is_some_and(|rest| rest.ends_with('.')))
+}
+
+fn web_hosts(saved: &str, page: &str) -> Option<(String, String)> {
     let host = |raw: &str| match target(raw)? {
-        Target::Web(u) => u.host_str().map(str::to_ascii_lowercase),
+        Target::Web(u) => u
+            .host_str()
+            .map(str::to_ascii_lowercase)
+            .map(|h| h.strip_prefix("www.").map_or_else(|| h.clone(), str::to_owned)),
         Target::App(_) => None,
     };
-    match (host(saved), host(page)) {
-        (Some(a), Some(b)) => a.strip_prefix("www.").unwrap_or(&a) == b.strip_prefix("www.").unwrap_or(&b),
-        _ => false,
-    }
+    Some((host(saved)?, host(page)?))
 }
 
 #[derive(Deserialize)]
