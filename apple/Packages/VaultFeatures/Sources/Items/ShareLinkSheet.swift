@@ -67,9 +67,7 @@ struct ShareLinkSheet: View {
             }
         }
         .padding(Tokens.Space.sectionGap)
-        #if os(macOS)
-            .frame(width: 440)
-        #endif
+        .frame(idealWidth: 440, maxWidth: 440)
         .background(.token(Tokens.Colors.background))
     }
 
