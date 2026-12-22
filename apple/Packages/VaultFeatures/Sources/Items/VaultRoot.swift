@@ -248,8 +248,17 @@ public struct VaultMenuBarContent: View {
                 }
                 .buttonStyle(.capsule(.primary))
             } else {
-                TextField("검색", text: $model.query)
-                    .textFieldStyle(.roundedBorder)
+                HStack(spacing: Tokens.Space.grid * 2) {
+                    TextField("검색", text: $model.query)
+                        .textFieldStyle(.roundedBorder)
+                    Button {
+                        model.findCodesOnScreen()
+                    } label: {
+                        Image(systemName: "qrcode.viewfinder")
+                            .accessibilityLabel("화면에서 QR 찾기")
+                    }
+                    .buttonStyle(.icon)
+                }
                 ForEach(model.items.prefix(8)) { item in
                     Button {
                         model.selection = item.id
