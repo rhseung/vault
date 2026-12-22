@@ -20,13 +20,45 @@ impl std::fmt::Debug for Pair {
     }
 }
 
-// 오류에는 값을 넣지 않는다. 줄 번호와 이유만 돌려준다.
+// 주석과 빈 줄까지 원래 순서대로 남긴 .env 한 줄.
+#[derive(Debug)]
+pub enum Line {
+    Blank,
+    /// `#`부터 줄 끝까지.
+    Comment(String),
+    /// `# KEY=값`처럼 주석으로 막아 둔 대입. 값은 시크릿일 수 있어 이름만 남긴다.
+    Disabled(String),
+    Pair {
+        pair: Pair,
+        comment: Option<String>,
+    },
+}
+
 pub fn parse(text: &str) -> Result<Vec<Pair>, DotenvError> {
-    let mut pairs = Vec::new();
+    Ok(parse_lines(text)?
+        .into_iter()
+        .filter_map(|line| match line {
+            Line::Pair { pair, .. } => Some(pair),
+            _ => None,
+        })
+        .collect())
+}
+
+// 오류에는 값을 넣지 않는다. 줄 번호와 이유만 돌려준다.
+pub fn parse_lines(text: &str) -> Result<Vec<Line>, DotenvError> {
+    let mut out = Vec::new();
     let mut lines = text.lines().enumerate();
     while let Some((index, raw)) = lines.next() {
-        let line = raw.trim_start();
-        if line.is_empty() || line.starts_with('#') {
+        let line = raw.trim();
+        if line.is_empty() {
+            out.push(Line::Blank);
+            continue;
+        }
+        if let Some(body) = line.strip_prefix('#') {
+            out.push(match disabled_name(body) {
+                Some(name) => Line::Disabled(name),
+                None => Line::Comment(line.to_owned()),
+            });
             continue;
         }
         let err = |reason| DotenvError {
@@ -40,28 +72,48 @@ pub fn parse(text: &str) -> Result<Vec<Pair>, DotenvError> {
             return Err(err("not an environment variable name"));
         }
         let rest = rest.trim_start();
-        let value = if let Some(quote @ ('"' | '\'')) = rest.chars().next() {
+        let (value, comment) = if let Some(quote @ ('"' | '\'')) = rest.chars().next() {
             let mut body = Zeroizing::new(rest[1..].to_owned());
-            loop {
+            let after = loop {
                 if let Some(end) = closing(&body, quote) {
+                    let after = trailing_comment(&body[end + quote.len_utf8()..]);
                     body.truncate(end);
-                    break;
+                    break after;
                 }
                 let (_, next) = lines.next().ok_or_else(|| err("unterminated quote"))?;
                 body.push('\n');
                 body.push_str(next);
-            }
-            if quote == '"' { unescape(&body) } else { body }
+            };
+            (if quote == '"' { unescape(&body) } else { body }, after)
         } else {
             let end = rest.find(" #").unwrap_or(rest.len());
-            Zeroizing::new(rest[..end].trim_end().to_owned())
+            (
+                Zeroizing::new(rest[..end].trim_end().to_owned()),
+                trailing_comment(&rest[end..]),
+            )
         };
-        pairs.push(Pair {
-            name: name.to_owned(),
-            value,
+        out.push(Line::Pair {
+            pair: Pair {
+                name: name.to_owned(),
+                value,
+            },
+            comment,
         });
     }
-    Ok(pairs)
+    Ok(out)
+}
+
+fn trailing_comment(rest: &str) -> Option<String> {
+    let rest = rest.trim();
+    rest.starts_with('#').then(|| rest.to_owned())
+}
+
+fn disabled_name(body: &str) -> Option<String> {
+    let body = body.trim_start();
+    let body = body.strip_prefix("export ").map_or(body, str::trim_start);
+    let (name, _) = body.split_once('=')?;
+    let name = name.trim_end();
+    (is_name(name) && !name.contains(' ')).then(|| name.to_owned())
 }
 
 pub fn is_name(name: &str) -> bool {
@@ -119,7 +171,7 @@ pub fn is_public(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_public, parse};
+    use super::{Line, is_public, parse, parse_lines};
 
     #[test]
     fn parses_common_forms() -> Result<(), super::DotenvError> {
@@ -140,6 +192,33 @@ mod tests {
                 ("F", ""),
             ]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_comments_and_hides_disabled_values() -> Result<(), super::DotenvError> {
+        let text = "# Database\nDB=postgres # local\n\n# OLD_TOKEN=hunter2\nQ=\"a # b\" # quoted\n";
+        let lines = parse_lines(text)?;
+        let shape: Vec<String> = lines
+            .iter()
+            .map(|line| match line {
+                Line::Blank => "blank".to_owned(),
+                Line::Comment(c) => format!("comment {c}"),
+                Line::Disabled(name) => format!("disabled {name}"),
+                Line::Pair { pair, comment } => format!("{}={} {comment:?}", pair.name, pair.value.as_str()),
+            })
+            .collect();
+        assert_eq!(
+            shape,
+            vec![
+                "comment # Database",
+                "DB=postgres Some(\"# local\")",
+                "blank",
+                "disabled OLD_TOKEN",
+                "Q=a # b Some(\"# quoted\")",
+            ]
+        );
+        assert!(!format!("{lines:?}").contains("hunter2"));
         Ok(())
     }
 

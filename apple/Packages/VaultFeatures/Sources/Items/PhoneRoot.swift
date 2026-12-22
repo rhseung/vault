@@ -154,46 +154,133 @@ struct PhoneTabs: View {
     }
 }
 
+enum PadSheet: String, Identifiable {
+    case codes, settings
+
+    var id: String { rawValue }
+}
+
+// iPad는 맥 창과 같은 사이드바(카드 넷, 종류, 태그, 휴지통)를 쓴다. 탭이 없으므로 코드와 설정은 사이드바 아래에서 시트로 연다.
 struct PadSplitView: View {
     @Bindable var model: ItemsModel
     let session: VaultSession
+    @State private var sheet: PadSheet?
+    @State private var scanning = false
 
     var body: some View {
         NavigationSplitView {
-            List {
-                ForEach(PhoneFilter.all, id: \.title) { entry in
-                    Button {
-                        model.filter = entry.filter
-                    } label: {
-                        Label(entry.title, systemImage: entry.systemImage)
-                    }
-                    .listRowBackground(model.filter == entry.filter ? SwiftUI.Color(Tokens.Colors.accentSoft) : nil)
-                }
-                Section {
-                    Button("지금 잠그기") { session.lockNow() }
-                }
+            ScrollView {
+                PadSidebar(model: model, open: { sheet = $0 }, lock: { session.lockNow() })
             }
-            .navigationTitle("Vault")
+            .background(.token(Tokens.Colors.background))
+            .navigationSplitViewColumnWidth(Tokens.Size.sidebar)
+            .toolbar(removing: .sidebarToggle)
         } content: {
             ScrollView {
-                ListSurface {
-                    ForEach(model.items) { item in
-                        Button {
-                            model.selection = item.id
-                        } label: {
-                            PhoneItemRow(model: model, item: item, selected: model.selection == item.id)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(Tokens.Space.sectionGap)
+                PadItemList(model: model)
             }
+            .background(.token(Tokens.Colors.background))
             .searchable(text: $model.query, prompt: "검색")
             .navigationTitle(PhoneFilter.title(model.filter))
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button {
+                        scanning = true
+                    } label: {
+                        Image(systemName: "camera")
+                            .accessibilityLabel("찍어서 추가")
+                    }
+                    Menu {
+                        ForEach(ItemCategory.allCases, id: \.self) { category in
+                            Button(category.title, systemImage: category.systemImage) {
+                                model.create(type: category.types.min() ?? "login", title: "")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "plus")
+                            .accessibilityLabel("새 항목")
+                    } primaryAction: {
+                        model.create(type: "login", title: "")
+                    }
+                    .keyboardShortcut("n")
+                }
+            }
         } detail: {
             ItemDetailColumn(model: model, staticRendering: false)
+                .background(.token(Tokens.Colors.background))
         }
         .tint(.token(Tokens.Colors.accent))
+        .sheet(item: $sheet) { sheet in
+            NavigationStack {
+                Group {
+                    switch sheet {
+                    case .codes: PhoneCodes(model: model)
+                    case .settings: PhoneSettings(model: model, lock: session.lock)
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("완료") { self.sheet = nil }
+                    }
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $scanning) {
+            PhoneScanSheet(model: model)
+        }
+    }
+}
+
+struct PadSidebar: View {
+    let model: ItemsModel
+    let open: (PadSheet) -> Void
+    let lock: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VaultSidebar(model: model)
+            SidebarColumn {
+                SidebarSection("이 기기")
+                Button {
+                    open(.codes)
+                } label: {
+                    SidebarRow("인증 코드", systemImage: "timer", count: model.twoFactorCount)
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("2")
+                Button {
+                    open(.settings)
+                } label: {
+                    SidebarRow("설정", systemImage: "gearshape.fill")
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(",")
+                Button(action: lock) {
+                    SidebarRow("지금 잠그기", systemImage: "lock.fill")
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("l")
+            }
+            .padding(.bottom, Tokens.Space.listPadding)
+        }
+    }
+}
+
+struct PadItemList: View {
+    @Bindable var model: ItemsModel
+
+    var body: some View {
+        ListSurface {
+            ForEach(model.items) { item in
+                Button {
+                    model.selection = item.id
+                } label: {
+                    PhoneItemRow(model: model, item: item, selected: model.selection == item.id)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(Tokens.Space.sectionGap)
     }
 }
 

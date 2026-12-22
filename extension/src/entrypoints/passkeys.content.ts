@@ -1,5 +1,3 @@
-import { injectScript } from "wxt/utils/inject-script";
-
 import { bridge } from "../features/passkeys/bridge";
 
 export default defineContentScript({
@@ -8,8 +6,5 @@ export default defineContentScript({
   exclude: ["safari"],
   main() {
     bridge();
-    if (import.meta.env.FIREFOX) {
-      void injectScript("/webauthn-page.js");
-    }
   },
 });

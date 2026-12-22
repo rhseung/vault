@@ -69,6 +69,7 @@ Secrets live in Vault, not in `.env` files. `vault.toml` lists them by name; you
 - Find a command with `vault cli search <what you want>`.
 - If a secret the project needs is missing, call `request_secret` (MCP) with its name and what it is for. The person types it into Vault; you only learn that it was saved.
 - Never ask the person to paste a secret into the chat. Ask them to run `vault set NAME` instead.
+- When a browser you drive reaches a login page, run `vault login` (MCP: `login`) instead of asking for the password. Vault fills the form after the person approves; you get back only which fields were filled.
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 locked (ask the person to unlock Vault), 4 approval required, 5 outside the grant, 6 not found.
 
@@ -375,13 +376,41 @@ pub fn hook() -> ExitCode {
     let tool = event.get("tool_name").and_then(Value::as_str).unwrap_or_default();
     let input = event.get("tool_input").cloned().unwrap_or(Value::Null);
     let staged = || staged_files(&cwd);
-    match check(tool, &input, &secrets, &staged) {
+    let reason = check(tool, &input, &secrets, &staged)
+        .or_else(|| commits(tool, &input).then(|| leaks(&cwd)).flatten());
+    match reason {
         Some(reason) => {
             let _ = writeln!(io::stderr(), "vault: {reason}");
             ExitCode::from(2)
         }
         None => ExitCode::SUCCESS,
     }
+}
+
+fn commits(tool: &str, input: &Value) -> bool {
+    let command = input.get("command").and_then(Value::as_str).unwrap_or_default();
+    tool == "Bash"
+        && command
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .windows(2)
+            .any(|w| w == ["git", "commit"])
+}
+
+// 값이 아니라 위치만 알려 준다. 에이전트가 고칠 곳을 찾으면 된다.
+fn leaks(cwd: &Path) -> Option<String> {
+    let texts = crate::scan::staged_texts(cwd).ok()?;
+    let found = crate::scan::findings(&texts);
+    let first = found.first()?;
+    let place = match first.get("line") {
+        Some(line) => format!("{}:{line}", first["path"].as_str().unwrap_or_default()),
+        None => first["path"].as_str().unwrap_or_default().to_owned(),
+    };
+    Some(format!(
+        "the staged changes hold {} plaintext secret(s), first at {place} ({}). Put the value in Vault with `vault set <NAME>` and use its vault:// reference; see `vault scan --staged`.",
+        found.len(),
+        first["title"].as_str().unwrap_or_default(),
+    ))
 }
 
 fn secret_names(manifest: &Manifest) -> Vec<String> {

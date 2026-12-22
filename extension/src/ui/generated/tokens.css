@@ -92,6 +92,7 @@
   --space-row-vertical: 8px;
   --space-section-gap: 18px;
   --space-toolbar: 44px;
+  --size-checkbox: 16px;
   --size-control: 28px;
   --size-control-touch: 44px;
   --size-header-icon: 40px;
@@ -110,6 +111,7 @@
   --size-window-min-width: 720px;
   --size-window-width: 960px;
   --radius-card: 12px;
+  --radius-checkbox: 4px;
   --radius-field: 8px;
   --radius-header-icon: 8px;
   --radius-list-icon: 5px;

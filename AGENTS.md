@@ -54,6 +54,7 @@ catalog/                        언어와 무관한 원본 데이터. 파일 하
   fill-kinds/                   채울 종류별 키워드(ko, en). 키는 HTML autocomplete 토큰
   plugins/<도구>.toml            CLI 플러그인
   password-rules/               Apple password-manager-resources 사본
+  secret-rules/                 평문 시크릿 탐지 규칙(vault scan)
   korea/                        은행 기관 코드, 면허 지역 코드
   design/tokens.toml            색, 간격, 모서리 → Swift와 CSS로 생성
 crates/                         Rust 워크스페이스
@@ -79,8 +80,9 @@ apple/
   Packages/VaultKit/            UI 없음: 코어 바인딩, 효과 해석기(CloudKit, 키체인, 클립보드), 잠금
   Packages/VaultUI/             디자인 시스템
   Packages/VaultFeatures/Sources/<영역>/   기능 하나 = 폴더 하나
+  Packages/WatchLink/           아이폰과 워치가 주고받는 묶음, 워치의 TOTP와 키체인. VaultCore 없음
   Apps/Mac/ Apps/iOS/ Apps/Watch/          기능을 조립만 하는 껍데기
-  Extensions/CredentialProvider/ Extensions/SafariWebExtension/
+  Extensions/CredentialProvider/ Extensions/SafariWebExtension/ Extensions/Widgets/ Extensions/WatchWidgets/
   Helpers/AutofillHelper/       샌드박스 밖 유니버설 자동완성
 extension/                      WXT + React
   src/entrypoints/              WXT 진입점. features를 모으기만 한다
@@ -100,7 +102,7 @@ assets/                         로고 원본
 의존성은 안쪽으로만 간다. 거꾸로 쓰면 빌드가 깨지도록 Cargo·SPM 타깃 의존성으로 막는다.
 
 - Rust: cli, daemon, native-host → core. wasm, cli, ffi → autofill → core(비밀번호 생성기는 autofill에 있다. ffi는 iOS 가입 폼 비밀번호 생성에 쓴다). cli, ffi → import → core(맥 앱이 다른 관리자의 내보내기 파일을 읽는다). core 안에서는 영역 → registry → model, crypto.
-- Swift: Apps → VaultFeatures → VaultUI, VaultKit → ffi → core. 기능 폴더끼리는 서로 import하지 않는다.
+- Swift: Apps → VaultFeatures → VaultUI, VaultKit → ffi → core. 기능 폴더끼리는 서로 import하지 않는다. 워치 앱과 워치 위젯은 WatchLink, VaultUI만 쓴다.
 - 확장: entrypoints → features → platform, ui, generated. 기능 폴더끼리는 서로 import하지 않는다.
 
 core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`). 시각, 난수, 호출자는 `Env`로 받고, 효과는 daemon, VaultKit, 확장 platform이 실행한다.

@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 use vault_core::crypto::KeyBundle;
@@ -9,9 +9,11 @@ use vault_core::sync::record::RecordType;
 mod backup;
 mod browser;
 mod cxp;
+mod emergency;
 mod file_import;
 mod generate;
 mod recovery;
+mod share;
 mod site_icon;
 mod sync;
 mod two_factor;
@@ -154,7 +156,8 @@ pub fn ops() -> Vec<OpInfo> {
 pub struct Core {
     state: Mutex<State>,
     clock: Mutex<Option<Clock>>,
-    keys: Mutex<Option<KeyBundle>>,
+    // 공유 금고마다 Core를 하나씩 두되 키 묶음은 함께 쓴다. 하나를 잠그면 모두 잠기고, 금고 키를 바꾸면 모두 본다.
+    keys: Arc<Mutex<Option<KeyBundle>>>,
 }
 
 #[uniffi::export]

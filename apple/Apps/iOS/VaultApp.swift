@@ -1,11 +1,13 @@
 import Approvals
 import CloudKit
 import Items
+import Sharing
 import SwiftUI
 import UIKit
 import UserNotifications
 import VaultKit
 import VaultUI
+import WatchLink
 
 @main
 struct VaultApp: App {
@@ -16,6 +18,8 @@ struct VaultApp: App {
         WindowGroup {
             PhoneRoot(model: services.model, session: services.session)
                 .modifier(PhoneApprovals(model: services.approvals))
+                .environment(\.sharingSettings, services.sharingSettings)
+                .modifier(PhoneWatchSync(services: services))
                 .onAppear { ShortcutInbox.shared.services = services }
         }
     }
@@ -29,7 +33,14 @@ final class PhoneServices {
     let model: ItemsModel
     let session: VaultSession
     let approvals: RemoteApprovalsModel
+    let shared: SharedVaults
+    let watch = PhoneWatchLink()
     private let syncBox = PhoneSyncBox()
+
+    var sharingSettings: SettingsDestination {
+        let shared = shared
+        return SettingsDestination(title: "공유 금고") { AnyView(SharingView(model: shared)) }
+    }
 
     init() {
         let engine = VaultEngine(device: PhoneDevice.current)
@@ -47,7 +58,8 @@ final class PhoneServices {
             breaches: BreachRanges()
         )
         approvals = RemoteApprovalsModel(responder: PhoneApprovalResponder(engine: engine))
-        session = VaultSession(
+        let sharedBox = PhoneSharedBox()
+        let session = VaultSession(
             engine: engine,
             account: "default",
             bundles: KeyBundleFile(directory: directory),
@@ -64,8 +76,47 @@ final class PhoneServices {
                 await started?.start()
                 await started?.loadCache()
                 await PhoneDevice.register(engine: engine, sync: started)
+                await sharedBox.shared?.discover()
             }
         )
+        self.session = session
+        shared = SharedVaults(
+            personal: engine,
+            session: session,
+            container: container,
+            device: PhoneDevice.current,
+            directory: directory
+        )
+        sharedBox.shared = shared
+        PhoneSceneDelegate.shared = shared
+        Self.bindVaults(shared: shared, items: model)
+    }
+
+    // 열린 공유 금고를 목록 화면의 금고 고르기에 넣는다.
+    private static func bindVaults(shared: SharedVaults, items: ItemsModel) {
+        shared.onChange = { vaults in
+            let open = vaults.filter(\.isOpen).map { VaultChoice(id: $0.id, name: $0.name) }
+            items.setVaults(open) { id in
+                guard let engine = shared.engine(for: id) else { return nil }
+                return VaultBinding(engine: engine) { effects in
+                    Task { await shared.sync(for: id)?.record(effects: effects) }
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+private final class PhoneSharedBox {
+    var shared: SharedVaults?
+}
+
+// 초대 링크를 누르면 iOS가 공유 메타데이터를 장면 대리자에 넘긴다(Info.plist CKSharingSupported).
+final class PhoneSceneDelegate: NSObject, UIWindowSceneDelegate {
+    @MainActor static var shared: SharedVaults?
+
+    func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
+        Task { @MainActor in try? await Self.shared?.accept(metadata) }
     }
 }
 
@@ -208,5 +259,15 @@ final class PhoneAppDelegate: NSObject, UIApplicationDelegate {
     ) async -> UIBackgroundFetchResult {
         await ApprovalNotifier.check()
         return .newData
+    }
+
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = PhoneSceneDelegate.self
+        return configuration
     }
 }

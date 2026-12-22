@@ -1,0 +1,8 @@
+id = "heroku"
+name = "Heroku CLI"
+executable = "heroku"
+type = "api-token"
+
+[[env]]
+name = "HEROKU_API_KEY"
+field = "token"

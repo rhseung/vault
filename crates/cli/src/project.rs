@@ -175,17 +175,128 @@ pub enum EntryValue<'a> {
     Sealed { armored: &'a str, from: Option<&'a str> },
 }
 
+// .env에서 옮겨 온 주석. before는 키 앞 줄들(줄마다 \n으로 끝남), after는 값 뒤 `# ...`.
+#[derive(Debug, Default)]
+pub struct Notes {
+    pub before: String,
+    pub after: Option<String>,
+}
+
 pub fn write_entry(
     file: &Path,
     profile: Option<&str>,
     name: &str,
     value: EntryValue<'_>,
 ) -> Result<(), Failure> {
+    write_noted_entry(file, profile, name, value, None)
+}
+
+pub fn write_noted_entry(
+    file: &Path,
+    profile: Option<&str>,
+    name: &str,
+    value: EntryValue<'_>,
+    notes: Option<&Notes>,
+) -> Result<(), Failure> {
     let text = fs::read_to_string(file).map_err(Failure::Io)?;
-    let updated = with_entry(&text, profile, name, value)?;
+    let updated = with_entry(&text, profile, name, value, notes)?;
+    save(file, &updated)
+}
+
+fn save(file: &Path, text: &str) -> Result<(), Failure> {
     let tmp = file.with_extension("toml.tmp");
-    fs::write(&tmp, updated).map_err(Failure::Io)?;
+    fs::write(&tmp, text).map_err(Failure::Io)?;
     fs::rename(&tmp, file).map_err(Failure::Io)
+}
+
+// .env 끝의 주석은 env 표가 파일 맨 끝일 때만 붙인다. 아니면 다른 표 아래로 들어가 뜻이 바뀐다.
+pub fn append_trailing_notes(file: &Path, profile: Option<&str>, notes: &str) -> Result<(), Failure> {
+    let text = fs::read_to_string(file).map_err(Failure::Io)?;
+    let header = profile.map_or_else(|| "[env]".to_owned(), |p| format!("[profiles.{p}.env]"));
+    let last = text.lines().rev().find(|line| line.trim_start().starts_with('['));
+    if last.map(str::trim) != Some(header.as_str()) {
+        return Ok(());
+    }
+    let mut updated = text;
+    if !updated.ends_with('\n') {
+        updated.push('\n');
+    }
+    updated.push_str(notes);
+    save(file, &updated)
+}
+
+// vault.toml [env]의 키 순서와 주석. .env로 내보낼 때 그대로 따른다.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Layout {
+    Raw(String),
+    Key { name: String, comment: Option<String> },
+}
+
+pub fn env_layout(file: &Path, profile: Option<&str>) -> Result<Vec<Layout>, Failure> {
+    let text = fs::read_to_string(file).map_err(Failure::Io)?;
+    layout(&text, profile)
+}
+
+fn layout(text: &str, profile: Option<&str>) -> Result<Vec<Layout>, Failure> {
+    let doc: DocumentMut = text
+        .parse()
+        .map_err(|e: toml_edit::TomlError| Failure::Usage(e.to_string()))?;
+    let mut tables = vec![doc.get("env").and_then(Item::as_table)];
+    if let Some(profile) = profile {
+        tables.push(
+            doc.get("profiles")
+                .and_then(|p| p.get(profile))
+                .and_then(|p| p.get("env"))
+                .and_then(Item::as_table),
+        );
+    }
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for table in tables.into_iter().flatten() {
+        for (name, item) in table {
+            if !seen.insert(name.to_owned()) {
+                continue;
+            }
+            let prefix = table
+                .key(name)
+                .and_then(|key| key.leaf_decor().prefix())
+                .and_then(|raw| raw.as_str())
+                .unwrap_or("");
+            let mut segments: Vec<&str> = prefix.split('\n').collect();
+            segments.pop();
+            for segment in segments {
+                let line = segment.trim();
+                if line.is_empty() || line.starts_with('#') {
+                    out.push(Layout::Raw(line.to_owned()));
+                }
+            }
+            let comment = item
+                .as_value()
+                .and_then(|value| value.decor().suffix())
+                .and_then(|raw| raw.as_str())
+                .map(str::trim)
+                .filter(|c| c.starts_with('#'))
+                .map(str::to_owned);
+            out.push(Layout::Key {
+                name: name.to_owned(),
+                comment,
+            });
+        }
+    }
+    let header = profile.map_or_else(|| "[env]".to_owned(), |p| format!("[profiles.{p}.env]"));
+    let last = text.lines().rev().find(|line| line.trim_start().starts_with('['));
+    if last.map(str::trim) == Some(header.as_str())
+        && let Some(trailing) = doc.trailing().as_str()
+    {
+        out.extend(
+            trailing
+                .lines()
+                .map(str::trim)
+                .filter(|line| line.is_empty() || line.starts_with('#'))
+                .map(|line| Layout::Raw(line.to_owned())),
+        );
+    }
+    Ok(out)
 }
 
 fn with_entry(
@@ -193,6 +304,7 @@ fn with_entry(
     profile: Option<&str>,
     name: &str,
     value: EntryValue<'_>,
+    notes: Option<&Notes>,
 ) -> Result<String, Failure> {
     let (key, text_value, others, from) = match value {
         EntryValue::Reference(r) => ("ref", r, ["value", "sealed", "from"].as_slice(), None),
@@ -241,6 +353,18 @@ fn with_entry(
             env.insert(name, Item::Value(entry.into()));
         }
     }
+    if let Some(notes) = notes {
+        if !notes.before.is_empty()
+            && let Some(mut key) = env.key_mut(name)
+        {
+            key.leaf_decor_mut().set_prefix(notes.before.as_str());
+        }
+        if let Some(after) = &notes.after
+            && let Some(value) = env.get_mut(name).and_then(Item::as_value_mut)
+        {
+            value.decor_mut().set_suffix(format!(" {after}"));
+        }
+    }
     Ok(doc.to_string())
 }
 
@@ -256,7 +380,7 @@ fn table<'a>(parent: &'a mut Table, key: &str, implicit: bool) -> Result<&'a mut
 
 #[cfg(test)]
 mod tests {
-    use super::{EntryValue, with_entry};
+    use super::{EntryValue, Layout, Notes, layout, with_entry};
 
     #[test]
     fn adds_and_replaces_references_keeping_the_rest() {
@@ -266,6 +390,7 @@ mod tests {
             None,
             "DATABASE_URL",
             EntryValue::Reference("vault://personal/a/token"),
+            None,
         )
         .unwrap_or_default();
         assert!(added.contains("# folio"));
@@ -276,6 +401,7 @@ mod tests {
             None,
             "API",
             EntryValue::Reference("vault://personal/b/token"),
+            None,
         )
         .unwrap_or_default();
         assert!(replaced.contains("API = { agent = \"proxy\", ref = \"vault://personal/b/token\" }"));
@@ -284,9 +410,44 @@ mod tests {
             Some("production"),
             "API",
             EntryValue::Reference("vault://personal/c/token"),
+            None,
         )
         .unwrap_or_default();
         assert!(profiled.contains("[profiles.production.env]"));
         assert!(!profiled.contains("[profiles]\n"));
+    }
+
+    #[test]
+    fn notes_land_around_the_entry_and_read_back_in_order() -> Result<(), crate::refs::Failure> {
+        let mut text = "[project]\nname = \"x\"\n\n[env]\n".to_owned();
+        let notes = [
+            ("DB", "# Database\n", Some("# local")),
+            ("PORT", "\n# OLD_TOKEN=\n", None),
+        ];
+        for (name, before, after) in notes {
+            let notes = Notes {
+                before: before.to_owned(),
+                after: after.map(str::to_owned),
+            };
+            text = with_entry(&text, None, name, EntryValue::Plain("v"), Some(&notes))?;
+        }
+        assert!(text.contains("[env]\n# Database\nDB = { value = \"v\" } # local\n\n# OLD_TOKEN=\nPORT"));
+        assert_eq!(
+            layout(&text, None)?,
+            vec![
+                Layout::Raw("# Database".into()),
+                Layout::Key {
+                    name: "DB".into(),
+                    comment: Some("# local".into())
+                },
+                Layout::Raw(String::new()),
+                Layout::Raw("# OLD_TOKEN=".into()),
+                Layout::Key {
+                    name: "PORT".into(),
+                    comment: None
+                },
+            ]
+        );
+        Ok(())
     }
 }

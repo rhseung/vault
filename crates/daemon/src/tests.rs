@@ -687,6 +687,43 @@ fn a_phone_answer_counts_only_with_the_phone_signature() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn provider_and_lease_entries_follow_the_variable_they_fill() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut item = Item::new(ItemId("app".into()), "login", "GitHub App", 1);
+    item.fields.insert("password".into(), Field::new("pem-secret"));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[record]), 1, [0; 16]));
+
+    let wanted = json!({
+        "project": "/p",
+        "command": "gh pr list",
+        "mode": "exec",
+        "entries": [
+            { "name": "GITHUB_TOKEN", "policy": "exec", "external": true },
+            { "name": "__vault.lease.gh.private_key", "ref": "vault://personal/app/password", "policy": "exec", "for": "GITHUB_TOKEN" },
+        ],
+    });
+    let refused = daemon.handle(as_agent("daemon.use", wanted.clone()), 2, [0; 16]);
+    assert!(matches!(refused, Response::NeedsApproval { .. }));
+    let pending = ok(daemon.handle(request("daemon.requests", json!({})), 2, [0; 16]));
+    assert_eq!(pending["requests"][0]["secrets"], json!(["GITHUB_TOKEN"]));
+
+    ok(daemon.handle(
+        request(
+            "daemon.grant.add",
+            json!({ "project": "/p", "agent": "claude-code", "secrets": ["GITHUB_TOKEN"], "modes": ["exec"], "for": "30d" }),
+        ),
+        3,
+        [9; 16],
+    ));
+    let used = ok(daemon.handle(as_agent("daemon.use", wanted), 4, [0; 16]));
+    assert_eq!(used["values"]["__vault.lease.gh.private_key"], "pem-secret");
+    assert!(used["values"].get("GITHUB_TOKEN").is_none());
+    Ok(())
+}
+
 fn seeded(daemon: &mut Daemon, fixture: &Fixture) {
     ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
     let items = [
@@ -897,4 +934,75 @@ fn the_app_sees_which_agents_called_lately() {
     assert_eq!(seen["agents"][0]["calls"], 3);
     assert_eq!(seen["agents"][0]["last_op"], "daemon.agents");
     assert_eq!(seen["agents"].as_array().map(Vec::len), Some(1));
+}
+
+#[test]
+fn sign_in_values_go_only_to_the_process_holding_the_claim() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    seeded(&mut daemon, &fixture);
+    let claim = "c".repeat(48);
+    let short = daemon.handle(
+        as_agent(
+            "daemon.login",
+            json!({ "url": "https://github.com/login", "claim": "short" }),
+        ),
+        3,
+        [0; 16],
+    );
+    assert!(matches!(
+        short,
+        Response::Error {
+            code: ErrorCode::Input,
+            ..
+        }
+    ));
+
+    let asked = daemon.handle(
+        as_agent(
+            "daemon.login",
+            json!({ "url": "https://github.com/login", "claim": claim }),
+        ),
+        3,
+        [9; 16],
+    );
+    let id = approval_id(&asked);
+    let listed = ok(daemon.handle(request("daemon.requests", json!({})), 3, [0; 16]));
+    assert_eq!(listed["requests"][0]["site"], "github.com");
+    assert_eq!(listed["requests"][0]["title"], "GitHub");
+    assert!(!listed.to_string().contains(&claim));
+
+    ok(daemon.handle(
+        request("daemon.decide", json!({ "id": id, "approve": true })),
+        4,
+        [2; 16],
+    ));
+    let guessed = ok(daemon.handle(as_agent("daemon.approval", json!({ "id": id })), 5, [0; 16]));
+    assert_eq!(guessed["status"], "approved");
+    assert!(guessed.get("result").is_none());
+
+    let taken = ok(daemon.handle(
+        as_agent("daemon.approval", json!({ "id": id, "claim": claim })),
+        5,
+        [0; 16],
+    ));
+    assert_eq!(taken["result"]["user"], "octo");
+    assert_eq!(taken["result"]["password"], "fake-pass-1");
+    let again = ok(daemon.handle(
+        as_agent("daemon.approval", json!({ "id": id, "claim": claim })),
+        5,
+        [0; 16],
+    ));
+    assert!(again.get("result").is_none());
+
+    let elsewhere = daemon.handle(
+        as_agent(
+            "daemon.login",
+            json!({ "url": "https://evil.example", "claim": claim }),
+        ),
+        6,
+        [3; 16],
+    );
+    assert!(matches!(elsewhere, Response::Error { .. }));
+    Ok(())
 }

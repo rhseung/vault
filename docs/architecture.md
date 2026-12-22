@@ -55,6 +55,8 @@ UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레�
 **브라우저 확장 연결**: Safari는 Safari Web Extension을 앱 번들에 넣고, Chrome·Arc·Firefox도 같은 WebExtension 코드를 쓴다. 확장은 네이티브 메시징으로 맥 앱과 대화하고, 앱이 Touch ID로 확인한 뒤 필요한 값 하나만 돌려준다. Safari에서 패스키는 시스템 제공자가 처리하고, Chromium·Firefox에서는 확장이 페이지 스크립트로 `navigator.credentials.create/get`을 가로채 맥 앱에 서명을 맡긴다. 앱이 없거나 응답하지 않으면 확장은 설치 안내만 보인다.
 
 - Chromium 계열과 Firefox는 네이티브 메시징 호스트 `me.rhseung.vault`(`vault-native-host`)를 거친다. `vault browser install`이 설치된 브라우저마다 호스트 매니페스트를 쓴다. 확장 id는 매니페스트 공개 키로 고정한다(`extension/identity.json`, Firefox는 `vault@rhseung.me`).
+- Firefox 빌드(`pnpm --dir extension run build:firefox`)는 MV2이고 최소 판은 140이다(`data_collection_permissions`가 140부터, 확장은 밖으로 보내는 데이터가 없어 `none`). 패스키 가로채기는 Chromium과 같은 MAIN world 콘텐츠 스크립트를 쓴다. Firefox는 128부터 MV2에서도 MAIN world를 받고, `<script>`로 넣으면 비동기로 붙어 페이지가 먼저 `navigator.credentials`를 부를 수 있어서다. CI `web` 작업이 빌드한 뒤 `web-ext lint`를 돌린다.
+- 정식 Firefox는 서명된 확장만 설치하므로 AMO에 목록에 없는(unlisted) 채널로 서명한다: `vault run -- pnpm --dir extension run sign:firefox`(AMO API 키는 `WEB_EXT_API_KEY`, `WEB_EXT_API_SECRET`으로 vault.toml에 둔다). 개발 중에는 `about:debugging`에서 `.output/firefox-mv2/manifest.json`을 임시로 불러온다.
 - Safari 확장은 앱 확장 핸들러(`BrowserBridge`)가 같은 일을 한다. 샌드박스 임시 예외로 `~/.vault` 소켓에만 닿는다.
 - 확장이 부를 수 있는 동작은 `vault-core`의 `wire::browser` 허용 목록 하나로 정한다. 호출자는 늘 사람으로 보내고, 잠금 해제 요청은 입력을 비워 앱이 Touch ID를 띄우게만 한다.
 - 폼 채우기는 데몬이 한다(`daemon.fill-candidates`, `daemon.fill`). 확장은 입력란 모양(폼 스냅숏과 같은 이름)만 보내고, 데몬이 `vault-autofill`로 분류하고 사이트 규칙을 적용해 항목을 고른 뒤 나뉜 칸과 드롭다운까지 계산한 값을 돌려준다. 주소가 저장된 항목은 그 사이트에서만, 닮은 도메인에서는 아무 로그인도 내지 않는다. 페이지 주소는 메시지 내용이 아니라 브라우저가 알려 준 보낸 쪽 주소를 쓴다.
@@ -182,7 +184,7 @@ Argon2id는 사람이 고른 비밀이 생길 때만 쓴다. 지금 설계에서
 | 복구 키트를 잃음, 기기는 있음                     | 설정에서 새 키트를 만듦                                                                  |
 | 복구 키트와 iCloud 키체인을 모두 잃고 기기도 없음 | 복구할 수 없음. 뒷문은 없다                                                              |
 
-**암호화 백업**: Apple 계정을 잃는 경우를 위해 macOS 앱이 정기적으로 금고 전체를 루트 키로 암호화한 백업 파일을 사용자가 고른 폴더(외장 디스크 등)에 쓴다. 복구 키트로 열 수 있다.
+**암호화 백업**: Apple 계정을 잃는 경우를 위해 macOS 앱이 정기적으로 금고 전체를 루트 키로 암호화한 백업 파일을 사용자가 고른 폴더(외장 디스크 등)에 쓴다. 복구 키트로 열 수 있다. 복구 슬롯은 CloudKit 기본 존의 `recoveryslot` 레코드와 이 기기 파일에 두고, 새 키트를 만들면 둘 다 덮어쓴다.
 
 ### 4.4 금고 키 교체
 
@@ -316,9 +318,22 @@ Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 �
 - 공유 금고 = 존 하나를 `CKShare`로 공유. 참여자는 자기 공유 DB에서 같은 존을 본다.
 - 금고 키는 참여자의 X25519 공개키로 HPKE 봉인해 `ShareKey` 레코드로 존에 둔다. 처음 초대할 때 서로의 공개키 지문을 한 번 확인한다(얼굴 보고 QR, 또는 숫자 비교).
 - 구성원이 나가면 금고 키를 교체한다(4.4).
+- 구현(코어): `ShareKey` 레코드(`sharekey-<키 ID>`, 받는 사람마다 하나)는 `판(1) | HPKE 캡슐(32) | 서명(64) | 암호문`이다. HPKE info는 `vault/v1/sharekey`, AAD는 금고 ID와 레코드 이름(종류 `ShareKey`)이다. 보낸 사람이 info, AAD, 캡슐, 암호문 위에 계정 Ed25519 키로 서명하고, 보낸 사람 공개키는 레코드에 평문(`fromExchangeKey`, `fromSigningKey`)으로 둔다. 받는 쪽은 안전 번호로 확인한 보낸 사람 키와 같을 때만 연다. 봉인만으로는 공유 존에 쓸 수 있는 누구나 가짜 금고 키를 넣을 수 있어서다.
+- 구성원은 공유를 받으면 자기 공개키를 `Member` 레코드(`member-<키 ID>`, 평문 공개키)로 존에 쓴다. 키 ID는 `SHA-256("vault/v1/fingerprint" | X25519 | Ed25519)`의 앞 16바이트 16진수다.
+- 안전 번호: 같은 해시를 5바이트씩 끊어 100000으로 나눈 다섯 자리 6묶음이 한 사람 몫(30자리)이고, 두 사람 몫을 작은 것부터 이어 60자리를 둘이 같이 본다. QR은 `VAULT-MEMBER:` 뒤에 두 공개키를 Base32로 담아, 찍은 쪽이 번호를 다시 계산한다.
+- 공유 금고 이름은 `VaultInfo` 레코드(`vaultinfo`) 하나에 금고 키로 봉인한다(종류 `VaultInfo`).
+- 공유 금고 키도 내 `KeyBundle`의 금고 목록에 들어간다. 앱은 금고마다 코어를 하나씩 두되 키 묶음을 함께 쓴다. 하나를 잠그면 모두 잠긴다. 나가면 그 금고 키만 묶음에서 뺀다.
 - `vault.toml`의 팀 시크릿은 공유 금고 참조 또는 age `sealed`로 처리한다([developer-secrets.md](developer-secrets.md)).
 
-### 6.5 일회용 공유 링크
+### 6.5 비상 접근
+
+- 비상 연락인 한 명 = 내 개인 DB의 `emergency-<ID>` 존 하나를 그 사람과 `CKShare`(읽기·쓰기)로 공유한다. 연락인은 앱에서 자기 `VAULT-MEMBER:` 코드를 보내고, 주인은 그 코드로 안전 번호를 맞춰 본 뒤 연락인을 둔다.
+- 레코드(모두 평문 공개키, 시각, 서명): `grant`(`EmergencyGrant`: 두 사람 공개키, 대기 시간), `request`(`EmergencyRequest`: 요청 시각과 연락인 서명), `denial`(`EmergencyDenial`: 거절 시각과 주인 서명), `release`(`EmergencyRelease`: 넘긴 시각과 개인 금고 공유 링크). 서명 내용은 `vault/v1/emergency-request` 또는 `vault/v1/emergency-denial`, 0, 존 이름, 0, 시각(밀리초, 빅엔디언 8바이트)이다. 존에는 두 사람 모두 쓸 수 있어 서명이 맞는 요청과 거절만 센다.
+- 상태: 요청이 없으면 대기 없음, 요청 뒤에 한 거절이 있으면 거절, 요청 시각 + 대기 시간 전이면 대기, 지나면 넘길 때다. 요청 전에 한 거절은 새 요청을 막지 않는다.
+- 넘기기는 주인 기기가 한다(서버가 없다). 앱은 잠금을 푼 동안 15분마다 확인하고, 때가 되면 내 개인 금고 존에 연락인 몫 `ShareKey`와 이름 `VaultInfo`를 쓰고, 개인 금고 존을 존 전체 `CKShare`로 연락인에게 읽기 전용으로 공유한 뒤 그 링크를 `release`에 남긴다. 연락인 앱은 링크를 받아 들이고, 요청할 때 번호를 맞춰 본 주인 키를 발신자로 고정해 금고 키를 바로 받는다(6.4와 같은 흐름).
+- 주인의 기기가 모두 꺼져 있으면 넘어가지 않는다. 연락인을 빼면 개인 금고 공유에서도 빠지지만, 이미 받아 간 사본은 금고 키를 바꿔야 막힌다(4.4).
+
+### 6.6 일회용 공유 링크
 
 (추측) 암호문을 CloudKit 공개 DB에 무작위 ID로 올리고, 복호화 키는 URL 조각(`#` 뒤, 서버로 가지 않음)에 넣는다. 받는 사람은 정적 페이지(GitHub Pages)에서 CloudKit JS로 암호문을 받아 브라우저에서 푼다. 만료는 보낸 기기가 레코드를 지우는 방식이라 정확한 시각을 서버가 강제하지 못하고, 조회 수 제한도 강제할 수 없다. 구현 전에 CloudKit JS 공개 DB 읽기 조건을 확인한다.
 
@@ -451,7 +466,7 @@ macOS 27.3([9to5Mac](https://9to5mac.com/2026/11/16/macos-27-3-includes-new-priv
 
 ### 7.8 watchOS
 
-Credential Provider가 없고, `ASAuthorizationPlatformPublicKeyCredentialProvider`도 watchOS를 지원하지 않는다([문서](https://developer.apple.com/documentation/authenticationservices/asauthorizationplatformpublickeycredentialprovider)). 워치 로그인 칸은 iPhone의 Continuity Keyboard가 처리하는데, iPhone에 켠 서드파티 제공자가 제안되는지는 문서에 없다(추측: 실기기 확인, [문서](https://developer.apple.com/documentation/watchos-apps/authenticating-users-on-apple-watch)). 워치 앱은 TOTP 계산, 즐겨찾기 보기, Wi-Fi 접속, 승인만 한다.
+Credential Provider가 없고, `ASAuthorizationPlatformPublicKeyCredentialProvider`도 watchOS를 지원하지 않는다([문서](https://developer.apple.com/documentation/authenticationservices/asauthorizationplatformpublickeycredentialprovider)). 워치 로그인 칸은 iPhone의 Continuity Keyboard가 처리하는데, iPhone에 켠 서드파티 제공자가 제안되는지는 문서에 없다(추측: 실기기 확인, [문서](https://developer.apple.com/documentation/watchos-apps/authenticating-users-on-apple-watch)). 워치 앱은 TOTP 계산, 즐겨찾기 보기, Wi-Fi 접속, 승인만 한다. 워치는 VaultCore를 링크하지 않고 `apple/Packages/WatchLink`(묶음 형식, CryptoKit HMAC으로 TOTP, 키체인 저장, WatchConnectivity)만 쓴다. 묶음은 `updateApplicationContext`로 보내 마지막 것만 남고, 워치의 답은 `sendMessage`로 간다.
 
 ### 7.9 OS 변경 이력
 

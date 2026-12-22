@@ -8,6 +8,8 @@ pub const MAX_RECORD_BYTES: usize = 1_000_000;
 pub const MAX_ITEM_CONTENT_BYTES: usize = 900_000;
 
 pub const ZONE_PREFIX: &str = "vault-";
+// 비상 연락인 하나 = 이 접두사의 존 하나. 금고 존과 섞이지 않게 접두사를 따로 둔다.
+pub const EMERGENCY_ZONE_PREFIX: &str = "emergency-";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldType {
@@ -38,10 +40,17 @@ pub enum RecordType {
     Device,
     Approval,
     Tombstone,
+    ShareKey,
+    Member,
+    VaultInfo,
+    EmergencyGrant,
+    EmergencyRequest,
+    EmergencyDenial,
+    EmergencyRelease,
 }
 
 impl RecordType {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 15] = [
         Self::KeyBundle,
         Self::RecoverySlot,
         Self::Account,
@@ -50,6 +59,13 @@ impl RecordType {
         Self::Device,
         Self::Approval,
         Self::Tombstone,
+        Self::ShareKey,
+        Self::Member,
+        Self::VaultInfo,
+        Self::EmergencyGrant,
+        Self::EmergencyRequest,
+        Self::EmergencyDenial,
+        Self::EmergencyRelease,
     ];
 
     pub fn name(self) -> &'static str {
@@ -62,21 +78,53 @@ impl RecordType {
             Self::Device => "Device",
             Self::Approval => "Approval",
             Self::Tombstone => "Tombstone",
+            Self::ShareKey => "ShareKey",
+            Self::Member => "Member",
+            Self::VaultInfo => "VaultInfo",
+            Self::EmergencyGrant => "EmergencyGrant",
+            Self::EmergencyRequest => "EmergencyRequest",
+            Self::EmergencyDenial => "EmergencyDenial",
+            Self::EmergencyRelease => "EmergencyRelease",
         }
     }
 
     pub fn fields(self) -> &'static [RecordField] {
         match self {
-            Self::KeyBundle | Self::RecoverySlot | Self::Device => SEALED,
+            Self::KeyBundle | Self::RecoverySlot | Self::Device | Self::VaultInfo => SEALED,
             Self::Approval => APPROVAL,
-            Self::Account => ACCOUNT,
+            Self::Account | Self::Member => ACCOUNT,
+            Self::ShareKey => SHARE_KEY,
             Self::Item => ITEM,
             Self::Attachment => ATTACHMENT,
             Self::Tombstone => TOMBSTONE,
+            Self::EmergencyGrant => EMERGENCY_GRANT,
+            Self::EmergencyRequest => EMERGENCY_REQUEST,
+            Self::EmergencyDenial => EMERGENCY_DENIAL,
+            Self::EmergencyRelease => EMERGENCY_RELEASE,
         }
     }
 }
 
+// 비상 접근 레코드는 공개키, 시각, 서명뿐이라 평문으로 둔다. 금고 키는 내줄 때 ShareKey로 따로 봉인한다.
+const EMERGENCY_GRANT: &[RecordField] = &[
+    field("ownerExchangeKey", FieldType::Bytes),
+    field("ownerSigningKey", FieldType::Bytes),
+    field("contactExchangeKey", FieldType::Bytes),
+    field("contactSigningKey", FieldType::Bytes),
+    field("waitHours", FieldType::Int),
+];
+const EMERGENCY_REQUEST: &[RecordField] = &[
+    field("requestedAt", FieldType::Int),
+    field("signature", FieldType::Bytes),
+];
+const EMERGENCY_DENIAL: &[RecordField] = &[
+    field("deniedAt", FieldType::Int),
+    field("signature", FieldType::Bytes),
+];
+const EMERGENCY_RELEASE: &[RecordField] = &[
+    field("releasedAt", FieldType::Int),
+    field("shareURL", FieldType::Bytes),
+];
 const SEALED: &[RecordField] = &[field("layout", FieldType::Int), field("sealed", FieldType::Bytes)];
 // 맥이 봉인한 요청을 올리고, 아이폰·워치가 같은 레코드의 answer에 기기 키로 서명한 답(JSON)을 쓴다.
 const APPROVAL: &[RecordField] = &[
@@ -87,6 +135,13 @@ const APPROVAL: &[RecordField] = &[
 const ACCOUNT: &[RecordField] = &[
     field("exchangeKey", FieldType::Bytes),
     field("signingKey", FieldType::Bytes),
+];
+// 공유 금고 존에 받는 사람마다 하나. 보낸 사람 공개키는 평문으로 두고, 받는 쪽은 지문을 확인한 키와 같을 때만 연다.
+const SHARE_KEY: &[RecordField] = &[
+    field("layout", FieldType::Int),
+    field("sealed", FieldType::Bytes),
+    field("fromExchangeKey", FieldType::Bytes),
+    field("fromSigningKey", FieldType::Bytes),
 ];
 const ITEM: &[RecordField] = &[
     field("schema", FieldType::Int),
@@ -305,7 +360,7 @@ mod tests {
     #[test]
     fn names_zones_and_types() {
         assert_eq!(zone_name("abc"), "vault-abc");
-        assert_eq!(RecordType::ALL.map(RecordType::name).len(), 8);
+        assert_eq!(RecordType::ALL.map(RecordType::name).len(), 15);
         assert!(RecordType::ALL.iter().all(|t| !t.fields().is_empty()));
     }
 }

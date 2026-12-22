@@ -35,6 +35,9 @@ pub fn command() -> Command {
         .subcommand(grant_command())
         .subcommand(proxy_command())
         .subcommand(ssh_command())
+        .subcommand(plugin_command())
+        .subcommand(lease_command())
+        .subcommand(login_command())
         .subcommand(browser_command())
         .subcommand(
             Command::new("docs")
@@ -42,6 +45,7 @@ pub fn command() -> Command {
                 .arg(Arg::new("topic").default_value("agent")),
         )
         .subcommand(agent_command())
+        .subcommand(scan_command())
         .subcommand(
             Command::new("read")
                 .about("Print the value a vault:// reference points to")
@@ -536,6 +540,18 @@ fn ssh_command() -> Command {
         )
         .subcommand(Command::new("list").about("List SSH key items and their public keys"))
         .subcommand(
+            Command::new("import")
+                .about("Move an SSH private key file into Vault, then delete the file")
+                .arg(Arg::new("file").required(true).value_name("FILE"))
+                .arg(Arg::new("title").long("title"))
+                .arg(
+                    Arg::new("keep")
+                        .long("keep")
+                        .help("Leave the key file on disk")
+                        .action(ArgAction::SetTrue),
+                ),
+        )
+        .subcommand(
             Command::new("git-setup")
                 .about("Make Git sign commits and tags with an SSH key item through the agent")
                 .arg(Arg::new("item").required(true).value_name("ITEM"))
@@ -545,6 +561,131 @@ fn ssh_command() -> Command {
                         .help("Only this repository instead of the global Git config")
                         .action(ArgAction::SetTrue),
                 ),
+        )
+}
+
+fn plugin_command() -> Command {
+    Command::new("plugin")
+        .about("Give CLI tools like gh and aws their tokens from Vault")
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("list")
+                .visible_alias("ls")
+                .about("List shell plugins and this project's provider and lease plugins"),
+        )
+        .subcommand(
+            Command::new("add")
+                .about("Set up a shell plugin, or add a Lua plugin from owner/repo#tag to vault.toml")
+                .arg(Arg::new("plugin").required(true).value_name("PLUGIN"))
+                .arg(
+                    Arg::new("name")
+                        .long("name")
+                        .value_name("NAME")
+                        .help("Name in [plugins]"),
+                )
+                .arg(
+                    Arg::new("item")
+                        .long("item")
+                        .value_name("vault://VAULT/ITEM")
+                        .help("The item that holds the tool's credentials"),
+                )
+                .arg(
+                    Arg::new("env")
+                        .long("env")
+                        .value_name("NAME=REF")
+                        .action(ArgAction::Append)
+                        .help("Take one value from another field or item"),
+                ),
+        )
+        .subcommand(
+            Command::new("remove")
+                .about("Stop wrapping a tool")
+                .arg(Arg::new("plugin").required(true).value_name("PLUGIN")),
+        )
+        .subcommand(
+            Command::new("link")
+                .about("Add a local Lua plugin to vault.toml")
+                .arg(Arg::new("path").required(true).value_name("PATH"))
+                .arg(Arg::new("name").long("name").value_name("NAME")),
+        )
+        .subcommand(Command::new("fetch").about("Download the git plugins pinned in vault.toml"))
+        .subcommand(
+            Command::new("test")
+                .about("Check a provider, or mint and revoke a lease once")
+                .arg(Arg::new("name").required(true).value_name("PROVIDER|LEASE")),
+        )
+        .subcommand(
+            Command::new("put")
+                .about("Store the value on stdin in a provider")
+                .arg(Arg::new("provider").required(true))
+                .arg(Arg::new("key").required(true)),
+        )
+        .subcommand(
+            Command::new("encrypt")
+                .about("Encrypt the value on stdin with a provider")
+                .arg(Arg::new("provider").required(true)),
+        )
+        .subcommand(
+            Command::new("run")
+                .about("Run a tool with its credentials from Vault")
+                .arg(Arg::new("plugin").required(true).value_name("PLUGIN"))
+                .arg(Arg::new("command").num_args(0..).last(true).value_name("ARGS")),
+        )
+}
+
+fn lease_command() -> Command {
+    Command::new("lease")
+        .about("Short-lived tokens minted for `vault run`")
+        .subcommand_required(true)
+        .subcommand(Command::new("ls").about("List leases held by running commands"))
+        .subcommand(
+            Command::new("revoke")
+                .about("Stop the command holding a lease; it revokes the token on exit")
+                .arg(Arg::new("id").required(true)),
+        )
+}
+
+fn login_command() -> Command {
+    Command::new("login")
+        .about("Sign the browser an agent drives in to a site; the agent never sees the password")
+        .arg(
+            Arg::new("site")
+                .value_name("SITE")
+                .help("Host of the tab to sign in, when several are open"),
+        )
+        .arg(
+            Arg::new("cdp")
+                .long("cdp")
+                .default_value("http://127.0.0.1:9222")
+                .help("Chrome DevTools address of the browser"),
+        )
+        .arg(Arg::new("item").long("item").value_name("ITEM"))
+}
+
+fn scan_command() -> Command {
+    Command::new("scan")
+        .about("Find plaintext secrets in files, staged changes or your home folder without printing them")
+        .arg(Arg::new("paths").num_args(0..).value_name("PATH"))
+        .arg(
+            Arg::new("staged")
+                .long("staged")
+                .help("Check what the next commit would add")
+                .action(ArgAction::SetTrue)
+                .conflicts_with_all(["paths", "home", "install-hook"]),
+        )
+        .arg(
+            Arg::new("home")
+                .long("home")
+                .help("Find .env files and SSH keys without a passphrase under your home folder")
+                .action(ArgAction::SetTrue)
+                .conflicts_with_all(["paths", "install-hook"]),
+        )
+        .arg(
+            Arg::new("install-hook")
+                .long("install-hook")
+                .help("Check every commit in this repository with a Git pre-commit hook")
+                .action(ArgAction::SetTrue)
+                .conflicts_with("paths"),
         )
 }
 

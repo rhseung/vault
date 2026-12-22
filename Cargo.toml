@@ -38,13 +38,16 @@ data-encoding = "2"
 hkdf = "0.13"
 x25519-dalek = { version = "3", default-features = false, features = ["static_secrets", "zeroize"] }
 ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
+hpke = { version = "0.15", default-features = false, features = ["alloc", "x25519", "chacha"] }
 syn = { version = "3", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"
-nix = { version = "0.32", features = ["socket", "user", "fs"] }
+nix = { version = "0.32", features = ["socket", "user", "fs", "signal"] }
 age = { version = "0.13", features = ["ssh", "armor"] }
 ureq = "3"
 signal-hook = "0.3"
+mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
+ring = "0.17"
 percent-encoding = "2"
 aes = "0.9"
 cbc = { version = "0.2", features = ["alloc"] }
@@ -56,6 +59,7 @@ url = "2"
 idna = "1"
 psl = "2"
 regex-lite = "0.1"
+tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1"
 time = "0.3"

@@ -1,0 +1,8 @@
+id = "terraform"
+name = "Terraform"
+executable = "terraform"
+type = "api-token"
+
+[[env]]
+name = "TF_TOKEN_app_terraform_io"
+field = "token"

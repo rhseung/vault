@@ -1,0 +1,8 @@
+id = "gh"
+name = "GitHub CLI"
+executable = "gh"
+type = "api-token"
+
+[[env]]
+name = "GH_TOKEN"
+field = "token"

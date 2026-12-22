@@ -33,7 +33,7 @@ extension ItemsModel {
         }
     }
 
-    private func revealField(_ field: String, of id: String) -> String? {
+    func revealField(_ field: String, of id: String) -> String? {
         let result = try? engine.run("item.reveal", input: FieldInput(id: id, field: field))
         return result.flatMap { try? decoder.decode(FieldValues.self, from: $0.output).values[field] }
     }

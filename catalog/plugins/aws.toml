@@ -1,0 +1,13 @@
+id = "aws"
+name = "AWS CLI"
+executable = "aws"
+type = "api-token"
+
+[[env]]
+name = "AWS_ACCESS_KEY_ID"
+field = "access key id"
+label = { ko = "액세스 키 ID", en = "Access key ID" }
+
+[[env]]
+name = "AWS_SECRET_ACCESS_KEY"
+field = "token"

@@ -1,0 +1,8 @@
+id = "glab"
+name = "GitLab CLI"
+executable = "glab"
+type = "api-token"
+
+[[env]]
+name = "GITLAB_TOKEN"
+field = "token"
