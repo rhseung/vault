@@ -117,9 +117,9 @@ jobs:
         env:
           VAULTUI_SNAPSHOTS: ${{ runner.temp }}/snapshots
       - run: swift test --package-path apple/Packages/VaultFeatures
-      - run: swift test --package-path sdk/swift
         env:
           VAULTUI_SNAPSHOTS: ${{ runner.temp }}/snapshots
+      - run: swift test --package-path sdk/swift
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: vaultui-snapshots
