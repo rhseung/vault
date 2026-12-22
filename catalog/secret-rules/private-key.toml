@@ -1,0 +1,4 @@
+title = "Private key"
+# 머리 줄만 있는 상수(형식 이름)는 빼고, 줄 끝에 오거나 \n 뒤에 본문이 이어지는 머리 줄만 잡는다.
+pattern = '''(-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----)(?:\s*$|\\n[A-Za-z0-9+/=]{20})'''
+keywords = ["private key"]
