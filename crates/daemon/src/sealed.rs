@@ -82,6 +82,7 @@ impl Daemon {
             device: self.clock.device().to_owned(),
             hlc: self.clock.tick(now_ms),
             seed,
+            entropy: crate::entropy(),
             caller: Caller::Human,
             approved: true,
         };
