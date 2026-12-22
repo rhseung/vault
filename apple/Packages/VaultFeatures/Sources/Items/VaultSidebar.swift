@@ -3,6 +3,17 @@ import VaultUI
 
 struct VaultSidebar: View {
     @Bindable var model: ItemsModel
+    @AppStorage("hiddenCategories") private var hiddenCategories = ""
+
+    private var hidden: Set<String> {
+        Set(hiddenCategories.split(separator: ",").map(String.init))
+    }
+
+    private func setHidden(_ category: ItemCategory, _ hide: Bool) {
+        var next = hidden
+        if hide { next.insert(category.rawValue) } else { next.remove(category.rawValue) }
+        hiddenCategories = next.sorted().joined(separator: ",")
+    }
 
     var body: some View {
         SidebarColumn {
@@ -53,20 +64,48 @@ struct VaultSidebar: View {
             if !model.vaults.isEmpty {
                 SidebarSection("금고")
                 vaultRow("개인", systemImage: "person.fill", id: nil)
+                    .dropDestination(for: String.self) { ids, _ in
+                        Task { await model.move(ids, to: nil) }
+                        return true
+                    }
                 ForEach(model.vaults) { vault in
                     vaultRow(vault.name, systemImage: "person.2.fill", id: vault.id)
+                        .dropDestination(for: String.self) { ids, _ in
+                            Task { await model.move(ids, to: vault.id) }
+                            return true
+                        }
                 }
             }
             SidebarSection("종류")
-            ForEach(ItemCategory.allCases, id: \.self) { category in
+                .contextMenu { categoryMenu }
+            ForEach(ItemCategory.allCases.filter { !hidden.contains($0.rawValue) }, id: \.self) { category in
                 row(category.title, systemImage: Self.symbol(category), tint: Self.tint(category), count: nil, filter: .category(category))
+                    .contextMenu {
+                        Button("사이드바에서 숨기기") { setHidden(category, true) }
+                        Divider()
+                        categoryMenu
+                    }
             }
             if !model.tags.isEmpty {
                 SidebarSection("태그")
                 ForEach(model.tags, id: \.self) { tag in
                     row(tag, systemImage: "folder.fill", count: nil, filter: .tag(tag))
+                        .dropDestination(for: String.self) { ids, _ in
+                            model.addTag(tag, to: ids)
+                        }
                 }
             }
+        }
+    }
+
+    // 숨긴 종류를 체크박스처럼 다시 켠다.
+    @ViewBuilder
+    private var categoryMenu: some View {
+        ForEach(ItemCategory.allCases, id: \.self) { category in
+            Toggle(
+                category.title,
+                isOn: Binding(get: { !hidden.contains(category.rawValue) }, set: { setHidden(category, !$0) })
+            )
         }
     }
 

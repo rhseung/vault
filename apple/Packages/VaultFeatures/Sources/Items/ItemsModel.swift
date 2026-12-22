@@ -49,11 +49,18 @@ public final class ItemsModel {
     var breachRanges: [String: String] = [:]
     var siteBreaches: [SiteBreach] = []
     var summaries: [String: ItemSummary] = [:]
+    // 항목 창 모델. 그 창은 고른 항목 하나에 묶이고(pinned), 메인이 다시 읽거나 잠기면 따라간다.
+    var pinned: String?
+    let windows = NSHashTable<ItemsModel>.weakObjects()
+    // 잠긴 항목 창은 메인이 다시 읽어도 따라 읽지 않는다. 공유 금고 엔진은 잠가도 상태가 남아 있다.
+    var suspended = false
 
     var engine: VaultEngine
     var record: @MainActor ([Data]) -> Void
     // 고른 금고의 첨부파일을 봉인하고 받는 곳. 잠금을 풀고 동기화가 시작되면 앱이 넣는다.
-    public var files: (any VaultFiles)?
+    public var files: (any VaultFiles)? {
+        didSet { for window in windows.allObjects where window.engine === engine { window.files = files } }
+    }
     public var personalFiles: (any VaultFiles)? {
         didSet { if vault == nil { files = personalFiles } }
     }
@@ -89,6 +96,7 @@ public final class ItemsModel {
     public var isEditing: Bool { draft != nil }
 
     public func reload() {
+        if suspended { return }
         scheduleReminders()
         do {
             let active = try list(trashed: false)
@@ -104,19 +112,26 @@ public final class ItemsModel {
             archiveCount = archived.count
             tags = Set(active.flatMap(\.tags)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
-            // 검색어는 목록에만 건다. 위에서 걸면 찾는 동안 사이드바의 개수와 태그까지 사라진다.
-            let text = query.trimmingCharacters(in: .whitespaces)
-            var shown = filter == .trash ? trashed : filter == .archive ? archived : active
-            if !text.isEmpty {
-                shown = try list(query: text, trashed: filter == .trash, archived: filter == .archive)
+            if let pinned {
+                items = (active + trashed + archived).filter { $0.id == pinned }
+            } else {
+                // 검색어는 목록에만 건다. 위에서 걸면 찾는 동안 사이드바의 개수와 태그까지 사라진다.
+                let text = query.trimmingCharacters(in: .whitespaces)
+                var shown = filter == .trash ? trashed : filter == .archive ? archived : active
+                if !text.isEmpty {
+                    shown = try list(query: text, trashed: filter == .trash, archived: filter == .archive)
+                }
+                items = favoritesFirst(sorted(filtered(shown)))
             }
-            items = sorted(filtered(shown))
             failure = nil
         } catch {
             failure = "\(error)"
         }
         picked.formIntersection(items.map(\.id))
-        if let selection, !items.contains(where: { $0.id == selection }) {
+        defer { for window in windows.allObjects { window.reload() } }
+        if let pinned {
+            if selection != pinned { selection = pinned } else { loadDetail() }
+        } else if let selection, !items.contains(where: { $0.id == selection }) {
             self.selection = items.first?.id
         } else if selection == nil {
             selection = items.first?.id
@@ -134,6 +149,8 @@ public final class ItemsModel {
         draft = nil
         detail = nil
         items = []
+        if pinned != nil { suspended = true }
+        for window in windows.allObjects { window.lockDown() }
     }
 
     func toggleReveal(_ field: ItemDetail.Field) {

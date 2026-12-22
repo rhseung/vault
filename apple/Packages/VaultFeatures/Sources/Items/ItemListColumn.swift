@@ -62,8 +62,22 @@ struct ItemListColumn: View {
     let staticRendering: Bool
 
     var body: some View {
-        PaneScroll(scrolls: !staticRendering) {
-            rows.padding(.bottom, Tokens.Space.listPadding)
+        ScrollViewReader { proxy in
+            PaneScroll(scrolls: !staticRendering) {
+                rows.padding(.bottom, Tokens.Space.listPadding)
+            }
+            .focusable(!staticRendering)
+            .focusEffectDisabled()
+            .onMoveCommand { direction in
+                switch direction {
+                case .up: model.moveSelection(by: -1)
+                case .down: model.moveSelection(by: 1)
+                default: break
+                }
+            }
+            .onChange(of: model.selection) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
         }
         .overlay {
             if model.items.isEmpty {
@@ -96,6 +110,8 @@ struct ItemListColumn: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .id(item.id)
+                .modifier(ItemRowActions(model: model, item: item, enabled: !staticRendering))
             }
         }
     }
