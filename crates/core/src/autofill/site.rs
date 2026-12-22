@@ -40,7 +40,7 @@ pub fn same_host(item: &Item, url: &str) -> bool {
 pub fn under_host(item: &Item, url: &str) -> bool {
     website_matches(item)
         .iter()
-        .any(|(saved, _)| urls::page_under_saved_host(saved, url))
+        .any(|(saved, mode)| *mode == UrlMatch::Domain && urls::page_under_saved_host(saved, url))
 }
 
 // 저장한 호스트의 하위 도메인 페이지(naver.com 항목, nid.naver.com 로그인)도 같은 사이트로 보되 같은 호스트보다 뒤에 고른다.
