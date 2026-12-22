@@ -120,6 +120,7 @@ jobs:
       - run: swift test --package-path apple/Packages/VaultFeatures
         env:
           VAULTUI_SNAPSHOTS: ${{ runner.temp }}/snapshots
+      - run: swift test --package-path apple/Packages/WatchLink
       # iOS 전용 화면은 맥 swift test가 컴파일하지 않는다. 시뮬레이터에서 테스트하고 스냅숏을 뽑는다.
       - name: test VaultFeatures on iOS
         working-directory: apple/Packages/VaultFeatures
