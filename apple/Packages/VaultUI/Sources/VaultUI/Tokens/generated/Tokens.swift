@@ -86,6 +86,7 @@ public enum Tokens {
     }
 
     public enum Size {
+        public static let checkbox: Double = 16
         public static let control: Double = 28
         public static let controlTouch: Double = 44
         public static let headerIcon: Double = 40
@@ -107,6 +108,7 @@ public enum Tokens {
 
     public enum Radius {
         public static let card: Double = 12
+        public static let checkbox: Double = 4
         public static let field: Double = 8
         public static let headerIcon: Double = 8
         public static let listIcon: Double = 5

@@ -210,6 +210,75 @@ pub fn duplicate_key(item: &Item) -> String {
     format!("{}\n{}\n{}", item.item_type, host(website), user.to_lowercase())
 }
 
+// 인증 앱에서 옮긴 코드에는 주소가 없다. 서비스 이름(발급자나 도메인의 이름 부분)과 아이디로 기존 로그인에 붙인다.
+fn brand(text: &str) -> String {
+    text.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .chain(text.chars().filter(|c| !c.is_ascii() && c.is_alphanumeric()))
+        .collect()
+}
+
+fn host_brand(url: &str) -> Option<String> {
+    const SUFFIXES: [&str; 10] = ["com", "net", "org", "co", "or", "ac", "go", "ne", "gov", "edu"];
+    let host = host(url);
+    let mut labels = host.rsplit('.');
+    labels.next()?;
+    labels
+        .find(|label| !SUFFIXES.contains(label))
+        .map(brand)
+        .filter(|b| !b.is_empty())
+}
+
+fn otp_only(item: &Item) -> bool {
+    let has = |id: &str| {
+        item.fields
+            .get(id)
+            .is_some_and(|f| !f.value.expose().trim().is_empty())
+    };
+    item.item_type == "login"
+        && has("otp")
+        && !has("password")
+        && crate::items::structured::websites(item).is_empty()
+}
+
+fn attach(brand: &str, user: &str) -> String {
+    format!("otp\n{brand}\n{}", user.trim().to_lowercase())
+}
+
+pub fn attach_key(item: &Item) -> Option<String> {
+    if !otp_only(item) {
+        return None;
+    }
+    let brand = brand(&item.title);
+    let user = item.fields.get("username").map_or("", |f| f.value.expose());
+    (!brand.is_empty()).then(|| attach(&brand, user))
+}
+
+// 기존 로그인이 받을 수 있는 키. 아이디 없이 옮겨 온 코드도 받도록 빈 아이디 키도 둔다.
+pub fn attach_keys(item: &Item) -> Vec<String> {
+    if item.item_type != "login"
+        || item
+            .fields
+            .get("otp")
+            .is_some_and(|f| !f.value.expose().is_empty())
+    {
+        return Vec::new();
+    }
+    let user = item.fields.get("username").map_or("", |f| f.value.expose());
+    let mut brands: Vec<String> = crate::items::structured::websites(item)
+        .into_iter()
+        .filter_map(host_brand)
+        .collect();
+    brands.push(brand(&item.title));
+    brands.retain(|b| !b.is_empty());
+    brands.dedup();
+    brands
+        .iter()
+        .flat_map(|b| [attach(b, user), attach(b, "")])
+        .collect()
+}
+
 pub fn host(url: &str) -> String {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();

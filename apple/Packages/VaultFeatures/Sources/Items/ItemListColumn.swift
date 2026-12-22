@@ -103,6 +103,7 @@ struct ItemListColumn: View {
 
 struct NewItemMenu: View {
     let model: ItemsModel
+    @State private var importingWiFi = false
 
     var body: some View {
         Menu {
@@ -111,6 +112,8 @@ struct NewItemMenu: View {
                     model.create(type: type.id, title: "")
                 }
             }
+            Divider()
+            Button("Mac에 저장된 Wi-Fi 가져오기…") { importingWiFi = true }
         } label: {
             Image(systemName: "plus")
                 .accessibilityLabel("새 항목")
@@ -120,6 +123,9 @@ struct NewItemMenu: View {
         .buttonStyle(.toolbar)
         .fixedSize()
         .toolbarGroup()
+        .sheet(isPresented: $importingWiFi) {
+            MacWiFiImport(model: model) { importingWiFi = false }
+        }
     }
 }
 // 목록에서는 코드를 꺼내지 않고 남은 시간만 보인다. 대부분의 사이트가 30초 주기라 그 기준으로 그린다.

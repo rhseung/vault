@@ -15,6 +15,7 @@
 | 가져오기    | `crates/import/src/formats/<형식>.rs`의 `FORMAT`             | `crates/import/build.rs`        | 가져오기 화면, `vault import`                        |
 | 폼 휴리스틱 | `crates/autofill/src/heuristics/<이름>.rs`의 `HEURISTIC`     | `crates/autofill/build.rs`      | `analyze`(확장, 맥, iOS)                             |
 | 사이트 파일 | `catalog/sites/<도메인>.toml`                                | `crates/autofill/build.rs`      | `analyze`                                            |
+| 시크릿 규칙 | `catalog/secret-rules/<규칙>.toml`                           | `crates/cli/build.rs`           | `vault scan`, Claude Code 훅                         |
 | 폼 스냅숏   | `crates/autofill/tests/forms/<이름>.json`                    | 테스트가 폴더를 읽는다          | 회귀 테스트                                          |
 | 주소        | `vault://<금고>/<아이템>/<필드>` (`Address`)                 | 파서 하나                       | CLI, `vault.toml`, 딥 링크, MCP                      |
 | 접근        | `#[action(access = ...)]`의 `read`·`write`·`reveal`          | `OpSpec::run`                   | 에이전트 승인, 거부                                  |
