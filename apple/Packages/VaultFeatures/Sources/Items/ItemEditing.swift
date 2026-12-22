@@ -255,19 +255,6 @@ struct ItemEditing {
         let label: String
     }
 
-    private struct EditField: Encodable {
-        let item: String
-        let field: String
-        let label: String?
-        let kind: String?
-        let urlMatch: String?
-
-        enum CodingKeys: String, CodingKey {
-            case item, field, label, kind
-            case urlMatch = "url_match"
-        }
-    }
-
     private struct MoveSection: Encodable {
         let item: String
         let section: String
@@ -289,5 +276,18 @@ struct ItemEditing {
         let title: String?
         let tags: [String]?
         let fields: [String: String]
+    }
+}
+
+private struct EditField: Encodable {
+    let item: String
+    let field: String
+    let label: String?
+    let kind: String?
+    let urlMatch: String?
+
+    enum CodingKeys: String, CodingKey {
+        case item, field, label, kind
+        case urlMatch = "url_match"
     }
 }
