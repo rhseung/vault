@@ -282,6 +282,8 @@ impl Daemon {
             "helper.report" | "helper" | "shortcuts" | "shortcuts.set" => {
                 self.helper_op(op, input, caller, now_ms)
             }
+            // 가입 폼 비밀번호 제안. 금고 값과 무관해 잠겨 있어도 된다.
+            "password" => suggest_passwords(&input),
             "projects" | "project.add" | "project.forget" if matches!(caller, Caller::Agent { .. }) => {
                 error(ErrorCode::Denied, "only the Vault app and people manage projects")
             }
@@ -608,7 +610,25 @@ fn now_ms() -> u64 {
 }
 
 // 실패하면 0을 넘기고, 키를 만드는 동작은 0을 보고 거절한다.
-pub(crate) fn entropy() -> registry::Entropy {
+pub(crate) fn suggest_passwords(input: &Value) -> Response {
+    let text = |key: &str| {
+        input
+            .get(key)
+            .and_then(Value::as_str)
+            .filter(|v| !v.trim().is_empty())
+    };
+    let inputs = vault_autofill::password::PolicyInputs {
+        passwordrules: text("rules"),
+        host: text("host"),
+        ..Default::default()
+    };
+    match vault_autofill::password::suggest(&inputs, &mut OsRng) {
+        Ok(suggestions) => Response::Ok(json!({ "passwords": suggestions })),
+        Err(_) => error(ErrorCode::Internal, "the random number source failed"),
+    }
+}
+
+fn entropy() -> registry::Entropy {
     let mut bytes = Zeroizing::new([0u8; 32]);
     if getrandom::fill(bytes.as_mut()).is_err() {
         return registry::Entropy::default();
