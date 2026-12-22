@@ -1006,3 +1006,24 @@ fn sign_in_values_go_only_to_the_process_holding_the_claim() -> TestResult {
     assert!(matches!(elsewhere, Response::Error { .. }));
     Ok(())
 }
+
+#[test]
+fn suggests_passwords_while_locked_following_site_rules() {
+    let mut daemon = Daemon::new("test");
+    let out = ok(daemon.handle(request("daemon.password", json!({})), 0, [0; 16]));
+    let kinds: Vec<&str> = out["passwords"]
+        .as_array()
+        .map_or_default(|a| a.iter().filter_map(|p| p["kind"].as_str()).collect());
+    assert_eq!(kinds, ["strong", "alphanumeric", "passphrase"]);
+    let ruled = ok(daemon.handle(
+        request(
+            "daemon.password",
+            json!({ "rules": "minlength: 12; maxlength: 12; required: digit;" }),
+        ),
+        0,
+        [0; 16],
+    ));
+    let first = ruled["passwords"][0]["value"].as_str().unwrap_or_default();
+    assert_eq!(first.chars().count(), 12);
+    assert!(first.chars().all(|c| c.is_ascii_digit()));
+}

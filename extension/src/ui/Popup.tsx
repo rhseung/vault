@@ -11,6 +11,7 @@ import "./popup.css";
 import { type PopupItem, type PopupState, type PopupTab, PopupView } from "./PopupView";
 
 import type { SiteAccount } from "./AccountPanel";
+import type { GeneratedPassword } from "./Generated";
 
 const UNLOCK_WAIT_MS = 30_000;
 
@@ -132,6 +133,26 @@ export function Popup() {
     });
   }, [state]);
 
+  const onGenerate = useCallback(async () => {
+    const url = (await activeTab())?.url ?? "";
+    const host = url.startsWith("http") ? new URL(url).hostname : undefined;
+    const reply = ok<{ passwords: GeneratedPassword[] }>(
+      await call("daemon.password", host === undefined ? {} : { host }),
+    );
+    setState((current) =>
+      current.kind === "ready" && reply !== undefined
+        ? { ...current, generated: reply.passwords }
+        : current,
+    );
+  }, []);
+
+  const onCopyGenerated = useCallback(async (text: string) => {
+    await navigator.clipboard.writeText(text);
+    setState((current) =>
+      current.kind === "ready" ? { ...current, toast: "비밀번호 복사함" } : current,
+    );
+  }, []);
+
   const onScan = useCallback(async () => {
     const message = await addScannedCode();
     setState((current) => (current.kind === "ready" ? { ...current, toast: message } : current));
@@ -146,10 +167,24 @@ export function Popup() {
       onQuery={setQuery}
       onUnlock={() => void onUnlock()}
       onLock={() => void onLock()}
-      onCopy={(text) => void navigator.clipboard.writeText(text)}
+      onCopy={(text) =>
+        void (state.kind === "ready" && state.generated !== undefined
+          ? onCopyGenerated(text)
+          : navigator.clipboard.writeText(text))
+      }
       onFill={(item) => void onFill(item)}
       onCode={() => void onCode()}
       onScan={() => void onScan()}
+      onGenerate={() => void onGenerate()}
+      onCloseGenerator={() =>
+        setState((current) => {
+          if (current.kind !== "ready") {
+            return current;
+          }
+          const { generated: _, ...rest } = current;
+          return rest;
+        })
+      }
     />
   );
 }

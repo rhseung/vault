@@ -283,6 +283,24 @@ impl Daemon {
                 Response::Ok(json!({}))
             }
             "helper" => Response::Ok(self.helper.clone().unwrap_or_else(|| json!({ "running": false }))),
+            // 가입 폼 비밀번호 제안. 금고 값과 무관해 잠겨 있어도 된다.
+            "password" => {
+                let text = |key: &str| {
+                    input
+                        .get(key)
+                        .and_then(Value::as_str)
+                        .filter(|v| !v.trim().is_empty())
+                };
+                let inputs = vault_autofill::password::PolicyInputs {
+                    passwordrules: text("rules"),
+                    host: text("host"),
+                    ..Default::default()
+                };
+                match vault_autofill::password::suggest(&inputs, &mut OsRng) {
+                    Ok(suggestions) => Response::Ok(json!({ "passwords": suggestions })),
+                    Err(_) => error(ErrorCode::Internal, "the random number source failed"),
+                }
+            }
             "agents" => match caller {
                 Caller::Human => Response::Ok(json!({ "agents": self.agents.list() })),
                 Caller::Agent { .. } => error(ErrorCode::Denied, "only the Vault app lists agents"),

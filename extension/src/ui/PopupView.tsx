@@ -2,8 +2,18 @@ import { type ReactNode, useState } from "react";
 
 import { accountKinds, type SiteAccount } from "./AccountPanel";
 import { Button, IconButton } from "./Button";
+import { GENERATED_TITLES, type GeneratedPassword } from "./Generated";
 import { Glyph } from "./Glyph";
-import { CardIcon, CodeIcon, IdIcon, LockIcon, QrIcon, SearchIcon, TimerIcon } from "./icons";
+import {
+  CardIcon,
+  CodeIcon,
+  IdIcon,
+  KeyIcon,
+  LockIcon,
+  QrIcon,
+  SearchIcon,
+  TimerIcon,
+} from "./icons";
 import { ItemIcon } from "./List";
 import { CountdownRing, groupedCode } from "./Panel";
 import { Toast } from "./Toast";
@@ -31,6 +41,7 @@ export type PopupState =
       items: PopupItem[];
       code?: PopupCode;
       toast?: string;
+      generated?: GeneratedPassword[];
     };
 
 export type PopupTab = "site" | "identity" | "card" | "dev";
@@ -62,7 +73,54 @@ type PopupViewProps = {
   onFill?: (item: string) => void;
   onCode?: () => void;
   onScan?: () => void;
+  onGenerate?: () => void;
+  onCloseGenerator?: () => void;
 };
+
+function Generator({
+  passwords,
+  onCopy,
+  onGenerate,
+  onClose,
+}: {
+  passwords: GeneratedPassword[];
+  onCopy?: (text: string) => void;
+  onGenerate?: () => void;
+  onClose?: () => void;
+}) {
+  const [kind, setKind] = useState<GeneratedPassword["kind"]>("strong");
+  const chosen = passwords.find((p) => p.kind === kind) ?? passwords[0];
+  return (
+    <section className="popup-generator" aria-label="비밀번호 만들기">
+      <div className="segmented" role="tablist">
+        {passwords.map((password) => (
+          <button
+            key={password.kind}
+            type="button"
+            role="tab"
+            aria-selected={password.kind === chosen?.kind}
+            onClick={() => setKind(password.kind)}
+          >
+            {GENERATED_TITLES[password.kind]}
+          </button>
+        ))}
+      </div>
+      <p className="popup-generator__value">{chosen?.value}</p>
+      <div className="popup-generator__actions">
+        <Button kind="secondary" onClick={onClose}>
+          닫기
+        </Button>
+        <span className="popup-footer__spacer" />
+        <Button kind="secondary" onClick={onGenerate}>
+          다시 만들기
+        </Button>
+        <Button kind="primary" onClick={() => chosen && onCopy?.(chosen.value)}>
+          복사
+        </Button>
+      </div>
+    </section>
+  );
+}
 
 export const INSTALL_COMMAND = "vault browser install";
 
@@ -222,6 +280,8 @@ export function PopupView({
   onFill,
   onCode,
   onScan,
+  onGenerate,
+  onCloseGenerator,
 }: PopupViewProps) {
   switch (state.kind) {
     case "loading":
@@ -283,16 +343,28 @@ export function PopupView({
               </button>
             ))}
           </div>
-          <Ready
-            state={state}
-            tab={tab}
-            query={query}
-            {...(onFill === undefined ? {} : { onFill })}
-            {...(onCode === undefined ? {} : { onCode })}
-          />
+          {state.generated === undefined ? (
+            <Ready
+              state={state}
+              tab={tab}
+              query={query}
+              {...(onFill === undefined ? {} : { onFill })}
+              {...(onCode === undefined ? {} : { onCode })}
+            />
+          ) : (
+            <Generator
+              passwords={state.generated}
+              {...(onCopy === undefined ? {} : { onCopy })}
+              {...(onGenerate === undefined ? {} : { onGenerate })}
+              {...(onCloseGenerator === undefined ? {} : { onClose: onCloseGenerator })}
+            />
+          )}
           <footer className="popup-footer">
             <IconButton label="화면 QR 읽기" onClick={onScan}>
               <QrIcon />
+            </IconButton>
+            <IconButton label="비밀번호 만들기" onClick={onGenerate}>
+              <KeyIcon />
             </IconButton>
             <span className="popup-footer__spacer" />
             <IconButton label="잠그기" onClick={onLock}>
