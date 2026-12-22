@@ -219,6 +219,14 @@ weight = "regular"
 size = 13
 weight = "semibold"
 
+[font.control-touch]
+size = 17
+weight = "regular"
+
+[font.control-touch-strong]
+size = 17
+weight = "semibold"
+
 [font.secondary]
 size = 12
 weight = "regular"
@@ -262,6 +270,8 @@ toolbar = 44
 
 [size]
 control = 28
+# iOS는 손가락으로 누르므로 버튼을 HIG 최소 터치 영역에 맞춘다.
+control-touch = 44
 toast = 36
 panel = 360
 lock-field = 36
