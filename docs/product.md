@@ -263,7 +263,7 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
   - 진행 고리는 위 단계 수(깔린 앱에 따라 달라짐) 중 끝낸 것.
 - **유니버설 자동완성**: 4.2 참고.
 - Touch ID·Apple Watch로 잠금 해제.
-- 개발자 창(윈도 메뉴, ⌥⌘D): SSH 키 목록(공개키 복사, `vault ssh git-setup` 복사), SSH 에이전트 소켓(`SSH_AUTH_SOCK` 줄 복사), 데몬을 부른 에이전트(`daemon.agents`: 이름, 마지막 동작, 5분 안이면 연결됨, 데몬이 켜진 동안만 기억), CLI·Claude Code·MCP·셸 훅 명령. 활성 grant와 감사 기록은 활동 기록 창(⇧⌘Y)에 있다.
+- 개발자 창(윈도 메뉴, ⌥⌘D): SSH 키 목록(공개키 복사, `vault ssh git-setup` 복사), SSH 에이전트 소켓(`SSH_AUTH_SOCK` 줄 복사), 데몬을 부른 에이전트(`daemon.agents`: 이름, 마지막 동작, 5분 안이면 연결됨, 데몬이 켜진 동안만 기억), CLI·Claude Code·MCP·셸 훅 명령. 맨 위는 프로젝트 목록이다. 앱은 샌드박스라 폴더를 직접 읽지 못하므로, 데몬이 CLI·에이전트 요청에 실린 프로젝트 경로(`vault.toml`이 있는 절대 경로)를 `~/.vault/projects.json`에 기억하고 `daemon.projects`로 `vault.toml`(+ `vault.local.toml`)을 읽어 준다. 폴더를 직접 고르는 "추가"(`daemon.project.add`)와 "목록에서 빼기"(`daemon.project.forget`)가 있다. 프로젝트를 열면 키마다 가져오는 곳(ref면 가리키는 항목 제목, sealed·value·provider·lease는 종류만, 값은 돌려주지 않음)을 보여 주고, 프로필 칩을 고르면 기본과 다른 곳에서 가져오는 키의 라벨이 강조된다. 가리키는 항목의 만료일 칸이 30일 안이면 "N일 남음", 지났으면 "만료됨" 태그를 단다. 활성 grant와 감사 기록은 활동 기록 창(⇧⌘Y)에 있다.
 - 보안 점검: 재사용·약한·유출된 비밀번호, 2FA를 켤 수 있는데 안 켠 사이트, 남은 복구 코드 2개 이하, 곧 만료되는 신분증·카드·토큰.
   - 코어 `item.health`가 판정하고, 맥 앱은 사이드바 보안 점검 카드를 누르면 목록과 상세 대신 한 판에 요약 카드 넷(유출, 재사용, 약함, 2FA 가능)과 항목 목록을 띄운다. 항목마다 가장 심한 문제 하나와 바꾸기·켜기·고치기 버튼을 둔다.
   - 유출 확인은 Have I Been Pwned Pwned Passwords 범위 조회다. 앱이 SHA-1 앞 다섯 글자만 보내고(`Add-Padding` 켬) 받은 목록을 코어에 넘겨 대조한다. 접두사는 사람 호출자에게만 내보낸다.

@@ -87,9 +87,12 @@ public final class DeveloperModel {
     public private(set) var unavailable = false
     public private(set) var locked = false
     public private(set) var hookInstalled = false
+    public internal(set) var projects: [Project] = []
+    public internal(set) var projectProblem: String?
+    public var selectedProject: Project.ID?
     public let agentSocket: String
     private let zshrc: URL
-    private let call: @MainActor (String, JSONValue) throws -> JSONValue
+    let call: @MainActor (String, JSONValue) throws -> JSONValue
     private let copier: @MainActor (String) -> Void
     private let clock: @MainActor () -> Date
     private let terminal: @MainActor (String) -> Void
@@ -130,6 +133,7 @@ public final class DeveloperModel {
             locked = status["locked"]?.bool ?? true
             unavailable = false
             agents = (try? call("daemon.agents", .object([:]))["agents"]?.array ?? [])?.compactMap(ConnectedAgent.init) ?? []
+            loadProjects()
             guard !locked else {
                 keys = []
                 return
@@ -139,6 +143,7 @@ public final class DeveloperModel {
             unavailable = true
             keys = []
             agents = []
+            projects = []
         }
     }
 

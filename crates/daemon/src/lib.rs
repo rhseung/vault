@@ -26,6 +26,7 @@ mod grant_cache;
 mod grants;
 mod login;
 mod peer;
+mod projects;
 mod proxy;
 mod rng;
 mod sealed;
@@ -63,6 +64,7 @@ pub struct Daemon {
     ssh_allowed: BTreeMap<String, u64>,
     helper: Option<Value>,
     agents: agents::Agents,
+    projects: projects::Projects,
 }
 
 impl Daemon {
@@ -91,6 +93,7 @@ impl Daemon {
             ssh_allowed: BTreeMap::new(),
             helper: None,
             agents: agents::Agents::default(),
+            projects: projects::Projects::default(),
         }
     }
 
@@ -122,6 +125,7 @@ impl Daemon {
         let op = request.op.clone();
         let agent = audit::agent(&request.caller);
         self.agents.note(&request.caller, &op, now_ms);
+        self.projects.note(&request.input, now_ms);
         let response = self.dispatch(request, now_ms, seed);
         if let Some(mut detail) = detail {
             if let (Response::Ok(out), None) = (&response, detail.get("id"))
@@ -286,6 +290,26 @@ impl Daemon {
                 Response::Ok(json!({}))
             }
             "helper" => Response::Ok(self.helper.clone().unwrap_or_else(|| json!({ "running": false }))),
+            "projects" | "project.add" | "project.forget" if matches!(caller, Caller::Agent { .. }) => {
+                error(ErrorCode::Denied, "only the Vault app and people manage projects")
+            }
+            "projects" => {
+                let state = self.is_unlocked().then_some(&self.state);
+                Response::Ok(
+                    json!({ "locked": state.is_none(), "projects": self.projects.list(state, now_ms) }),
+                )
+            }
+            "project.add" => match input.get("path").and_then(Value::as_str) {
+                Some(path) => match self.projects.add(path, now_ms) {
+                    Ok(()) => Response::Ok(json!({})),
+                    Err(message) => error(ErrorCode::Input, message),
+                },
+                None => error(ErrorCode::Input, "give the project path"),
+            },
+            "project.forget" => {
+                let path = input.get("path").and_then(Value::as_str).unwrap_or_default();
+                Response::Ok(json!({ "removed": self.projects.forget(path) }))
+            }
             "agents" => match caller {
                 Caller::Human => Response::Ok(json!({ "agents": self.agents.list() })),
                 Caller::Agent { .. } => error(ErrorCode::Denied, "only the Vault app lists agents"),
@@ -499,6 +523,7 @@ impl Daemon {
             self.load_grants(dir.join("grants.json"))?;
             self.grant_cache.set_file(dir.join("grant-cache.bin"));
             self.audit.open(dir.join("audit.jsonl"))?;
+            self.projects.open(dir.join("projects.json"))?;
         }
         match std::fs::remove_file(socket) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
