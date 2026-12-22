@@ -66,7 +66,7 @@ struct ItemDetailColumn: View {
                         .buttonStyle(.capsule())
                 }
                 if !staticRendering {
-                    ItemActionsMenu(model: model, trashed: detail.trashedMs != nil)
+                    ItemActionsMenu(model: model, trashed: detail.trashedMs != nil, login: detail.type == "login")
                 }
             }
         }
@@ -76,10 +76,17 @@ struct ItemDetailColumn: View {
 struct ItemActionsMenu: View {
     let model: ItemsModel
     let trashed: Bool
+    var login = false
     @State private var history: ItemDetail.Field?
 
     var body: some View {
         Menu {
+            #if os(macOS)
+            if login && !trashed {
+                Button("화면에서 QR 찾기") { model.findCodesOnScreen(for: model.selection) }
+                Divider()
+            }
+            #endif
             if let field = model.historyField, !trashed {
                 Button("\(field.label) 기록") { history = field }
                 Divider()
