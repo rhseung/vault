@@ -34,7 +34,7 @@ extension ItemsModel {
                 let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
                 try await files.attach(data, id: id, to: copy)
                 file.attachment = id
-                moved[field.id] = String(decoding: try JSONEncoder().encode(file), as: UTF8.self)
+                moved[field.id] = String(bytes: try JSONEncoder().encode(file), encoding: .utf8) ?? ""
             }
             if !moved.isEmpty {
                 record(try engine.run("item.edit", input: EditFields(id: copy, fields: moved)).effects)
