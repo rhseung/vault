@@ -1,5 +1,4 @@
 #if os(macOS)
-import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 import VaultKit
@@ -97,43 +96,39 @@ struct BackupSettingsForm: View {
     var staticRendering = false
 
     var body: some View {
-        Form {
-            Section("복구 키트") {
-                LabeledContent("복구 키트") {
+        VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
+            FieldGroup("복구 키트") {
+                FieldRow("복구 키트", text: hasKit ? "만들어 둠" : "없음") {
                     Button(hasKit ? "다시 만들기" : "만들기", action: makeKit)
                         .buttonStyle(.capsule(hasKit ? .plain : .primary))
                         .disabled(working)
                 }
             }
-            Section("정기 백업") {
-                LabeledContent("폴더") {
-                    HStack(spacing: Tokens.Space.grid * 2) {
-                        if let folder {
-                            Label {
-                                Text(folder.lastPathComponent)
-                            } icon: {
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: folder.path))
-                                    .resizable()
-                                    .frame(width: 16, height: 16)
+            FieldGroup("정기 백업") {
+                FieldRow("폴더", text: folder?.lastPathComponent ?? "없음") {
+                    Button(folder == nil ? "고르기" : "바꾸기", action: chooseFolder)
+                        .buttonStyle(.capsule(folder == nil ? .primary : .plain))
+                }
+                FieldRow("주기", text: Self.title(interval)) {
+                    if !staticRendering {
+                        Menu {
+                            Picker("주기", selection: $interval) {
+                                ForEach(BackupSchedule.Interval.allCases, id: \.self) { option in
+                                    Text(Self.title(option)).tag(option)
+                                }
                             }
-                            .lineLimit(1)
+                            .pickerStyle(.inline)
+                        } label: {
+                            Image(systemName: "chevron.up.chevron.down")
                         }
-                        Button(folder == nil ? "고르기" : "바꾸기", action: chooseFolder)
-                            .buttonStyle(.capsule(.plain))
+                        .menuIndicator(.hidden)
+                        .buttonStyle(.icon)
+                        .accessibilityLabel("주기 바꾸기")
+                        .disabled(folder == nil)
                     }
                 }
-                if staticRendering {
-                    LabeledContent("주기") { Text(Self.title(interval)) }
-                } else {
-                    Picker("주기", selection: $interval) {
-                        ForEach(BackupSchedule.Interval.allCases, id: \.self) { option in
-                            Text(Self.title(option)).tag(option)
-                        }
-                    }
-                    .disabled(folder == nil)
-                }
-                LabeledContent("마지막 백업") {
-                    HStack(spacing: Tokens.Space.grid * 2) {
+                FieldRow("마지막 백업") {
+                    HStack(spacing: Tokens.Space.grid) {
                         if failed {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.token(Tokens.Colors.warning))
@@ -141,15 +136,17 @@ struct BackupSettingsForm: View {
                         }
                         Text(lastBackup.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "없음")
                             .monospacedDigit()
-                        Button("지금 백업", action: backUpNow)
-                            .buttonStyle(.capsule(.plain))
-                            .disabled(folder == nil || working)
                     }
+                } actions: {
+                    Button("지금 백업", action: backUpNow)
+                        .buttonStyle(.capsule(.plain))
+                        .disabled(folder == nil || working)
                 }
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 420)
+        .padding(Tokens.Space.sectionGap)
+        .frame(width: 420, alignment: .top)
+        .background(.token(Tokens.Colors.background))
     }
 
     static func title(_ interval: BackupSchedule.Interval) -> String {
