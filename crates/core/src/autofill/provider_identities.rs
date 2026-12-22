@@ -19,6 +19,7 @@ pub struct Password {
     pub service: String,
     #[serde(rename = "match")]
     pub url_match: &'static str,
+    pub site: String,
     pub user: String,
 }
 
@@ -37,6 +38,7 @@ pub struct Code {
     pub service: String,
     #[serde(rename = "match")]
     pub url_match: &'static str,
+    pub site: String,
     pub label: String,
 }
 
@@ -85,9 +87,9 @@ pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> 
         .items()
         .filter(|i| i.in_use() && !i.draft && i.item_type == "login")
     {
-        let mut services: Vec<(String, &'static str)> = website_matches(item)
+        let mut services: Vec<(String, &'static str, String)> = website_matches(item)
             .into_iter()
-            .filter_map(|(saved, mode)| service(saved, mode))
+            .filter_map(|(saved, mode)| service(saved, mode).map(|(s, m)| (s, m, saved.trim().to_owned())))
             .collect();
         services.sort();
         services.dedup();
@@ -97,12 +99,13 @@ pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> 
         } else {
             user.to_owned()
         };
-        for (service, url_match) in services {
+        for (service, url_match, site) in services {
             if !text(item, "password").is_empty() {
                 out.passwords.push(Password {
                     item: item.id.clone(),
                     service: service.clone(),
                     url_match,
+                    site: site.clone(),
                     user: user.to_owned(),
                 });
             }
@@ -111,6 +114,7 @@ pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> 
                     item: item.id.clone(),
                     service,
                     url_match,
+                    site,
                     label: label.clone(),
                 });
             }

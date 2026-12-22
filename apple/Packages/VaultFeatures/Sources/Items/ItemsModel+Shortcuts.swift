@@ -33,8 +33,9 @@ extension ItemsModel {
         }
     }
 
-    func revealField(_ field: String, of id: String) -> String? {
-        let result = try? engine.run("item.reveal", input: FieldInput(id: id, field: field))
+    // "볼 때 다시 확인" 칸은 approved 없이는 nil이 된다.
+    func revealField(_ field: String, of id: String, approved: Bool = false) -> String? {
+        let result = try? engine.run("item.reveal", input: FieldInput(id: id, field: field), approved: approved)
         return result.flatMap { try? decoder.decode(FieldValues.self, from: $0.output).values[field] }
     }
 }

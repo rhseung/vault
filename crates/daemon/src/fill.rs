@@ -212,9 +212,12 @@ impl Daemon {
             }
         } else {
             match serde_json::from_value::<FillInput>(input.clone()) {
+                // 넣을 값이 없으면 묻지 않는다(인증번호 칸인데 코드가 없는 항목 등).
                 Ok(parsed) => match self.needs_confirmation(&parsed) {
-                    Some(title) => self.ask_fill(input, &parsed, &title, now_ms, seed),
-                    None => self.fill(&parsed, now_ms),
+                    Some(title) if has_values(&self.fill(&parsed, now_ms)) => {
+                        self.ask_fill(input, &parsed, &title, now_ms, seed)
+                    }
+                    _ => self.fill(&parsed, now_ms),
                 },
                 Err(e) => error(ErrorCode::Input, &e.to_string()),
             }
@@ -484,5 +487,12 @@ fn split_groups(
                 Fill::Skip => {}
             }
         }
+    }
+}
+
+fn has_values(response: &Response) -> bool {
+    match response {
+        Response::Ok(out) => out["values"].as_array().is_some_and(|v| !v.is_empty()),
+        _ => true,
     }
 }

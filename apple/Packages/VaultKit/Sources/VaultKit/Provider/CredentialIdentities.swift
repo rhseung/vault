@@ -1,6 +1,7 @@
 #if !os(watchOS)
 import AuthenticationServices
 import Foundation
+import VaultCore
 
 // 코어 autofill.provider-identities를 시스템 자동완성 목록 형태로 바꾼다. 비밀번호와 키는 들어가지 않는다.
 public struct ProviderIdentities: Decodable, Equatable, Sendable {
@@ -8,6 +9,7 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
         public let item: String
         public let service: String
         public let match: String
+        public let site: String
         public let user: String
     }
 
@@ -23,6 +25,7 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
         public let item: String
         public let service: String
         public let match: String
+        public let site: String
         public let label: String
     }
 
@@ -39,43 +42,16 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
 
     // 확장이 받는 서비스 식별자(도메인이나 URL)에 맞는 것만 고른다. 항목 웹사이트에 정한 일치 방식을 따른다.
     public func passwords(for services: [String]) -> [Password] {
-        passwords.filter { password in services.contains { Self.matches($0, password.service, match: password.match) } }
+        passwords.filter { password in services.contains { Self.matches($0, password.site, match: password.match) } }
     }
 
     public func codes(for services: [String]) -> [Code] {
-        codes.filter { code in services.contains { Self.matches($0, code.service, match: code.match) } }
+        codes.filter { code in services.contains { Self.matches($0, code.site, match: code.match) } }
     }
 
-    static func host(_ identifier: String) -> String {
-        let host = URL(string: identifier)?.host() ?? identifier
-        let lowered = host.lowercased()
-        return lowered.hasPrefix("www.") ? String(lowered.dropFirst(4)) : lowered
-    }
-
-    static func matches(_ identifier: String, _ service: String, match: String) -> Bool {
-        let page = host(identifier)
-        switch match {
-        case "exact":
-            return trimmed(identifier) == trimmed(service)
-        case "host":
-            return origin(identifier) == origin(service)
-        default:
-            return page == service || page.hasSuffix(".\(service)") || service.hasSuffix(".\(page)")
-        }
-    }
-
-    static func origin(_ identifier: String) -> String? {
-        let url = URL(string: identifier.contains("://") ? identifier : "https://\(identifier)")
-        guard let url, let host = url.host()?.lowercased() else { return nil }
-        let scheme = url.scheme?.lowercased() ?? "https"
-        let port = url.port ?? (scheme == "http" ? 80 : 443)
-        return "\(scheme)://\(host):\(port)"
-    }
-
-    private static func trimmed(_ url: String) -> String {
-        var text = url.lowercased()
-        while text.hasSuffix("/") { text.removeLast() }
-        return text
+    // 판정은 코어 urls가 한다. 확장과 같은 공유 도메인 목록과 일치 방식을 따른다.
+    static func matches(_ identifier: String, _ site: String, match: String) -> Bool {
+        urlMatches(saved: site, mode: match, page: identifier)
     }
 
     private static func type(_ match: String) -> ASCredentialServiceIdentifier.IdentifierType {

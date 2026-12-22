@@ -61,6 +61,22 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     Ok(Output { id: input.id, values })
 }
 
+// "볼 때 다시 확인"을 켠 칸의 값을 내는 다른 op(QR, 일회용 코드, 필드 기록)도 같은 확인을 거친다.
+pub(crate) fn require_approval(
+    item: &crate::model::Item,
+    field: &str,
+    op: &str,
+    env: &Env,
+) -> Result<(), OpError> {
+    if !env.approved && item.fields.get(field).is_some_and(|f| f.reauth) {
+        return Err(OpError::NeedsApproval(ApprovalRequest {
+            op: op.into(),
+            caller: env.caller.clone(),
+        }));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

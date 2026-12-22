@@ -67,6 +67,8 @@ pub(crate) struct Approval {
     pending: Pending,
     // 승인 처리 때 pending은 비워지므로 결과를 받을 열쇠는 따로 둔다.
     claim: Option<String>,
+    // 채울 값(카드 번호 등)과 승인받아 실행한 op의 결과(읽은 값)는 한 번 읽으면 지운다.
+    once: bool,
     result: Option<Value>,
 }
 
@@ -165,6 +167,7 @@ impl Daemon {
             Pending::Login { claim, .. } => Some(claim.clone()),
             _ => None,
         };
+        let once = matches!(pending, Pending::Fill { .. } | Pending::Op { .. });
         self.approvals.push(Approval {
             id: id.clone(),
             agent: agent_name(caller),
@@ -174,6 +177,7 @@ impl Daemon {
             summary,
             pending,
             claim,
+            once,
             result: None,
         });
         id
@@ -307,6 +311,13 @@ impl Daemon {
         Ok(out)
     }
 
+    // 잠그면 승인 뒤 남은 결과(채울 값, 로그인 결과)도 지운다.
+    pub(crate) fn forget_approval_results(&mut self) {
+        for approval in &mut self.approvals {
+            approval.result = None;
+        }
+    }
+
     fn approval(&mut self, input: &Value, caller: &Caller, now_ms: u64) -> Result<Value, Response> {
         self.prune_approvals(now_ms);
         let id = input.get("id").and_then(Value::as_str).unwrap_or_default();
@@ -324,6 +335,7 @@ impl Daemon {
                 }
                 approval.result.take()
             }
+            None if approval.once => approval.result.take(),
             None => approval.result.clone(),
         };
         if let Some(result) = result {

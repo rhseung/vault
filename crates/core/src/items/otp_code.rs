@@ -28,6 +28,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     let item = state
         .item(&input.id)
         .ok_or_else(|| OpError::NotFound(input.id.clone()))?;
+    super::reveal::require_approval(item, "otp", "item.otp-code", env)?;
     let uri = text(item, "otp");
     if uri.is_empty() {
         return Err(OpError::Invalid(format!("{} has no one-time code", item.title)));

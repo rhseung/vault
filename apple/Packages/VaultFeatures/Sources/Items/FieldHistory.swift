@@ -16,9 +16,9 @@ extension ItemsModel {
         detail?.fields.first { ["password", "concealed", "pin", "totp"].contains($0.kind) }
     }
 
-    func fieldHistory(_ field: String) -> [FieldRevision] {
+    func fieldHistory(_ field: String, approved: Bool = false) -> [FieldRevision] {
         guard let selection else { return [] }
-        let result = try? engine.run("item.history", input: HistoryInput(id: selection, field: field))
+        let result = try? engine.run("item.history", input: HistoryInput(id: selection, field: field), approved: approved)
         return result.flatMap { try? decoder.decode(HistoryOutput.self, from: $0.output).entries } ?? []
     }
 

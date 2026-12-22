@@ -25,6 +25,7 @@ export type Filled = {
 };
 export type Offer = {
   host: string;
+  url: string;
   username: string;
   password: string;
   kind: "new" | "update" | "finish";

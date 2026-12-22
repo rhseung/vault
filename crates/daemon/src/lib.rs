@@ -114,6 +114,7 @@ impl Daemon {
             proxy.clear();
         }
         self.ssh_allowed.clear();
+        self.forget_approval_results();
         if self.keys.take().is_some() {
             self.revision += 1;
         }

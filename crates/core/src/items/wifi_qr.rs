@@ -23,10 +23,11 @@ pub struct Output {
     summary = "Make the join QR code for a Wi-Fi item",
     access = "reveal"
 )]
-pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
+pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     let item = state
         .item(&input.id)
         .ok_or_else(|| OpError::NotFound(input.id.clone()))?;
+    super::reveal::require_approval(item, "password", "item.wifi-qr", env)?;
     if item.item_type != "wifi" {
         return Err(OpError::Invalid(format!("{} is not a Wi-Fi item", item.title)));
     }

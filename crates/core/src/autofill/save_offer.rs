@@ -41,19 +41,23 @@ pub struct Output {
 )]
 pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let page = host(&input.url);
-    if page.is_empty() || rule::never_save(state).contains(&page) {
+    // 저장한 호스트는 www.를 남기고, 여기 page는 뗀 것이라 둘 다 떼고 맞춘다.
+    let never = rule::never_save(state)
+        .iter()
+        .any(|h| h.strip_prefix("www.").unwrap_or(h) == page);
+    if page.is_empty() || never {
         return Ok(Output {
             offer: Offer::Nothing,
             item: None,
             title: page,
         });
     }
-    let items: Vec<_> = state
+    // 잘 맞는 항목부터 넘겨, 같은 아이디가 여럿이면 가장 가까운 사이트의 항목을 고친다.
+    let mut items: Vec<_> = state
         .items()
-        .filter(|i| {
-            i.trashed_ms.is_none() && i.item_type == "login" && site::on_page(i, &input.url).is_some()
-        })
+        .filter(|i| i.in_use() && i.item_type == "login" && site::on_page(i, &input.url).is_some())
         .collect();
+    items.sort_by_key(|i| std::cmp::Reverse(site::on_page(i, &input.url)));
     let saved: Vec<Saved<'_>> = items
         .iter()
         .map(|i| Saved {
@@ -157,5 +161,21 @@ mod tests {
             offer(&mut state, "octo", "not-real-2").map(|o| o.0),
             Some(json!("nothing"))
         );
+    }
+
+    #[test]
+    fn never_save_ignores_www() {
+        let mut state = State::default();
+        apply(
+            &mut state,
+            &super::super::never_save::SPEC,
+            json!({ "host": "www.example.com" }),
+        );
+        let offer = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://www.example.com/in", "username": "octo", "password": "not-real-1" }),
+        );
+        assert_eq!(offer.map(|o| o["offer"].clone()), Some(json!("nothing")));
     }
 }

@@ -17,7 +17,9 @@ struct ItemActionsMenu: View {
             }
             #endif
             if let field = model.historyField, !trashed {
-                Button("\(field.label) 기록") { history = field }
+                Button("\(field.label) 기록") {
+                    model.reauthenticated(field, "\(field.label) 기록 보기") { _ in history = field }
+                }
                 Divider()
             }
             if trashed {
