@@ -365,18 +365,3 @@ struct ConcealedFieldRow: View {
         }
     }
 }
-
-// ImageRenderer는 끌어놓기 영역을 그리지 못하고 노란 자리표시로 덮으므로, 스냅숏에서는 붙이지 않는다.
-extension View {
-    @ViewBuilder
-    func fileDrop(enabled: Bool, perform: @escaping ([URL]) -> Void) -> some View {
-        if enabled {
-            dropDestination(for: URL.self) { urls, _ in
-                perform(urls)
-                return true
-            }
-        } else {
-            self
-        }
-    }
-}
