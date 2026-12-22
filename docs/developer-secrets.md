@@ -289,6 +289,8 @@ vault: skipped 1 secret(s):
 - 잠겨 있는 동안 이미 올린 값은 내리지 않는다. 새 키만 못 올리고 잠김을 알린다.
 - 에이전트 셸은 `CLAUDECODE`, `CODEX_SANDBOX`, `CURSOR_AGENT`, `GEMINI_CLI` 중 하나가 있으면으로 본다.
 - `vault env import`는 `NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, `EXPO_PUBLIC_`, `REACT_APP_`, `NUXT_PUBLIC_`, `GATSBY_`로 시작하는 키와 `NODE_ENV`, `LOG_LEVEL`, `PORT`, `HOST`, `TZ`, `DEBUG`, `RUST_LOG`는 `value`로, 나머지는 Vault 항목과 `ref`로 옮긴다. 다 옮긴 뒤 원본을 지우고 `.gitignore`에 `.env`, `.env.*`, `!.env.example`을 더한다(`--keep`이면 지우지 않음).
+- `vault env import`는 주석, 빈 줄, 순서를 그대로 옮긴다. 줄 주석은 다음 키 앞에, 값 뒤 `# ...`는 그 키 뒤에 붙는다. `# KEY=값`처럼 주석으로 막아 둔 줄은 vault.toml이 커밋되는 파일이라 `# KEY=`로 이름만 남기고 값은 버리며, 결과의 `skipped`에 알린다. 이미 있거나 빈 키를 건너뛰면 그 앞 주석은 다음 키로 넘어간다.
+- `vault env export`(`mount`도 같음)는 vault.toml `[env]`(프로필이면 그 뒤 `profiles.<p>.env`)의 키 순서와 주석을 따라 쓰고, vault.local.toml에만 있는 키는 뒤에 이름순으로 붙인다.
 - `vault env diff`는 값을 찍지 않는다. 참조가 달라도 데몬이 열려 있으면 값끼리 비교해 `same value`로 알려 준다. 기본 프로필 이름은 `default`다.
 
 ## 5. 에이전트 계층
@@ -417,6 +419,12 @@ paths = ["/v1/*"] # 비우면 전부
   - 데몬 `daemon.login`은 매번 승인을 받는다(grant로 건너뛰지 않음). 승인 패널에는 사이트와 항목이 보인다. 승인 결과의 값은 `vault login`이 만들어 출력하지 않는 claim을 댄 요청에 한 번만 돌려준다. 요청 id만 아는 에이전트는 `daemon.approval`로 값을 받지 못한다.
   - 돌려주는 것은 채운 칸 이름, 못 채운 칸, 지금 호스트뿐이다. 값은 `Zeroizing`에 두고 브라우저에 넣은 뒤 지운다. 다만 같은 브라우저를 모는 에이전트는 DevTools로 입력란을 읽을 수 있으므로, 이 기능은 값을 대화와 로그에 남기지 않는 것이지 브라우저 안의 값을 숨기는 것은 아니다.
 - 평문 시크릿 탐지(3순위): 홈 폴더의 `.env`, `~/.ssh`의 암호 없는 키를 찾아 Vault로 옮기라고 안내한다.
+- 평문 시크릿 탐지(3순위): `vault scan`. 값은 어디에도 찍지 않고 파일, 줄, 칸, 길이, 규칙만 알린다.
+  - `vault scan [경로...]`: Git 저장소면 추적 파일과 무시되지 않은 새 파일, 아니면 폴더 전체를 읽는다. 잠금 파일, 1MB 넘는 파일, 바이너리는 건너뛴다. `.env`, 키 파일 같은 시크릿 파일은 내용과 상관없이 알린다.
+  - `vault scan --staged`: 다음 커밋에 들어갈 인덱스 내용을 본다. `--install-hook`이 `.git/hooks/pre-commit`에 이 검사를 한 줄 더한다(있던 훅은 그대로). Claude Code 훅도 `git commit` 전에 같은 검사를 하고, 걸리면 위치만 알려 주며 막는다.
+  - `vault scan --home`: 홈 폴더(6단계, `Library`, 캐시, 도구 폴더 제외)에서 값이 든 `.env`와 `~/.ssh`의 암호 없는 개인키를 찾고, 옮길 명령(`vault env import`, `vault ssh import`)을 함께 준다. `vault ssh import <파일>`은 키를 SSH 키 항목(`item.ssh-import`, 같은 지문이면 새로 만들지 않음)으로 옮기고 파일을 지운다(`--keep`으로 남김).
+  - 탐지 규칙은 `catalog/secret-rules/<규칙>.toml` 하나에 하나다. `pattern`(첫 묶음이 값), `keywords`(줄에 하나라도 있어야 정규식을 돈다), `entropy`(최소 섀넌 엔트로피), `mixed`(글자와 숫자가 섞여야 함), `generic`(모양이 정해진 규칙 뒤에 돈다). `vault://` 참조, `${...}` 같은 자리표시, `example`·`changeme` 같은 낱말은 넘어간다. 줄 끝에 `# vault-scan: allow`를 달면 그 줄은 보지 않는다.
+  - 찾은 것이 있으면 종료 코드 1과 `secrets_found` 오류를 낸다.
 
 ## 6. 플러그인
 

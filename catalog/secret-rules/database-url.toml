@@ -1,0 +1,3 @@
+title = "Password in a database URL"
+pattern = '\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?)://[^\s:@/]+:([^\s@/]{4,})@'
+keywords = ["://"]

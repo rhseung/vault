@@ -23,7 +23,7 @@ public struct ApprovalRequest: Identifiable, Equatable, Sendable {
 
     var secrets: [String] { summary["secrets"]?.strings ?? [] }
 
-    var title: String {
+    public var title: String {
         switch kind {
         case .access, .grant:
             let names = secrets.joined(separator: ", ")

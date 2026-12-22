@@ -281,6 +281,7 @@ struct PhoneSettings: View {
     let model: ItemsModel
     let lock: VaultLock
     @AppStorage(PhoneWidgetCodes.enabledKey) private var widgetCodes = false
+    @AppStorage(PhoneWatchSettings.enabledKey) private var watchFavorites = false
 
     private static let choices: [(String, TimeInterval)] = [
         ("1분", 60), ("5분", 300), ("15분", 900), ("1시간", 3600),
@@ -306,6 +307,14 @@ struct PhoneSettings: View {
                     }
                 }
                 .onChange(of: widgetCodes) { _, _ in PhoneWidgetCodes.update(from: model) }
+                FieldGroup("Apple Watch") {
+                    FieldRow("즐겨찾기 보내기") {
+                        Toggle("즐겨찾기 보내기", isOn: $watchFavorites)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .tint(.token(Tokens.Colors.accent))
+                    }
+                }
                 Button("지금 잠그기") { lock.lock() }
                     .buttonStyle(.capsule(.destructive))
             }
@@ -314,6 +323,10 @@ struct PhoneSettings: View {
         .background(.token(Tokens.Colors.background))
         .navigationTitle("설정")
     }
+}
+
+public enum PhoneWatchSettings {
+    public static let enabledKey = "watchFavorites"
 }
 
 // 켜 두면 금고를 열 때마다 즐겨찾기 2FA 링크를 위젯이 읽는 기기 키체인에 맞춰 둔다. 끄면 바로 지운다.

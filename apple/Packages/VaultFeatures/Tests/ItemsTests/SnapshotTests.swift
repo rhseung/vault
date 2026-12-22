@@ -21,6 +21,30 @@ import VaultUI
         model.selection = model.items.first { $0.title == "GitHub" }?.id
         try write(model, scene: scene, icons: icons, to: folder)
     }
+    model.filter = .category(.wifi)
+    model.selection = model.items.first { $0.title == "GIST-5G" }?.id
+    try write(model, scene: "mac-wifi", icons: icons, to: folder)
+    let saved = [
+        SavedWiFi(ssid: "GIST-5G", security: "wpa3"),
+        SavedWiFi(ssid: "Home", security: "wpa2"),
+        SavedWiFi(ssid: "Starbucks", security: "none"),
+    ]
+    for scheme in [ColorScheme.light, .dark] {
+        let name = scheme == .dark ? "dark" : "light"
+        let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
+        var data: Data?
+        NSAppearance(named: appearance)?
+            .performAsCurrentDrawingAppearance {
+                let view = MacWiFiImport(model: model, initial: saved, initialPicks: ["Home"]) {}
+                    .environment(\.colorScheme, scheme)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                data = renderer.nsImage?.tiffRepresentation
+                    .flatMap(NSBitmapImageRep.init(data:))?
+                    .representation(using: .png, properties: [:])
+            }
+        try #require(data).write(to: folder.appendingPathComponent("mac-wifi-import-\(name).png"))
+    }
 }
 
 @MainActor

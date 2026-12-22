@@ -1,0 +1,3 @@
+title = "AWS access key ID"
+pattern = '\b((?:AKIA|ASIA)[0-9A-Z]{16})\b'
+keywords = ["akia", "asia"]

@@ -1,0 +1,6 @@
+title = "Secret assigned in code or config"
+pattern = '''(?i)\b[A-Z0-9_.-]*(?:secret|token|passwd|password|api_?key|apikey|private_?key|access_?key|auth)[A-Z0-9_.-]*["']?\s*(?::=|=|:)\s*["']?([A-Za-z0-9/+_=.~-]{16,})'''
+keywords = ["secret", "token", "passw", "key", "auth"]
+entropy = 3.5
+mixed = true
+generic = true
