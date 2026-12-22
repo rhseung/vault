@@ -97,7 +97,7 @@ struct BackupSettingsForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
-            FieldGroup("복구 키트") {
+            FieldGroup {
                 FieldRow("복구 키트", text: hasKit ? "만들어 둠" : "없음") {
                     Button(hasKit ? "다시 만들기" : "만들기", action: makeKit)
                         .buttonStyle(.capsule(hasKit ? .plain : .primary))
@@ -134,8 +134,12 @@ struct BackupSettingsForm: View {
                                 .foregroundStyle(.token(Tokens.Colors.warning))
                                 .accessibilityLabel("실패")
                         }
-                        Text(lastBackup.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "없음")
-                            .monospacedDigit()
+                        if let lastBackup {
+                            Text(lastBackup, format: .dateTime.year().month().day().hour().minute())
+                                .monospacedDigit()
+                        } else {
+                            Text("없음")
+                        }
                     }
                 } actions: {
                     Button("지금 백업", action: backUpNow)
