@@ -59,12 +59,12 @@ extension ItemsModel {
     // 금고를 옮겨도 항목 ID와 기록은 그대로다. 파일은 옮긴 금고의 항목 키로 다시 봉인하고, 원래 금고에서는 영구 삭제한다.
     func move(to target: String?) async {
         guard target != vault else { return }
-        let destination: (engine: VaultEngine, record: @MainActor ([Data]) -> Void, files: (any VaultFiles)?)
+        let destination: VaultBinding
         if let target {
             guard let binding = resolve(target) else { return }
-            destination = (binding.engine, binding.record, binding.files)
+            destination = binding
         } else {
-            destination = (personal.engine, personal.record, personalFiles)
+            destination = VaultBinding(engine: personal.engine, files: personalFiles, record: personal.record)
         }
         var problem: String?
         for id in pickedIDs {
@@ -79,10 +79,7 @@ extension ItemsModel {
         failure = problem
     }
 
-    private func move(
-        _ id: String,
-        to destination: (engine: VaultEngine, record: @MainActor ([Data]) -> Void, files: (any VaultFiles)?)
-    ) async throws {
+    private func move(_ id: String, to destination: VaultBinding) async throws {
         let exported = try decoder.decode(Exported.self, from: engine.run("item.export", input: PickedID(id: id)).output)
         let detail = try decoder.decode(ItemDetail.self, from: engine.run("item.get", input: PickedID(id: id)).output)
         destination.record(try destination.engine.run("item.adopt", input: exported).effects)
