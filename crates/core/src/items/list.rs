@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use vault_macros::query;
 
 use super::{fill, layout};
+use crate::import::draft::host;
 use crate::model::{Item, ItemId, State};
 use crate::registry::{Env, FieldKind, OpError};
 
@@ -44,6 +45,8 @@ pub struct Summary {
     pub at_risk: bool,
     pub trashed_ms: Option<u64>,
     pub updated_ms: u64,
+    // 첫 웹사이트 필드의 호스트. 앱이 이 호스트에서 파비콘을 직접 받아 아이콘으로 쓴다.
+    pub website: Option<String>,
 }
 
 #[query(
@@ -98,6 +101,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             at_risk: passwords(item).any(|p| super::health::weak(p) || reuse.get(p).is_some_and(|n| *n > 1)),
             trashed_ms: item.trashed_ms,
             updated_ms: item.updated_ms,
+            website: website(item),
         })
         .collect();
     items.sort_by(|a, b| {
@@ -123,6 +127,15 @@ fn passwords(item: &Item) -> impl Iterator<Item = &str> {
         })
         .map(|(_, field)| field.value.expose())
         .filter(|value| !value.is_empty())
+}
+
+fn website(item: &Item) -> Option<String> {
+    let spec = layout::spec(item).ok()?;
+    layout::ordered(item, spec)
+        .into_iter()
+        .filter(|f| f.kind == FieldKind::Url)
+        .map(|f| host(f.field.value.expose()))
+        .find(|h| h.contains('.'))
 }
 
 fn subtitle(item: &Item) -> Option<String> {
@@ -204,5 +217,22 @@ mod tests {
         assert!(flag("GitHub", "at_risk") && flag("Stripe", "at_risk") && flag("Toss", "at_risk"));
         assert!(!flag("Kakao", "at_risk"));
         assert!(!list.to_string().contains("same-long-password"));
+    }
+    #[test]
+    fn exposes_the_first_website_host_for_icons() {
+        let mut state = State::default();
+        for (title, website) in [("GitHub", "https://www.github.com/login"), ("Note", "")] {
+            let input = json!({ "type": "login", "title": title, "fields": { "website": website } });
+            crate::items::test_support::apply(&mut state, &crate::items::create::SPEC, input);
+        }
+        let list = crate::items::test_support::apply(&mut state, &super::SPEC, json!({})).unwrap_or_default();
+        let website = |title: &str| {
+            list["items"]
+                .as_array()
+                .and_then(|items| items.iter().find(|i| i["title"] == title))
+                .map(|i| i["website"].clone())
+        };
+        assert_eq!(website("GitHub"), Some(json!("github.com")));
+        assert_eq!(website("Note"), Some(json!(null)));
     }
 }
