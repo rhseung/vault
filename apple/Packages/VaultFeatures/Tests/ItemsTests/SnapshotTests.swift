@@ -56,6 +56,26 @@ import VaultUI
 }
 
 @MainActor
+@Test func writesScreenCodeSnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let screen = ScreenCodeModel(items: try seededModel())
+    var findings = ScreenFindings()
+    findings.otpLinks = [
+        "otpauth://totp/AWS:root?secret=JBSWY3DPEHPK3PXP&issuer=AWS",
+        "otpauth://totp/Kakao:test?secret=KRSXG5CTMVRXEZLU&issuer=Kakao",
+    ]
+    findings.recoveryCodes = ["fake1-aaaa", "fake2-bbbb", "fake3-cccc"]
+    findings.website = "console.aws.amazon.com"
+    screen.load(findings)
+    try writeView("mac-screen-code", to: folder) {
+        ScreenCodePanel(model: screen, staticRendering: true)
+            .padding(24)
+    }
+}
+
+@MainActor
 @Test func writesIconPickerSnapshot() async throws {
     guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
