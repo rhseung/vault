@@ -152,7 +152,7 @@ struct PhoneItemRow: View {
 
     var body: some View {
         ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: selected) {
-            ItemIcon(type: item.type, title: item.title)
+            ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site, icon: item.icon)
         } trailing: {
             if item.twoFactor {
                 if staticRendering {
@@ -253,7 +253,7 @@ struct PhoneCodeRow: View {
 
     var body: some View {
         ListRow(item.title, subtitle: item.subtitle) {
-            ItemIcon(type: item.type, title: item.title)
+            ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site, icon: item.icon)
         } trailing: {
             if let code {
                 HStack(spacing: Tokens.Space.groupGap) {

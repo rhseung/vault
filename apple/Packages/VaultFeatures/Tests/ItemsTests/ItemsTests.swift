@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import ImageIO
 import Testing
 import VaultKit
 import VaultUI
@@ -64,6 +65,43 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
     model.selection = model.items.first { $0.title == "AWS" }?.id
     model.paint(nil)
     #expect(model.items.first { $0.title == "AWS" }?.color == nil)
+}
+
+@Test @MainActor func picksAnEmojiOrAnImageForTheIcon() throws {
+    let model = try seededModel()
+    model.selection = model.items.first { $0.title == "GitHub" }?.id
+    #expect(model.iconChoices()?.sites == ["github.com"])
+    #expect(IconImage.emoji("a") == nil)
+    let emoji = try #require(IconImage.emoji(" 🐙 "))
+    model.setIcon(emoji)
+    #expect(model.items.first { $0.title == "GitHub" }?.icon == "emoji:🐙")
+    #expect(model.items.first { $0.title == "GitHub" }?.site == "github.com")
+
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("vault-icon-\(UUID().uuidString).png")
+    defer { try? FileManager.default.removeItem(at: file) }
+    let context = try #require(
+        CGContext(
+            data: nil,
+            width: 600,
+            height: 400,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+    )
+    context.setFillColor(CGColor(red: 0.1, green: 0.5, blue: 0.4, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: 600, height: 400))
+    let destination = try #require(CGImageDestinationCreateWithURL(file as CFURL, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
+    #expect(CGImageDestinationFinalize(destination))
+    let image = try #require(IconImage.encode(file))
+    #expect(image.hasPrefix("image:"))
+    model.setIcon(image)
+    #expect(model.failure == nil)
+    #expect(model.items.first { $0.title == "GitHub" }?.icon == image)
+    model.setIcon(nil)
+    #expect(model.items.first { $0.title == "GitHub" }?.icon == nil)
 }
 
 @Test @MainActor func listsAndFiltersItems() throws {
