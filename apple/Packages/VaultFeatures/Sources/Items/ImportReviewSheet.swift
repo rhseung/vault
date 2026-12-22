@@ -22,7 +22,7 @@ struct ImportReviewSheet: View {
             if staticRendering {
                 content
             } else {
-                ScrollView { content }
+                PaneScroll { content }
             }
             footer
         }

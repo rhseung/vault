@@ -60,30 +60,28 @@ struct ItemListColumn: View {
     let staticRendering: Bool
 
     var body: some View {
-        Group {
-            if staticRendering {
-                VStack(spacing: 0) {
-                    rows
-                    Spacer(minLength: 0)
+        ScrollViewReader { proxy in
+            PaneScroll(scrolls: !staticRendering) {
+                rows.padding(.bottom, Tokens.Space.listPadding)
+            }
+            .focusable(!staticRendering)
+            .focusEffectDisabled()
+            .onMoveCommand { direction in
+                switch direction {
+                case .up: model.moveSelection(by: -1)
+                case .down: model.moveSelection(by: 1)
+                default: break
                 }
-            } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        rows.padding(.bottom, Tokens.Space.listPadding)
-                    }
-                    .focusable()
-                    .focusEffectDisabled()
-                    .onMoveCommand { direction in
-                        switch direction {
-                        case .up: model.moveSelection(by: -1)
-                        case .down: model.moveSelection(by: 1)
-                        default: break
-                        }
-                    }
-                    .onChange(of: model.selection) { _, id in
-                        if let id { proxy.scrollTo(id) }
-                    }
-                }
+            }
+            .onChange(of: model.selection) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
+        }
+        .overlay {
+            if model.items.isEmpty {
+                Text(model.query.isEmpty ? "항목 없음" : "결과 없음")
+                    .tokenFont(Tokens.Fonts.body)
+                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
             }
         }
         .padding(.horizontal, Tokens.Space.listPadding)

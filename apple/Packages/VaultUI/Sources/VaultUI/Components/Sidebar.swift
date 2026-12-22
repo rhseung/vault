@@ -160,6 +160,8 @@ public struct SidebarCard: View {
                     .tokenFont(Tokens.Fonts.cardCount)
                     .monospacedDigit()
                     .fontDesign(.rounded)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.token(Tokens.Colors.text)))
             }
             Spacer(minLength: 0)

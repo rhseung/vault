@@ -74,7 +74,9 @@ struct ProjectView: View {
             header
             if let error = project.error {
                 FieldGroup {
-                    FieldRow("vault.toml", text: error) {}
+                    FieldRow("vault.toml") {
+                        Text(error).lineLimit(nil)
+                    }
                 }
             } else {
                 if !project.profiles.isEmpty {
@@ -106,6 +108,8 @@ struct ProjectView: View {
                     .tokenFont(Tokens.Fonts.label)
                     .foregroundStyle(.token(Tokens.Colors.textSecondary))
             }
+            .lineLimit(1)
+            .truncationMode(.middle)
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("목록에서 빼기", action: forget)
                 .buttonStyle(.capsule(.destructive))
@@ -113,7 +117,7 @@ struct ProjectView: View {
     }
 
     private var profiles: some View {
-        HStack(spacing: Tokens.Space.grid) {
+        FlowRow(spacing: Tokens.Space.grid) {
             chip("기본", selected: profile == nil) { profile = nil }
             ForEach(project.profiles, id: \.self) { name in
                 chip(name, selected: profile == name) { profile = name }

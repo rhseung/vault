@@ -94,7 +94,7 @@ struct ScreenCodePanel: View {
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
-            .fixedSize()
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

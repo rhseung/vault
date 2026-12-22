@@ -15,7 +15,16 @@ public struct CapsuleButtonStyle: ButtonStyle {
         configuration.label
             .capsule(kind)
             .contentShape(Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .modifier(ButtonFade(pressed: configuration.isPressed ? 0.7 : 1))
+    }
+}
+
+private struct ButtonFade: ViewModifier {
+    let pressed: Double
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.opacity(isEnabled ? pressed : 0.4)
     }
 }
 
@@ -25,6 +34,7 @@ extension View {
         tokenFont(kind == .primary ? Tokens.Fonts.buttonStrong : Tokens.Fonts.button)
             .foregroundStyle(.token(kind.foreground))
             .labelStyle(CapsuleLabelStyle())
+            .lineLimit(1)
             .padding(.horizontal, Tokens.Space.buttonHorizontal)
             .frame(height: Tokens.Size.button)
             .background(.token(kind.background), in: Capsule())
@@ -76,7 +86,7 @@ public struct IconButtonStyle: ButtonStyle {
             .frame(width: Tokens.Size.button, height: Tokens.Size.button)
             .background(filled ? SwiftUI.Color(Tokens.Colors.fill) : .clear, in: Circle())
             .contentShape(Circle())
-            .opacity(configuration.isPressed ? 0.6 : 1)
+            .modifier(ButtonFade(pressed: configuration.isPressed ? 0.6 : 1))
     }
 }
 

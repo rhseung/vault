@@ -13,7 +13,10 @@ struct ApprovalPanel: View {
         PanelCard(request.title, subtitle: request.agent, primary: primary, secondary: PanelAction("거절") { model?.deny(request) }) {
             FieldGroup {
                 ForEach(request.rows, id: \.self) { row in
-                    FieldRow(row.label) { Text(row.value) }
+                    FieldRow(row.label) {
+                        // 줄여 보이면 명령의 뒷부분을 모르고 허용하게 된다.
+                        Text(row.value).lineLimit(8)
+                    }
                 }
                 if request.kind == .access || request.kind == .grant {
                     FieldRow("기간") { ScopeBar(selection: $scope) }
