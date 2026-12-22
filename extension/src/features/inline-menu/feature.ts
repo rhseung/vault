@@ -234,7 +234,8 @@ async function focus(target: Control) {
 
 async function pick(item: MenuItem, guessed: boolean) {
   const current = open;
-  if (current === undefined) {
+  // 승인을 기다리는 동안 다시 누르면 같은 승인 창이 쌓인다.
+  if (current === undefined || waiting) {
     return;
   }
   waiting = true;
