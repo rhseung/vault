@@ -49,6 +49,9 @@ public final class ItemsModel {
     var breachRanges: [String: String] = [:]
     var siteBreaches: [SiteBreach] = []
     var summaries: [String: ItemSummary] = [:]
+    // 항목 창 모델. 그 창은 고른 항목 하나에 묶이고(pinned), 메인이 다시 읽거나 잠기면 따라간다.
+    var pinned: String?
+    let windows = NSHashTable<ItemsModel>.weakObjects()
 
     var engine: VaultEngine
     var record: @MainActor ([Data]) -> Void
@@ -100,13 +103,20 @@ public final class ItemsModel {
             archiveCount = archived.count
             tags = Array(Set(active.flatMap(\.tags))).sorted()
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
-            items = favoritesFirst(sorted(filtered(filter == .trash ? trashed : filter == .archive ? archived : active)))
+            if let pinned {
+                items = (active + trashed + archived).filter { $0.id == pinned }
+            } else {
+                items = favoritesFirst(sorted(filtered(filter == .trash ? trashed : filter == .archive ? archived : active)))
+            }
             failure = nil
         } catch {
             failure = "\(error)"
         }
         picked.formIntersection(items.map(\.id))
-        if let selection, !items.contains(where: { $0.id == selection }) {
+        defer { for window in windows.allObjects { window.reload() } }
+        if let pinned {
+            if selection != pinned { selection = pinned } else { loadDetail() }
+        } else if let selection, !items.contains(where: { $0.id == selection }) {
             self.selection = items.first?.id
         } else if selection == nil {
             selection = items.first?.id
@@ -123,6 +133,7 @@ public final class ItemsModel {
         draft = nil
         detail = nil
         items = []
+        for window in windows.allObjects { window.lockDown() }
     }
 
     func toggleReveal(_ field: ItemDetail.Field) {

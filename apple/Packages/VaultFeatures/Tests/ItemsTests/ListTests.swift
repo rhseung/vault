@@ -61,4 +61,10 @@ import Testing
     let window = model.window(for: ids[1])
     #expect(window.detail?.id == ids[1])
     #expect(model.selection == ids[0])
+    window.selection = ids[1]
+    window.trash()
+    #expect(window.detail?.id == ids[1])
+    #expect(!model.items.contains { $0.id == ids[1] })
+    model.lockDown()
+    #expect(window.detail == nil)
 }

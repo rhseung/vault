@@ -25,6 +25,7 @@ extension ItemsModel {
 
     func addTag(_ tag: String, to payload: [String]) {
         let ids = payload.flatMap { $0.split(separator: "\n").map(String.init) }
+        reload()
         perform {
             for id in ids {
                 guard let item = summaries[id], !item.tags.contains(tag) else { continue }
@@ -41,11 +42,23 @@ extension ItemsModel {
     }
 
     // 같은 금고를 쓰되 고른 항목만 따로 갖는 모델. 항목을 새 창에 띄울 때 쓴다.
+    // 창에서 기록하면 메인도 다시 읽고, 메인이 다시 읽으면 창도 따라 읽는다.
     func window(for id: String) -> ItemsModel {
-        let model = ItemsModel(engine: engine, record: record, copier: copier, breaches: breaches)
+        let record = record
+        let model = ItemsModel(
+            engine: engine,
+            record: { [weak self] effects in
+                record(effects)
+                self?.reload()
+            },
+            copier: copier,
+            breaches: breaches
+        )
         model.files = files
+        model.pinned = id
         model.selection = id
         model.reload()
+        windows.add(model)
         return model
     }
 
