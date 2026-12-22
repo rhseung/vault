@@ -10,6 +10,7 @@ mod backup;
 mod browser;
 mod cxp;
 mod recovery;
+mod site_icon;
 mod sync;
 mod two_factor;
 
@@ -217,6 +218,7 @@ impl Core {
             hlc: clock.tick(env.now_ms),
             device: env.device,
             seed,
+            entropy: entropy(),
             caller: match env.caller {
                 CallerInfo::Human => Caller::Human,
                 CallerInfo::Agent { name } => Caller::Agent { name },
@@ -224,6 +226,14 @@ impl Core {
             approved: env.approved,
         })
     }
+}
+
+fn entropy() -> vault_core::registry::Entropy {
+    let mut bytes = zeroize::Zeroizing::new([0u8; 32]);
+    if getrandom::fill(bytes.as_mut()).is_err() {
+        return vault_core::registry::Entropy::default();
+    }
+    vault_core::registry::Entropy::new(*bytes)
 }
 
 fn effect_json(effect: &Effect) -> Result<String, CoreError> {

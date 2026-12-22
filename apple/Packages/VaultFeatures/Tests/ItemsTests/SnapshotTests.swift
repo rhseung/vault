@@ -1,27 +1,30 @@
 #if os(macOS)
 import AppKit
+import CryptoKit
 import SwiftUI
 import Testing
+import VaultKit
 import VaultUI
 
 @testable import Items
 
 // PR 본문에 붙일 맥 창을 CI에서 뽑는다. VAULTUI_SNAPSHOTS가 없으면 아무것도 하지 않는다.
 @MainActor
-@Test func writesWindowSnapshots() throws {
+@Test func writesWindowSnapshots() async throws {
     guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let model = try seededModel()
+    let icons = await prefetchedIcons(model.items.compactMap(\.site))
     for (scene, filter) in [("mac-window", ItemFilter.all), ("mac-security", .atRisk)] {
         model.filter = filter
         model.selection = model.items.first { $0.title == "GitHub" }?.id
-        try write(model, scene: scene, to: folder)
+        try write(model, scene: scene, icons: icons, to: folder)
     }
 }
 
 @MainActor
-private func write(_ model: ItemsModel, scene: String, to folder: URL) throws {
+private func write(_ model: ItemsModel, scene: String, icons: SiteIconLoader, to folder: URL) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
@@ -30,6 +33,7 @@ private func write(_ model: ItemsModel, scene: String, to folder: URL) throws {
             .performAsCurrentDrawingAppearance {
                 let window = VaultWindow(model: model, staticRendering: true)
                     .frame(width: Tokens.Size.windowWidth, height: Tokens.Size.windowHeight)
+                    .environment(\.siteIcons, icons)
                     .environment(\.colorScheme, scheme)
                 let renderer = ImageRenderer(content: window)
                 renderer.scale = 2
@@ -53,5 +57,21 @@ private func write(_ model: ItemsModel, scene: String, to folder: URL) throws {
             }
         try #require(palette).write(to: folder.appendingPathComponent("item-colors-\(name).png"))
     }
+}
+
+// ImageRenderer는 비동기 작업을 기다리지 않으므로 사이트 아이콘을 미리 받아 둔다. 받지 못하면 글자 아이콘으로 찍힌다.
+private func prefetchedIcons(_ hosts: [String]) async -> SiteIconLoader {
+    let store = SiteIcons(
+        directory: FileManager.default.temporaryDirectory.appendingPathComponent("site-icons-\(UUID().uuidString)"),
+        key: SymmetricKey(size: .bits256)
+    )
+    var found: [String: SiteIconArt] = [:]
+    for host in hosts {
+        if let icon = await store.icon(for: host) {
+            found[host] = SiteIconArt(image: icon.image, fullBleed: icon.fullBleed)
+        }
+    }
+    let icons = found
+    return SiteIconLoader(cached: { icons[$0] }, load: { icons[$0] })
 }
 #endif

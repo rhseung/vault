@@ -57,6 +57,7 @@ UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레�
 - Chromium 계열과 Firefox는 네이티브 메시징 호스트 `me.rhseung.vault`(`vault-native-host`)를 거친다. `vault browser install`이 설치된 브라우저마다 호스트 매니페스트를 쓴다. 확장 id는 매니페스트 공개 키로 고정한다(`extension/identity.json`, Firefox는 `vault@rhseung.me`).
 - Safari 확장은 앱 확장 핸들러(`BrowserBridge`)가 같은 일을 한다. 샌드박스 임시 예외로 `~/.vault` 소켓에만 닿는다.
 - 확장이 부를 수 있는 동작은 `vault-core`의 `wire::browser` 허용 목록 하나로 정한다. 호출자는 늘 사람으로 보내고, 잠금 해제 요청은 입력을 비워 앱이 Touch ID를 띄우게만 한다.
+- 폼 채우기는 데몬이 한다(`daemon.fill-candidates`, `daemon.fill`). 확장은 입력란 모양(폼 스냅숏과 같은 이름)만 보내고, 데몬이 `vault-autofill`로 분류하고 사이트 규칙을 적용해 항목을 고른 뒤 나뉜 칸과 드롭다운까지 계산한 값을 돌려준다. 주소가 저장된 항목은 그 사이트에서만, 닮은 도메인에서는 아무 로그인도 내지 않는다. 페이지 주소는 메시지 내용이 아니라 브라우저가 알려 준 보낸 쪽 주소를 쓴다.
 
 **폼 분류 파이프라인**(`vault-autofill`): 사이트마다 다른 폼에 대응하려고 판단을 층으로 나누고, 층마다 파일 하나로 끼울 수 있게 한다. 확장(WASM), 맥 유니버설 자동완성, iOS가 같은 코드를 쓴다.
 
@@ -73,7 +74,7 @@ UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레�
 - 회귀 테스트는 폼 스냅숏 하나가 파일 하나다(`crates/autofill/tests/forms/<이름>.json`: 칸 속성과 기대 종류, 값은 넣지 않는다). 사이트에서 안 되는 칸을 고칠 때는 스냅숏을 먼저 넣어 실패를 보이고, 사이트 파일이나 휴리스틱을 더해 통과시킨다. 다른 스냅숏이 깨지면 CI가 막는다.
 - 사이트 파일은 휴리스틱으로 일반화할 수 없는 경우에만 쓴다. 같은 모양이 두 사이트 이상에서 보이면 휴리스틱으로 올린다.
 
-**아이콘**: 사이트 파비콘은 기기가 사이트에서 직접 가져와(`/favicon.ico`, 웹 앱 매니페스트, `apple-touch-icon`) 암호화 캐시에 둔다. 외부 아이콘 서비스를 쓰면 금고의 도메인 목록이 그 서비스에 새기 때문이다.
+**아이콘**: 사이트 파비콘은 기기가 사이트에서 직접 가져와(`/favicon.ico`, 웹 앱 매니페스트, `apple-touch-icon`) 암호화 캐시에 둔다. 외부 아이콘 서비스를 쓰면 금고의 도메인 목록이 그 서비스에 새기 때문이다. 후보 고르기는 `vault-core`(`items/site_icon.rs`)가 하고, 받기는 VaultKit `SiteIcons`가 쿠키 없는 세션으로 https만 쓴다. 캐시는 이 기기 키체인 키(`ThisDeviceOnly`)로 ChaCha20-Poly1305 봉인하고 파일 이름은 같은 키의 HMAC이라, 캐시만 봐서는 어떤 사이트인지 알 수 없다. 실패한 사이트는 사흘, 받은 아이콘은 30일 뒤 다시 받는다.
 
 ## 3. 암호화 키 설계
 
