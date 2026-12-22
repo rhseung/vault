@@ -92,7 +92,7 @@ pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> 
             .filter_map(|(saved, mode)| service(saved, mode).map(|(s, m)| (s, m, saved.trim().to_owned())))
             .collect();
         services.sort();
-        services.dedup();
+        services.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
         let user = text(item, "username");
         let label = if user.is_empty() {
             item.title.clone()

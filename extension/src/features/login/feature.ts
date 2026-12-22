@@ -25,6 +25,8 @@ const LAST_FOR_MS = 10 * 60_000;
 
 const lastKey = (tab: number) => `login:last:${tab}`;
 const offerKey = (tab: number) => `login:offer:${tab}`;
+// 배너에 띄운 제안. 저장할 때 페이지가 보낸 값이 아니라 이것을 쓴다.
+const shownKey = (tab: number) => `login:shown:${tab}`;
 const identifierKey = (tab: number) => `login:identifier:${tab}`;
 
 async function sessionGet<T>(key: string): Promise<T | undefined> {
@@ -62,8 +64,11 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
       return reply.ok;
     }
     case "save": {
-      await browser.storage.session.remove(offerKey(tab));
-      const { offer } = request;
+      const offer = await sessionGet<Offer>(shownKey(tab));
+      await browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
+      if (offer === undefined) {
+        return undefined;
+      }
       // 배너는 로그인 뒤 넘어간 페이지에 뜨므로 로그인한 페이지 주소로 저장한다.
       const reply = await call("autofill.save-login", {
         url: offer.url,
@@ -75,9 +80,8 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
       return "ok" in reply ? reply.ok : undefined;
     }
     case "never": {
-      const stored = await browser.storage.session.get(offerKey(tab));
-      const offer = stored[offerKey(tab)] as Offer | undefined;
-      await browser.storage.session.remove(offerKey(tab));
+      const offer = await sessionGet<Offer>(shownKey(tab));
+      await browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
       const reply = await call("autofill.never-save", {
         host: offer?.host ?? new URL(url).hostname,
       });
@@ -116,7 +120,11 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
     case "pending": {
       const offer = await sessionGet<Offer>(offerKey(tab));
       await browser.storage.session.remove(offerKey(tab));
-      return offer;
+      if (offer === undefined) {
+        return undefined;
+      }
+      await browser.storage.session.set({ [shownKey(tab)]: offer });
+      return { ...offer, password: "" };
     }
     case "last": {
       const last = await sessionGet<LastFilled>(lastKey(tab));

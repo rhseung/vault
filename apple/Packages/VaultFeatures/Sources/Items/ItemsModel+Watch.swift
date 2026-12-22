@@ -30,7 +30,7 @@ extension ItemsModel {
     public func favoriteNetworks() -> [FavoriteNetwork] {
         favorites.filter { $0.type == "wifi" }.compactMap { item in
             guard let ssid = revealField("ssid", of: item.id), !ssid.isEmpty,
-                let password = revealField("password", of: item.id)
+                let password = wifiPassword(of: item.id, approved: false)
             else { return nil }
             let network = WiFiNetwork(
                 ssid: ssid,

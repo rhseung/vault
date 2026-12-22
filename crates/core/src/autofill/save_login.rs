@@ -10,7 +10,7 @@ use crate::items::structured::text;
 use crate::items::{create, edit};
 use crate::model::{ItemId, Secret, State};
 use crate::registry::{Change, Env, OpError};
-use crate::urls::Strength;
+use crate::urls::{self, Strength};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
@@ -54,6 +54,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         .max_by_key(|i| site::on_page(i, &input.url))
         .filter(|i| {
             site::on_page(i, &input.url) > Some(Strength::Domain)
+                || site::website_matches(i)
+                    .iter()
+                    .any(|(saved, _)| urls::same_host_ignoring_www(saved, &input.url))
                 || text(i, "password") == input.password.expose()
         });
     if let Some(item) = existing {
@@ -118,7 +121,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
 fn update(state: &State, id: &ItemId, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
     let item = state
         .item(id)
-        .filter(|i| i.in_use() && i.item_type == "login")
+        .filter(|i| i.in_use() && i.item_type == "login" && site::on_page(i, &input.url).is_some())
         .ok_or_else(|| OpError::NotFound(id.clone()))?;
     let mut fields = BTreeMap::from([("password".to_owned(), input.password)]);
     if text(item, "username").is_empty() && !input.username.is_empty() {
@@ -232,5 +235,22 @@ mod tests {
         );
         assert_eq!(lms.map(|o| o["created"].clone()), Some(json!(true)));
         assert_eq!(state.items().count(), 2);
+    }
+
+    #[test]
+    fn www_and_bare_host_are_the_same_login() {
+        let mut state = State::default();
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://instagram.com", "username": "octo", "password": "not-real-1" }),
+        );
+        let changed = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://www.instagram.com/accounts", "username": "octo", "password": "not-real-2" }),
+        );
+        assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
+        assert_eq!(state.items().count(), 1);
     }
 }

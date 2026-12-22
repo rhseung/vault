@@ -46,7 +46,7 @@ function save(offer: Offer) {
           : { itemTitle: offer.title })}
         onSave={() => {
           render(true);
-          void send({ action: "save", offer, title: name });
+          void send({ action: "save", title: name });
         }}
         onDismiss={() => panel.close()}
         onNever={() => void send({ action: "never" })}
