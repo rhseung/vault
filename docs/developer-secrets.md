@@ -428,7 +428,7 @@ paths = ["/v1/*"] # 비우면 전부
 
 ### 6.1 shell 플러그인
 
-"어떤 실행 파일에, 항목의 어떤 칸을, 어떤 환경 변수나 파일로 넘길지"를 적은 TOML 하나다. 내장 플러그인은 `catalog/plugins/<이름>.toml`에 있고(gh, glab, vercel, supabase, wrangler, aws, npm, cargo, stripe, flyctl, heroku, doctl, netlify, hcloud, sentry-cli, railway, pulumi, ngrok, terraform, twilio), 같은 형식으로 `~/.config/vault/plugins/<이름>.toml`에 두면 내장보다 먼저 쓴다.
+"어떤 실행 파일에, 항목의 어떤 칸을, 어떤 환경 변수나 파일로 넘길지"를 적은 TOML 하나다. 내장 플러그인은 `catalog/plugins/<이름>.toml`에 있고(gh, glab, vercel, supabase, wrangler, aws, npm, cargo, stripe, flyctl, heroku, doctl, netlify, hcloud, sentry-cli, railway, pulumi, ngrok, terraform, twilio, infisical, cf), 같은 형식으로 `~/.config/vault/plugins/<이름>.toml`에 두면 내장보다 먼저 쓴다.
 
 ```toml
 # catalog/plugins/aws.toml

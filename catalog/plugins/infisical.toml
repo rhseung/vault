@@ -1,0 +1,8 @@
+id = "infisical"
+name = "Infisical CLI"
+executable = "infisical"
+type = "api-token"
+
+[[env]]
+name = "INFISICAL_TOKEN"
+field = "token"
