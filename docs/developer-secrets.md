@@ -421,20 +421,36 @@ paths = ["/v1/*"] # 비우면 전부
 | ------------------------------- | -------------------------------------------- | ------------------------------------- | ------------------------------------------- |
 | provider (값을 어디서 가져오나) | `get`, `get_batch`, `put`, `encrypt`, `test` | `vault`(항목), `age`(sealed), `plain` | AWS Secrets Manager, Doppler, 회사 내부 API |
 | lease (단기 토큰 발급)          | `mint`, `renew`, `revoke`                    | `github-app`, `command`               | Cloudflare, Supabase, AWS STS               |
-| shell (CLI 도구 인증)           | TOML 선언                                    | `gh`, `npm`, `vercel`                 | 필요할 때 추가                              |
+| shell (CLI 도구 인증)           | TOML 선언                                    | 6.1의 20개                            | 필요할 때 추가                              |
 
 - Lua 런타임은 `mlua`. 헬퍼 모듈(`http`, `json`, `cmd`, `log`, `base64`)과 훅 구성은 fnox의 Lua provider를 참고한다.
 - 플러그인은 git 저장소(`owner/repo#tag`)나 로컬 경로로 설치하고, `vault.toml`의 `[plugins]`에 고정 버전을 적는다.
-- shell 플러그인은 "어떤 실행 파일에, 아이템의 어떤 필드를, 어떤 환경변수나 파일로 넘길지"를 적은 TOML 하나다. `vault plugin add gh` 후 `gh`를 치면 별칭이 `vault run -- gh`로 바꾼다.
+
+### 6.1 shell 플러그인
+
+"어떤 실행 파일에, 항목의 어떤 칸을, 어떤 환경 변수나 파일로 넘길지"를 적은 TOML 하나다. 내장 플러그인은 `catalog/plugins/<이름>.toml`에 있고(gh, glab, vercel, supabase, wrangler, aws, npm, cargo, stripe, flyctl, heroku, doctl, netlify, hcloud, sentry-cli, railway, pulumi, ngrok, terraform, twilio), 같은 형식으로 `~/.config/vault/plugins/<이름>.toml`에 두면 내장보다 먼저 쓴다.
 
 ```toml
-# ~/.config/vault/plugins/gh.toml
-executable = "gh"
-[[credential]]
-kind = "api-credential"
+# catalog/plugins/aws.toml
+id = "aws"
+name = "AWS CLI"
+executable = "aws"
+type = "api-token"
+
+[[env]]
+name = "AWS_ACCESS_KEY_ID"
+field = "access key id"
+label = { ko = "액세스 키 ID", en = "Access key ID" } # 타입에 없는 칸은 이 이름의 사용자 정의 칸
+
+[[env]]
+name = "AWS_SECRET_ACCESS_KEY"
 field = "token"
-env = "GH_TOKEN"
 ```
+
+- `vault plugin add aws --item vault://개인/AWS`가 `~/.config/vault/config.toml`의 `[plugins.aws]`에 항목을 적는다. 칸 하나만 다른 데서 가져오려면 `--env NAME=vault://...`.
+- `vault activate`가 설정된 도구를 셸 함수로 감싼다. `aws s3 ls`는 `vault plugin run aws -- s3 ls`가 되고, 값은 `vault run`과 같은 길(데몬의 `daemon.use`, grant, 출력 가리기)로 넘어간다.
+- 환경 변수로 토큰을 받지 않는 도구는 `[[file]]`로 임시 파일을 만든다. npm은 사용자 `~/.npmrc` 내용 뒤에 `//registry.npmjs.org/:_authToken=<값>` 줄을 붙인 0600 임시 파일을 `NPM_CONFIG_USERCONFIG`로 주고, 실행이 끝나면 지운다.
+- 플러그인은 칸 이름까지 미리 알 수 있어야 해서 `vault plugin list`가 타입과 필요한 사용자 정의 칸을 보여 준다.
 
 ## 7. 구현 순서
 

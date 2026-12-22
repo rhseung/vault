@@ -1,0 +1,8 @@
+id = "vercel"
+name = "Vercel CLI"
+executable = "vercel"
+type = "api-token"
+
+[[env]]
+name = "VERCEL_TOKEN"
+field = "token"

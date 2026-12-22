@@ -1,0 +1,8 @@
+id = "pulumi"
+name = "Pulumi"
+executable = "pulumi"
+type = "api-token"
+
+[[env]]
+name = "PULUMI_ACCESS_TOKEN"
+field = "token"

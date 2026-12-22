@@ -8,6 +8,7 @@ mod fill_kind;
 mod item_type;
 mod op;
 mod policy;
+mod shell_plugin;
 
 pub use address::{Address, AddressError};
 pub use approval::ApprovalRequest;
@@ -19,6 +20,7 @@ pub use fill_kind::FillKindSpec;
 pub use item_type::{FieldSpec, ItemTypeSpec, SectionSpec, Text};
 pub use op::{Access, Change, OpKind, OpSpec, Outcome, decode_input};
 pub use policy::AgentPolicy;
+pub use shell_plugin::{PluginEnvSpec, PluginFileSpec, ShellPluginSpec};
 
 pub use crate::model::Effect;
 
@@ -44,6 +46,14 @@ pub fn item_type(id: &str) -> Option<&'static ItemTypeSpec> {
 
 pub fn fill_kinds() -> &'static [FillKindSpec] {
     catalog::FILL_KINDS
+}
+
+pub fn shell_plugins() -> &'static [ShellPluginSpec] {
+    catalog::SHELL_PLUGINS
+}
+
+pub fn shell_plugin(id: &str) -> Option<&'static ShellPluginSpec> {
+    catalog::SHELL_PLUGINS.iter().find(|p| p.id == id)
 }
 
 #[cfg(test)]

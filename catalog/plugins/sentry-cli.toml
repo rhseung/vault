@@ -1,0 +1,8 @@
+id = "sentry-cli"
+name = "Sentry CLI"
+executable = "sentry-cli"
+type = "api-token"
+
+[[env]]
+name = "SENTRY_AUTH_TOKEN"
+field = "token"

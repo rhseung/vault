@@ -66,6 +66,37 @@ const CXF_TYPES: &[&str] = &[
 ];
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Plugin {
+    id: String,
+    name: String,
+    executable: String,
+    #[serde(rename = "type")]
+    item_type: String,
+    #[serde(default)]
+    env: Vec<PluginEnv>,
+    #[serde(default)]
+    file: Vec<PluginFile>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PluginEnv {
+    name: String,
+    field: String,
+    label: Option<Text>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PluginFile {
+    env: String,
+    field: String,
+    base: Option<String>,
+    template: String,
+}
+
+#[derive(Deserialize)]
 struct Keywords {
     ko: Vec<String>,
     en: Vec<String>,
@@ -79,7 +110,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let fill_kinds = fill_kinds(&catalog.join("fill-kinds"))?;
     let mut code = String::new();
     write_fill_kinds(&mut code, &fill_kinds)?;
-    write_item_types(&mut code, &catalog.join("item-types"), &fill_kinds)?;
+    let types = write_item_types(&mut code, &catalog.join("item-types"), &fill_kinds)?;
+    write_plugins(&mut code, &catalog.join("plugins"), &types)?;
     fs::write(out.join("catalog.rs"), code)?;
 
     fs::write(out.join("areas.rs"), areas(&manifest.join("src"))?)?;
@@ -141,7 +173,8 @@ fn write_item_types(
     code: &mut String,
     dir: &Path,
     fill_kinds: &BTreeMap<String, Keywords>,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<BTreeMap<String, BTreeSet<String>>, Box<dyn Error>> {
+    let mut types = BTreeMap::new();
     let mut seen = BTreeSet::new();
     writeln!(
         code,
@@ -228,6 +261,86 @@ fn write_item_types(
                 f.section,
                 f.label.ko,
                 f.label.en
+            )?;
+        }
+        writeln!(code, "        ],")?;
+        writeln!(code, "    }},")?;
+        types.insert(t.id.clone(), t.fields.iter().map(|f| f.id.clone()).collect());
+    }
+    writeln!(code, "];")?;
+    Ok(types)
+}
+
+fn text(t: Option<&Text>) -> String {
+    t.map_or_else(
+        || "None".to_owned(),
+        |t| format!("Some(crate::registry::Text {{ ko: {:?}, en: {:?} }})", t.ko, t.en),
+    )
+}
+
+fn write_plugins(
+    code: &mut String,
+    dir: &Path,
+    types: &BTreeMap<String, BTreeSet<String>>,
+) -> Result<(), Box<dyn Error>> {
+    writeln!(
+        code,
+        "pub static SHELL_PLUGINS: &[crate::registry::ShellPluginSpec] = &["
+    )?;
+    for file in toml_files(dir)? {
+        let p: Plugin = toml::from_str(&fs::read_to_string(&file)?)?;
+        if file.file_stem().and_then(|s| s.to_str()) != Some(p.id.as_str()) {
+            return Err(format!("{} must declare id = {:?}", file.display(), file.file_stem()).into());
+        }
+        let fields = types
+            .get(&p.item_type)
+            .ok_or_else(|| format!("plugin `{}`: unknown item type `{}`", p.id, p.item_type))?;
+        if p.env.is_empty() && p.file.is_empty() {
+            return Err(format!("plugin `{}` passes nothing", p.id).into());
+        }
+        for env in &p.env {
+            if !fields.contains(&env.field) && env.label.is_none() {
+                return Err(format!(
+                    "plugin `{}`: `{}` is not a field of `{}`; give it a label",
+                    p.id, env.field, p.item_type
+                )
+                .into());
+            }
+        }
+        for f in &p.file {
+            if !fields.contains(&f.field) {
+                return Err(format!(
+                    "plugin `{}`: `{}` is not a field of `{}`",
+                    p.id, f.field, p.item_type
+                )
+                .into());
+            }
+            if !f.template.contains("{value}") {
+                return Err(format!("plugin `{}`: file template has no {{value}}", p.id).into());
+            }
+        }
+        writeln!(
+            code,
+            "    crate::registry::ShellPluginSpec {{ id: {:?}, name: {:?}, executable: {:?}, item_type: {:?},",
+            p.id, p.name, p.executable, p.item_type
+        )?;
+        writeln!(code, "        env: &[")?;
+        for env in &p.env {
+            writeln!(
+                code,
+                "            crate::registry::PluginEnvSpec {{ name: {:?}, field: {:?}, label: {} }},",
+                env.name,
+                env.field,
+                text(env.label.as_ref())
+            )?;
+        }
+        writeln!(code, "        ],")?;
+        writeln!(code, "        files: &[")?;
+        for f in &p.file {
+            writeln!(
+                code,
+                "            crate::registry::PluginFileSpec {{ env: {:?}, field: {:?}, base: {:?}, template: {:?} }},",
+                f.env, f.field, f.base, f.template
             )?;
         }
         writeln!(code, "        ],")?;

@@ -1,0 +1,8 @@
+id = "railway"
+name = "Railway CLI"
+executable = "railway"
+type = "api-token"
+
+[[env]]
+name = "RAILWAY_API_TOKEN"
+field = "token"

@@ -1,0 +1,8 @@
+id = "wrangler"
+name = "Cloudflare Wrangler"
+executable = "wrangler"
+type = "api-token"
+
+[[env]]
+name = "CLOUDFLARE_API_TOKEN"
+field = "token"

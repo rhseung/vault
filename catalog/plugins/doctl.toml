@@ -1,0 +1,8 @@
+id = "doctl"
+name = "DigitalOcean CLI"
+executable = "doctl"
+type = "api-token"
+
+[[env]]
+name = "DIGITALOCEAN_ACCESS_TOKEN"
+field = "token"

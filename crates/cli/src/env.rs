@@ -342,6 +342,9 @@ pub fn activate(name: &str) -> Result<ExitCode, Failure> {
             script.push_str(&shell::wrap_agent(shell, &command));
         }
     }
+    for plugin in crate::plugin::installed() {
+        script.push_str(&shell::wrap_plugin(shell, &plugin.id, &plugin.executable));
+    }
     io::stdout().write_all(script.as_bytes()).map_err(Failure::Io)?;
     Ok(ExitCode::SUCCESS)
 }
