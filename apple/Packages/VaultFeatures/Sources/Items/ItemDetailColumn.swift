@@ -69,7 +69,7 @@ struct ItemDetailColumn: View {
                         .buttonStyle(.capsule())
                 }
                 if !staticRendering {
-                    ItemActionsMenu(model: model, trashed: detail.trashedMs != nil)
+                    ItemActionsMenu(model: model, trashed: detail.trashedMs != nil, login: detail.type == "login")
                 }
             }
         }
@@ -79,9 +79,16 @@ struct ItemDetailColumn: View {
 struct ItemActionsMenu: View {
     let model: ItemsModel
     let trashed: Bool
+    var login = false
 
     var body: some View {
         Menu {
+            #if os(macOS)
+            if login && !trashed {
+                Button("화면에서 QR 찾기") { model.findCodesOnScreen(for: model.selection) }
+                Divider()
+            }
+            #endif
             if trashed {
                 Button("복원") { model.restore() }
                 Button("영구 삭제", role: .destructive) { model.purge() }

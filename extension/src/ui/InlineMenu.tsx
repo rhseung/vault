@@ -1,5 +1,7 @@
 import { Button } from "./Button";
+import { GENERATED_TITLES, type GeneratedPassword } from "./Generated";
 import { Glyph } from "./Glyph";
+import { KeyIcon } from "./icons";
 import { ItemIcon } from "./List";
 
 export type MenuItem = {
@@ -13,7 +15,8 @@ export type MenuState =
   | { kind: "locked"; unlocking: boolean }
   | { kind: "lookalike"; imitates: string }
   | { kind: "items"; sure: MenuItem[]; maybe: MenuItem[] }
-  | { kind: "learn" };
+  | { kind: "learn" }
+  | { kind: "generate"; passwords: GeneratedPassword[] };
 
 type InlineMenuProps = {
   state: MenuState;
@@ -23,6 +26,7 @@ type InlineMenuProps = {
   onUnlock?: () => void;
   onIgnore?: () => void;
   onLearn?: (save: boolean) => void;
+  onGenerated?: (value: string) => void;
 };
 
 function Row({
@@ -71,6 +75,7 @@ export function InlineMenu({
   onUnlock,
   onIgnore,
   onLearn,
+  onGenerated,
 }: InlineMenuProps) {
   switch (state.kind) {
     case "locked":
@@ -119,6 +124,32 @@ export function InlineMenu({
               저장
             </Button>
           </div>
+        </div>
+      );
+    case "generate":
+      return (
+        <div className="vault-root inline-menu" role="listbox">
+          {state.passwords.map((password, index) => (
+            <button
+              key={password.kind}
+              type="button"
+              className="list-row inline-menu__row"
+              role="option"
+              aria-selected={index === active}
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseEnter={() => onHover?.(index)}
+              onClick={() => onGenerated?.(password.value)}
+            >
+              <span className="list-row__icon inline-menu__generate-icon" aria-hidden="true">
+                <KeyIcon />
+              </span>
+              <span className="list-row__text">
+                <span className="list-row__title">{GENERATED_TITLES[password.kind]}</span>
+                <span className="list-row__subtitle inline-menu__password">{password.value}</span>
+              </span>
+              {index === active ? <span className="inline-menu__key">↩</span> : null}
+            </button>
+          ))}
         </div>
       );
     case "items":

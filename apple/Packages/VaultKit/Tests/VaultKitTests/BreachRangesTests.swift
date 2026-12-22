@@ -22,3 +22,11 @@ private actor Seen {
 
     func add(_ request: URLRequest) { requests.append(request) }
 }
+
+@Test func listsBreachedSitesWithDomains() async {
+    let ranges = BreachRanges { _ in
+        Data(#"[{"Domain":"Example.test","BreachDate":"2024-05-01"},{"Domain":"","BreachDate":"2020-01-01"}]"#.utf8)
+    }
+    let sites = await ranges.siteBreaches()
+    #expect(sites == [SiteBreach(domain: "example.test", date: "2024-05-01")])
+}
