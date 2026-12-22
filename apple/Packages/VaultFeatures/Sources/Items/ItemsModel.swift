@@ -122,6 +122,7 @@ public final class ItemsModel {
     }
 
     public func lockDown() {
+        GeneratedHistory.clear()
         Self.removeOpenedFiles()
         revealed = [:]
         breachRanges = [:]
