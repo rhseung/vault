@@ -65,7 +65,7 @@ struct SecurityView: View {
 
     private func row(_ issue: HealthReport.Issue) -> some View {
         ListRow(issue.title.isEmpty ? "제목 없음" : issue.title, subtitle: model.summary(issue.item)?.subtitle) {
-            ItemIcon(type: issue.type, title: issue.title)
+            SiteItemIcon(type: issue.type, title: issue.title, website: model.summary(issue.item)?.website)
         } trailing: {
             HStack(spacing: Tokens.Space.grid * 2) {
                 Text(Self.status(issue))

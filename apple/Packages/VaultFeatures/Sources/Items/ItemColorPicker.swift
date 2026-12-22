@@ -24,7 +24,7 @@ struct ItemColorButton: View {
     }
 
     private func icon(_ color: String?) -> some View {
-        ItemIcon(type: detail.type, title: detail.title, color: color, size: .header)
+        SiteItemIcon(type: detail.type, title: detail.title, color: color, size: .header, website: detail.website)
     }
 }
 

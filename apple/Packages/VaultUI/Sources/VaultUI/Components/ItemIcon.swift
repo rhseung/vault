@@ -30,15 +30,20 @@ public struct ItemIcon: View {
     private enum Face {
         case letter(String)
         case symbol(String)
+        case image(Image)
     }
 
     private let face: Face
     private let color: String?
     private let size: Size
 
-    public init(type: String, title: String, color: String? = nil, size: Size = .list) {
+    public init(type: String, title: String, color: String? = nil, size: Size = .list, image: Image? = nil) {
         let letter = title.isEmpty ? "?" : String(title.prefix(1)).uppercased()
-        self.face = type == "login" ? .letter(letter) : .symbol(Self.systemImage(type))
+        if let image {
+            self.face = .image(image)
+        } else {
+            self.face = type == "login" ? .letter(letter) : .symbol(Self.systemImage(type))
+        }
         self.color = color
         self.size = size
     }
@@ -58,6 +63,26 @@ public struct ItemIcon: View {
 
     // 모양은 아이콘이 직접 그린다. 부르는 쪽이 따로 자르면 화면마다 반경이 달라진다.
     public var body: some View {
+        if case .image(let image) = face {
+            // 사이트 로고는 배경이 투명하거나 흰 경우가 많아 카드색 바탕에 얹고 가는 테두리로 칸을 지킨다.
+            image
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .padding(size.side * 0.12)
+                .frame(width: size.side, height: size.side)
+                .background(.token(Tokens.Colors.card), in: RoundedRectangle(cornerRadius: size.radius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: size.radius, style: .continuous)
+                        .strokeBorder(Color.token(Tokens.Colors.separator), lineWidth: 0.5)
+                )
+                .accessibilityHidden(true)
+        } else {
+            tile
+        }
+    }
+
+    private var tile: some View {
         Group {
             switch face {
             case .letter(let letter):
@@ -69,6 +94,8 @@ public struct ItemIcon: View {
             case .symbol(let name):
                 Image(systemName: name)
                     .font(.system(size: size.glyph, weight: .medium))
+            case .image:
+                EmptyView()
             }
         }
         .foregroundStyle(.token(swatch.glyph))

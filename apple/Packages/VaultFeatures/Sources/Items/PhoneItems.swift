@@ -137,7 +137,7 @@ struct PhoneItemRow: View {
 
     var body: some View {
         ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: selected) {
-            ItemIcon(type: item.type, title: item.title)
+            SiteItemIcon(type: item.type, title: item.title, color: item.color, website: item.website)
         } trailing: {
             if item.twoFactor {
                 if staticRendering {
@@ -238,7 +238,7 @@ struct PhoneCodeRow: View {
 
     var body: some View {
         ListRow(item.title, subtitle: item.subtitle) {
-            ItemIcon(type: item.type, title: item.title)
+            SiteItemIcon(type: item.type, title: item.title, color: item.color, website: item.website)
         } trailing: {
             if let code {
                 HStack(spacing: Tokens.Space.groupGap) {

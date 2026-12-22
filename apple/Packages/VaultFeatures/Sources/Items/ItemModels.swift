@@ -11,6 +11,7 @@ public struct ItemSummary: Decodable, Identifiable, Equatable, Sendable {
     public let twoFactor: Bool
     public let atRisk: Bool
     public let trashedMs: UInt64?
+    public var website: String? = nil
 }
 
 public struct ItemDetail: Decodable, Equatable, Sendable {
