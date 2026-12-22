@@ -13,8 +13,12 @@ type SavePanelProps = {
   itemTitle?: string;
   vault?: string;
   saving?: boolean;
+  update?: boolean;
+  name?: string;
+  onName?: (name: string) => void;
   onSave: () => void;
   onDismiss: () => void;
+  onNever?: () => void;
   onClose: () => void;
 };
 
@@ -37,12 +41,21 @@ export function SavePanel({
   itemTitle,
   vault = "개인",
   saving = false,
+  update = false,
+  name,
+  onName,
   onSave,
   onDismiss,
+  onNever,
   onClose,
 }: SavePanelProps) {
   const [shown, setShown] = useState(false);
-  const title = kind === "passkey" ? `${site} 패스키 저장` : `${site} 저장`;
+  const title =
+    kind === "passkey"
+      ? `${site} 패스키 저장`
+      : update
+        ? `${site} 비밀번호 업데이트`
+        : `${site} 저장`;
   return (
     <Panel
       title={title}
@@ -50,15 +63,32 @@ export function SavePanel({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onDismiss}>{kind === "passkey" ? "다른 곳에 저장" : "안 함"}</Button>
-          <Button kind="primary" disabled={saving} onClick={onSave}>
-            {kind === "passkey" ? <FingerprintIcon size={14} /> : null}
-            저장
-          </Button>
+          {onNever === undefined ? (
+            <Button onClick={onDismiss}>{kind === "passkey" ? "다른 곳에 저장" : "안 함"}</Button>
+          ) : (
+            <Button onClick={onNever}>이 사이트는 안 함</Button>
+          )}
+          <span className="panel__actions">
+            {onNever === undefined ? null : <Button onClick={onDismiss}>나중에</Button>}
+            <Button kind="primary" disabled={saving} onClick={onSave}>
+              {kind === "passkey" ? <FingerprintIcon size={14} /> : null}
+              {update ? "업데이트" : "저장"}
+            </Button>
+          </span>
         </>
       }
     >
       <div className="card">
+        {onName === undefined ? null : (
+          <FieldRow label="이름">
+            <input
+              className="field-row__input"
+              aria-label="이름"
+              value={name ?? ""}
+              onChange={(event) => onName(event.target.value)}
+            />
+          </FieldRow>
+        )}
         <FieldRow label="아이디">{user}</FieldRow>
         {password === undefined ? null : (
           <FieldRow

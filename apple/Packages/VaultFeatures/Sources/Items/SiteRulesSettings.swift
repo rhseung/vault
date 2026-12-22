@@ -14,10 +14,22 @@ struct SiteRuleEntry: Decodable, Identifiable, Equatable {
 }
 
 extension ItemsModel {
-    func siteRules() -> [SiteRuleEntry] {
-        struct Output: Decodable { let rules: [SiteRuleEntry] }
-        guard let result = try? personal.engine.run("autofill.rules", input: RulesInput()) else { return [] }
-        return (try? decoder.decode(Output.self, from: result.output).rules) ?? []
+    func siteRules() -> (rules: [SiteRuleEntry], neverSave: [String]) {
+        struct Output: Decodable {
+            let rules: [SiteRuleEntry]
+            let neverSave: [String]?
+        }
+        guard let result = try? personal.engine.run("autofill.rules", input: RulesInput()),
+            let output = try? decoder.decode(Output.self, from: result.output)
+        else { return ([], []) }
+        return (output.rules, output.neverSave ?? [])
+    }
+
+    func allowSaving(on host: String) {
+        perform {
+            let result = try personal.engine.run("autofill.never-save", input: NeverSaveInput(host: host, never: false))
+            personal.record(result.effects)
+        }
     }
 
     func forget(_ rule: SiteRuleEntry?, host: String) {
@@ -40,6 +52,11 @@ extension ItemsModel {
 
 private struct RulesInput: Encodable {}
 
+private struct NeverSaveInput: Encodable {
+    let host: String
+    let never: Bool
+}
+
 private struct ForgetInput: Encodable {
     let host: String
     let signature: String?
@@ -48,29 +65,55 @@ private struct ForgetInput: Encodable {
 public struct SiteRulesSettings: View {
     private let model: ItemsModel
     @State private var rules: [SiteRuleEntry] = []
+    @State private var neverSave: [String] = []
 
     public init(model: ItemsModel) {
         self.model = model
     }
 
     public var body: some View {
-        SiteRulesList(rules: rules, target: model.ruleTarget) { rule, host in
-            model.forget(rule, host: host)
-            rules = model.siteRules()
-        }
-        .task { rules = model.siteRules() }
+        SiteRulesList(
+            rules: rules,
+            neverSave: neverSave,
+            target: model.ruleTarget,
+            forget: { rule, host in
+                model.forget(rule, host: host)
+                reload()
+            },
+            allowSaving: { host in
+                model.allowSaving(on: host)
+                reload()
+            }
+        )
+        .task { reload() }
+    }
+
+    private func reload() {
+        (rules, neverSave) = model.siteRules()
     }
 }
 
 struct SiteRulesList: View {
     let rules: [SiteRuleEntry]
+    var neverSave: [String] = []
     let target: (SiteRuleEntry) -> String
     let forget: (SiteRuleEntry?, String) -> Void
+    var allowSaving: (String) -> Void = { _ in }
 
     var body: some View {
         let hosts = Dictionary(grouping: rules, by: \.host).sorted { $0.key < $1.key }
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
+                if !neverSave.isEmpty {
+                    FieldGroup("저장 안 하는 사이트") {
+                        ForEach(neverSave, id: \.self) { host in
+                            FieldRow("사이트", text: host) {
+                                Button("다시 묻기") { allowSaving(host) }
+                                    .buttonStyle(.capsule(.plain))
+                            }
+                        }
+                    }
+                }
                 if hosts.isEmpty {
                     FieldGroup {
                         FieldRow("배운 칸", text: "없음") {}

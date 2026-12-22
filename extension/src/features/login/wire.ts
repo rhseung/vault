@@ -6,8 +6,9 @@ export { FILL } from "../../platform/messages";
 export type LoginRequest =
   | { action: "accounts" }
   | { action: "fill"; item: string; want: "login" | "code" }
-  | { action: "save"; username: string; password: string }
-  | { action: "offer"; username: string; password: string }
+  | { action: "save"; offer: Offer; title: string }
+  | { action: "offer"; username: string; password: string; newPassword?: string }
+  | { action: "never" }
   | { action: "pending" }
   | { action: "last" };
 
@@ -19,7 +20,14 @@ export type Filled = {
   remaining_seconds?: number;
   period?: number;
 };
-export type Offer = { host: string; username: string; password: string };
+export type Offer = {
+  host: string;
+  username: string;
+  password: string;
+  kind: "new" | "update" | "finish";
+  item?: string;
+  title: string;
+};
 export type LastFilled = { item: string; title: string; host: string; at: number };
 
 export const ask = <T>(request: LoginRequest) =>

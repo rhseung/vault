@@ -23,6 +23,9 @@ function accounts(site: string, list: SiteAccount[], fill: (item: string) => Pro
 
 function save(offer: Offer) {
   const panel = mountPanel();
+  let name = offer.title;
+  const send = (request: object) =>
+    browser.runtime.sendMessage({ kind: LOGIN, request }).finally(() => panel.close());
   const render = (saving: boolean) =>
     panel.render(
       <SavePanel
@@ -31,16 +34,22 @@ function save(offer: Offer) {
         user={offer.username}
         password={offer.password}
         saving={saving}
+        update={offer.kind !== "new"}
+        {...(offer.kind === "new"
+          ? {
+              name,
+              onName: (value: string) => {
+                name = value;
+                render(saving);
+              },
+            }
+          : { itemTitle: offer.title })}
         onSave={() => {
           render(true);
-          void browser.runtime
-            .sendMessage({
-              kind: LOGIN,
-              request: { action: "save", username: offer.username, password: offer.password },
-            })
-            .finally(() => panel.close());
+          void send({ action: "save", offer, title: name });
         }}
         onDismiss={() => panel.close()}
+        onNever={() => void send({ action: "never" })}
         onClose={() => panel.close()}
       />,
     );
