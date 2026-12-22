@@ -33,6 +33,7 @@ pub fn drafts(accounts: &[Value]) -> (Vec<Draft>, Vec<SkippedItem>) {
                     for leftover in imported.leftovers {
                         draft.add(&leftover.label, leftover.value.expose(), true);
                     }
+                    draft.urls.extend(imported.urls);
                     draft.tags = strings(item.get("tags"));
                     if let Some(tags) = item
                         .get("id")

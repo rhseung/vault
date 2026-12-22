@@ -1,6 +1,7 @@
 /* cargo xtask gen이 catalog/design/tokens.toml에서 만든다. 손으로 고치지 않는다. */
 
-:root {
+:root,
+:host {
   --color-accent: #1F7A63;
   --color-accent-icon: #1F8A6B;
   --color-accent-soft: #1F7A631A;
@@ -120,7 +121,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root,
+  :host {
     --color-accent: #3FC49A;
     --color-accent-icon: #3FC49A;
     --color-accent-soft: #3FC49A24;
