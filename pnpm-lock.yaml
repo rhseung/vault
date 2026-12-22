@@ -215,16 +215,26 @@ importers:
         version: 19.3.0(@types/react@19.3.4)
       '@wxt-dev/module-react':
         specifier: ^1.2.2
-        version: 1.2.2(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))(wxt@0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)))
+        version: 1.2.2(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))(wxt@0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0)))
       wxt:
         specifier: ^0.21.5
-        version: 0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))
+        version: 0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))
 
   sdk/typescript:
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.5
+
+  site:
+    dependencies:
+      '@noble/ciphers':
+        specifier: 2.5.0
+        version: 2.5.0
+    devDependencies:
+      vite:
+        specifier: ^8.4.5
+        version: 8.4.5(@types/node@24.19.5)(jiti@2.7.0)
 
 packages:
 
@@ -276,6 +286,10 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@noble/ciphers@2.5.0':
+    resolution: {integrity: sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==}
+    engines: {node: '>= 20.19.0'}
 
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
@@ -1352,8 +1366,8 @@ packages:
       webpack:
         optional: true
 
-  vite@8.4.4:
-    resolution: {integrity: sha512-UTXAyqEBRcwJNo562rfFirbxBDHRJg7RbYGBdSDsBp+UyZQqc3aOX39Mi0ga4gPT8T0/9w8lMTaDC/RTaJO+RQ==}
+  vite@8.4.5:
+    resolution: {integrity: sha512-D1pBGmAqvuYEVw9z3VK+O6fJfBwr5/C8DFo7oTls79y0gf3lLyXI1zGn8T1mQMenZtdcSPtsB6ag0VsX3sLAhA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -1478,6 +1492,8 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@noble/ciphers@2.5.0': {}
 
   '@oxc-project/types@0.163.0': {}
 
@@ -1725,10 +1741,10 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))':
+  '@vitejs/plugin-react@6.3.1(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))':
     dependencies:
       '@rolldown/pluginutils': 1.1.2
-      vite: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
+      vite: 8.4.5(@types/node@24.19.5)(jiti@2.7.0)
 
   '@webext-core/fake-browser@2.0.2':
     dependencies:
@@ -1743,11 +1759,11 @@ snapshots:
     dependencies:
       '@types/har-format': 1.2.16
 
-  '@wxt-dev/module-react@1.2.2(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))(wxt@0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)))':
+  '@wxt-dev/module-react@1.2.2(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))(wxt@0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0)))':
     dependencies:
-      '@vitejs/plugin-react': 6.3.1(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))
-      vite: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
-      wxt: 0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))
+      '@vitejs/plugin-react': 6.3.1(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))
+      vite: 8.4.5(@types/node@24.19.5)(jiti@2.7.0)
+      wxt: 0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))
     transitivePeerDependencies:
       - '@rolldown/plugin-babel'
       - babel-plugin-react-compiler
@@ -2224,7 +2240,7 @@ snapshots:
 
   undici-types@7.24.6: {}
 
-  unimport@6.5.0(rolldown@1.5.1)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)):
+  unimport@6.5.0(rolldown@1.5.1)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0)):
     dependencies:
       acorn: 8.19.2
       escape-string-regexp: 5.0.0
@@ -2238,7 +2254,7 @@ snapshots:
       scule: 1.3.0
       strip-literal: 4.0.0
       tinyglobby: 0.2.17
-      unplugin: 3.8.0(rolldown@1.5.1)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))
+      unplugin: 3.8.0(rolldown@1.5.1)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))
       unplugin-utils: 0.3.2
     optionalDependencies:
       rolldown: 1.5.1
@@ -2258,7 +2274,7 @@ snapshots:
       pathe: 2.0.3
       picomatch: 4.0.7
 
-  unplugin@3.8.0(rolldown@1.5.1)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)):
+  unplugin@3.8.0(rolldown@1.5.1)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0)):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@rolldown/pluginutils': 1.1.2
@@ -2266,9 +2282,9 @@ snapshots:
       webpack-virtual-modules: 0.6.2
     optionalDependencies:
       rolldown: 1.5.1
-      vite: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
+      vite: 8.4.5(@types/node@24.19.5)(jiti@2.7.0)
 
-  vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0):
+  vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -2289,7 +2305,7 @@ snapshots:
       string-width: 4.2.3
       strip-ansi: 6.0.1
 
-  wxt@0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)):
+  wxt@0.21.5(rolldown@1.5.1)(typescript@7.0.2)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0)):
     dependencies:
       '@1natsu/wait-element': 5.0.0
       '@aklinker1/rollup-plugin-visualizer': 5.12.0
@@ -2318,8 +2334,8 @@ snapshots:
       tiny-open: 1.3.0
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
-      unimport: 6.5.0(rolldown@1.5.1)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))
-      vite: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
+      unimport: 6.5.0(rolldown@1.5.1)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))
+      vite: 8.4.5(@types/node@24.19.5)(jiti@2.7.0)
     optionalDependencies:
       typescript: 7.0.2
     transitivePeerDependencies:

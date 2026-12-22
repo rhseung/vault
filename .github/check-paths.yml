@@ -17,6 +17,7 @@ rust:
   - &not-rust
     - "!apple/**"
     - "!extension/**"
+    - "!site/**"
     - "!.swift-format"
     - "!.swiftlint.yml"
     - "!.oxfmtrc.json"
@@ -39,6 +40,7 @@ apple:
   - "**"
   - *prose
   - "!extension/**"
+  - "!site/**"
   - "!.oxfmtrc.json"
   - "!.oxlintrc.json"
   - "!package.json"

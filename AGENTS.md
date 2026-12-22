@@ -87,6 +87,7 @@ extension/                      WXT + React
   src/generated/                cargo xtask gen 결과
   public/                       확장 아이콘(assets/brand 로고에서 만든 PNG)
 sdk/                            앱 코드용 resolve("vault://..."): swift/ typescript/ python/
+site/                           GitHub Pages 정적 페이지(일회용 공유 링크 열기)
 scripts/                        셸 스크립트
 docs/                           설계 문서. 레지스트리 규칙은 docs/registries.md
 assets/                         로고 원본

@@ -44,6 +44,7 @@ public final class ItemsModel {
     let personal: (engine: VaultEngine, record: @MainActor ([Data]) -> Void)
     var resolve: @MainActor (String) -> VaultBinding? = { _ in nil }
     let copier: @MainActor (String, Bool) -> Void
+    public var links: ShareLinks?
     let breaches: BreachRanges?
     let decoder: JSONDecoder = {
         let decoder = JSONDecoder()

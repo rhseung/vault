@@ -76,6 +76,7 @@ struct ItemDetailColumn: View {
 struct ItemActionsMenu: View {
     let model: ItemsModel
     let trashed: Bool
+    @State private var sharing = false
 
     var body: some View {
         Menu {
@@ -83,6 +84,9 @@ struct ItemActionsMenu: View {
                 Button("복원") { model.restore() }
                 Button("영구 삭제", role: .destructive) { model.purge() }
             } else {
+                if model.canShareLink {
+                    Button("공유 링크 만들기") { sharing = true }
+                }
                 Button("휴지통으로 옮기기", role: .destructive) { model.trash() }
             }
         } label: {
@@ -93,6 +97,9 @@ struct ItemActionsMenu: View {
         .menuIndicator(.hidden)
         .buttonStyle(.icon)
         .fixedSize()
+        .sheet(isPresented: $sharing) {
+            ShareLinkSheet(model: model, title: model.detail?.title ?? "") { sharing = false }
+        }
     }
 }
 

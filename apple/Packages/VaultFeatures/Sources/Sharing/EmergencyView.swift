@@ -253,6 +253,39 @@ struct GrantorRow: View {
     }
 }
 
+struct LinksGroup: View {
+    let links: ShareLinks
+    @State private var failed = false
+
+    var body: some View {
+        FieldGroup("공유 링크") {
+            ForEach(links.links) { link in
+                FieldRow(link.title) {
+                    Text(link.expires, format: .dateTime.month().day().hour().minute())
+                        .monospacedDigit()
+                } actions: {
+                    Button("지우기") {
+                        Task {
+                            do {
+                                try await links.revoke(link)
+                                failed = false
+                            } catch {
+                                failed = true
+                            }
+                        }
+                    }
+                    .buttonStyle(.capsule(.destructive))
+                }
+            }
+        }
+        if failed {
+            Text("링크를 지우지 못함")
+                .tokenFont(Tokens.Fonts.secondary)
+                .foregroundStyle(.token(Tokens.Colors.warning))
+        }
+    }
+}
+
 private struct ReleaseTime: View {
     let ms: UInt64
 

@@ -142,6 +142,7 @@ final class AppServices {
             device: SharedDevice.id(appGroup: appGroup),
             directory: directory
         )
+        items.links = shared.links
         shared.onChange = { vaults in
             let open = vaults.filter(\.isOpen).map { VaultChoice(id: $0.id, name: $0.name) }
             items.setVaults(open) { id in

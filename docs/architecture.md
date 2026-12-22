@@ -333,7 +333,12 @@ Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 �
 
 ### 6.6 일회용 공유 링크
 
-(추측) 암호문을 CloudKit 공개 DB에 무작위 ID로 올리고, 복호화 키는 URL 조각(`#` 뒤, 서버로 가지 않음)에 넣는다. 받는 사람은 정적 페이지(GitHub Pages)에서 CloudKit JS로 암호문을 받아 브라우저에서 푼다. 만료는 보낸 기기가 레코드를 지우는 방식이라 정확한 시각을 서버가 강제하지 못하고, 조회 수 제한도 강제할 수 없다. 구현 전에 CloudKit JS 공개 DB 읽기 조건을 확인한다.
+- 코어 동작 `item.share-link`(접근 `reveal`)가 항목의 필드를 JSON(`v`, `type`, `title`, `expires_ms`, `fields[]{label, lines, concealed}`)으로 묶어 봉인한다. 패스키, 파일, 참조, 복구 코드 묶음은 뺀다. 기간은 1시간에서 30일.
+- 봉인(`crypto/link.rs`): 호출자가 준 32바이트 난수에서 HKDF-SHA256으로 키, nonce, 레코드 ID(16바이트, 소문자 Base32)를 나눈다. 암호문은 `판(1) | nonce(24) | XChaCha20-Poly1305`, AAD는 `vault/v1/link | 0 | 레코드 ID`다. 금고 레코드의 Context AAD를 쓰지 않는 것은 웹 페이지가 같은 형식을 풀어야 해서다.
+- 앱이 `ShareLink` 레코드(`sealed`, `expiresAt`)를 CloudKit 공개 DB에 레코드 ID 이름으로 올린다. 링크는 `https://rhseung.github.io/vault/s/#<레코드 ID>.<Base64url 키>`이고, 키는 `#` 뒤에만 있어 서버로 가지 않는다. 앱은 링크를 만든 순간 한 번만 보여 주고, 레코드 ID와 만료 시각만 남긴다.
+- 웹 페이지(`site/`)는 CloudKit 웹 서비스 `records/lookup`을 API 토큰만으로 부른다(공개 DB 읽기는 로그인이 필요 없다). Bytes 값은 Base64로 온다. `@noble/ciphers`로 풀고, `expires_ms`가 지났으면 보이지 않는다.
+- 서버가 만료를 강제하지 못한다. 만든 기기가 잠금을 풀 때마다 지난 링크의 레코드를 지우고, 사용자가 설정 "공유" 탭에서 먼저 지울 수도 있다. 조회 수 제한은 없다.
+- 배포: `.github/workflows/pages.yml`이 main에서 `site/`를 빌드해 Pages에 올린다. API 토큰은 저장소 변수 `CLOUDKIT_API_TOKEN`(CloudKit Dashboard에서 만들고 허용 출처를 `https://rhseung.github.io`로 묶는다).
 
 ## 7. Apple 플랫폼
 

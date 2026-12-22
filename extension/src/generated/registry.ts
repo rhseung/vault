@@ -314,6 +314,12 @@ export const OPS = [
     "summary": "Split text recognized in a card or ID photo into item fields"
   },
   {
+    "access": "reveal",
+    "id": "item.share-link",
+    "kind": "query",
+    "summary": "Seal an item for a link that expires"
+  },
+  {
     "access": "write",
     "id": "item.trash",
     "kind": "action",

@@ -111,6 +111,9 @@ public struct SharingView: View {
             }
             if let model {
                 EmergencyView(model: model.emergency)
+                if !model.links.links.isEmpty {
+                    LinksGroup(links: model.links)
+                }
             }
         }
         .padding(Tokens.Space.sectionGap)

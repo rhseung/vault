@@ -77,6 +77,7 @@ public final class SharedVaults {
     private var syncs: [String: VaultSync] = [:]
     private let pins: SenderPins
     public let emergency: EmergencyAccess
+    public let links: ShareLinks
 
     public init(personal: VaultEngine, session: VaultSession, container: CKContainer, device: String, directory: URL) {
         self.personal = personal
@@ -87,6 +88,7 @@ public final class SharedVaults {
         pins = SenderPins(file: directory.appending(path: "shared-senders.plist"))
         emergency = EmergencyAccess(personal: personal, container: container, directory: directory)
         emergency.shared = self
+        links = ShareLinks(container: container, directory: directory)
     }
 
     public func engine(for vault: String) -> VaultEngine? {
@@ -116,6 +118,7 @@ public final class SharedVaults {
             try await acceptKnownSenders()
             await refresh()
             await emergency.refresh()
+            await links.sweep()
             failure = nil
         } catch {
             log.error("discover failed: \(String(describing: error), privacy: .public)")

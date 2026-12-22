@@ -47,10 +47,11 @@ pub enum RecordType {
     EmergencyRequest,
     EmergencyDenial,
     EmergencyRelease,
+    ShareLink,
 }
 
 impl RecordType {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::KeyBundle,
         Self::RecoverySlot,
         Self::Account,
@@ -66,6 +67,7 @@ impl RecordType {
         Self::EmergencyRequest,
         Self::EmergencyDenial,
         Self::EmergencyRelease,
+        Self::ShareLink,
     ];
 
     pub fn name(self) -> &'static str {
@@ -85,6 +87,7 @@ impl RecordType {
             Self::EmergencyRequest => "EmergencyRequest",
             Self::EmergencyDenial => "EmergencyDenial",
             Self::EmergencyRelease => "EmergencyRelease",
+            Self::ShareLink => "ShareLink",
         }
     }
 
@@ -101,6 +104,7 @@ impl RecordType {
             Self::EmergencyRequest => EMERGENCY_REQUEST,
             Self::EmergencyDenial => EMERGENCY_DENIAL,
             Self::EmergencyRelease => EMERGENCY_RELEASE,
+            Self::ShareLink => SHARE_LINK,
         }
     }
 }
@@ -124,6 +128,11 @@ const EMERGENCY_DENIAL: &[RecordField] = &[
 const EMERGENCY_RELEASE: &[RecordField] = &[
     field("releasedAt", FieldType::Int),
     field("shareURL", FieldType::Bytes),
+];
+// 공개 DB에 올리는 링크 암호문. 키는 링크에만 있다.
+const SHARE_LINK: &[RecordField] = &[
+    field("sealed", FieldType::Bytes),
+    field("expiresAt", FieldType::Int),
 ];
 const SEALED: &[RecordField] = &[field("layout", FieldType::Int), field("sealed", FieldType::Bytes)];
 // 맥이 봉인한 요청을 올리고, 아이폰·워치가 같은 레코드의 answer에 기기 키로 서명한 답(JSON)을 쓴다.
@@ -360,7 +369,7 @@ mod tests {
     #[test]
     fn names_zones_and_types() {
         assert_eq!(zone_name("abc"), "vault-abc");
-        assert_eq!(RecordType::ALL.map(RecordType::name).len(), 15);
+        assert_eq!(RecordType::ALL.map(RecordType::name).len(), 16);
         assert!(RecordType::ALL.iter().all(|t| !t.fields().is_empty()));
     }
 }

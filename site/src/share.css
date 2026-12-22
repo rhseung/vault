@@ -1,0 +1,80 @@
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+main {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 48px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.share-title {
+  margin: 0;
+  font-size: var(--font-title-size);
+  font-weight: 700;
+}
+
+.share-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.share-card > * + * {
+  border-top: 1px solid var(--color-separator);
+}
+
+.share-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.share-row[data-copied="true"] .share-label {
+  color: var(--color-accent-text);
+}
+
+.share-label {
+  font-size: var(--font-label-size);
+  color: var(--color-text-tertiary);
+}
+
+.share-value {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-variant-numeric: tabular-nums;
+}
+
+.share-masked {
+  color: var(--color-text-secondary);
+}
+
+.share-concealed {
+  display: flex;
+  align-items: center;
+}
+
+.share-concealed > .share-row {
+  flex: 1;
+}
+
+.share-toggle {
+  margin-right: 14px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--color-fill);
+  font-size: var(--font-label-size);
+}
+
+.share-expiry,
+.share-problem {
+  margin: 0;
+  color: var(--color-text-secondary);
+}

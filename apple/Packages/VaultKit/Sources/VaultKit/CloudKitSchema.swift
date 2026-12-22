@@ -20,6 +20,7 @@ public enum CloudKitSchema {
         case emergencyRequest = "EmergencyRequest"
         case emergencyDenial = "EmergencyDenial"
         case emergencyRelease = "EmergencyRelease"
+        case shareLink = "ShareLink"
 
         public var fields: [String] {
             switch self {
@@ -34,6 +35,7 @@ public enum CloudKitSchema {
             case .emergencyRequest: ["requestedAt", "signature"]
             case .emergencyDenial: ["deniedAt", "signature"]
             case .emergencyRelease: ["releasedAt", "shareURL"]
+            case .shareLink: ["sealed", "expiresAt"]
             }
         }
     }
