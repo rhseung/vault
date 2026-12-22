@@ -46,10 +46,16 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     // 같은 아이디의 항목이 있으면 비밀번호만 바꾼다. 옛 비밀번호는 필드 기록에 남는다.
     // 도메인만 같은 항목(portal.univ.ac.kr과 lms.univ.ac.kr)은 비밀번호가 다를 수 있어 덮지 않고 새로 만든다.
     // 저장 제안은 로그인 다음 페이지에서 오므로 "주소 전체"나 "제안 안 함" 항목도 호스트가 같으면 후보로 본다.
+    // 저장한 호스트의 하위 도메인 페이지(naver.com 항목, nid.naver.com 로그인)도 같은 사이트로 보되 같은 호스트보다 뒤에 고른다.
     let same_host = |i: &Item| {
         site::website_matches(i)
             .iter()
             .any(|(saved, _)| urls::same_host_ignoring_www(saved, &input.url))
+    };
+    let under_host = |i: &Item| {
+        site::website_matches(i)
+            .iter()
+            .any(|(saved, _)| urls::page_under_saved_host(saved, &input.url))
     };
     let existing = state
         .items()
@@ -59,9 +65,10 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
             let strength = site::on_page(i, &input.url);
             strength > Some(Strength::Domain)
                 || same_host(i)
+                || under_host(i)
                 || (strength.is_some() && text(i, "password") == input.password.expose())
         })
-        .max_by_key(|i| (site::on_page(i, &input.url), same_host(i)));
+        .max_by_key(|i| (site::on_page(i, &input.url), same_host(i), under_host(i)));
     if let Some(item) = existing {
         if text(item, "password") == input.password.expose() {
             return Ok(Change {
@@ -272,5 +279,22 @@ mod tests {
             );
             assert_eq!(state.items().count(), 1, "{mode}");
         }
+    }
+
+    #[test]
+    fn a_subdomain_page_updates_the_parent_host_login() {
+        let mut state = State::default();
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://naver.com", "username": "octo", "password": "not-real-1" }),
+        );
+        let changed = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://nid.naver.com/login", "username": "octo", "password": "not-real-2" }),
+        );
+        assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
+        assert_eq!(state.items().count(), 1);
     }
 }
