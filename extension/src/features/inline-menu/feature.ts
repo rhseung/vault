@@ -212,6 +212,10 @@ async function focus(target: Control) {
     close();
     return;
   }
+  // 코드 승인을 기다리는 동안 다른 칸으로 옮겼으면 떠난 칸에 메뉴를 열지 않는다.
+  if (document.activeElement !== target) {
+    return;
+  }
   const sure: MenuItem[] = [];
   const maybe: MenuItem[] = [];
   for (const item of found.items) {
