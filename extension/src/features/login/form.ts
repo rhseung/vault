@@ -60,7 +60,8 @@ export function codeInput(root: ParentNode = document): HTMLInputElement | undef
 }
 
 // 사이트가 onclick으로 로그인을 거는 type="button"과 role="button"까지 버튼으로 본다.
-const BUTTONS = 'button, input[type="submit"], input[type="button"], [role="button"]';
+const BUTTONS =
+  'button, input[type="submit"], input[type="button"], input[type="image"], [role="button"], a[onclick], a[href^="javascript:"]';
 const LOGIN = /^(log ?in|sign ?in|로그인|로그인하기)$/i;
 const REVEAL = /show|hide|reveal|toggle|보기|숨기/i;
 
@@ -118,12 +119,11 @@ function looseButton(password: HTMLInputElement): HTMLElement | undefined {
 
 // 사이트가 버튼 클릭에 로그인을 걸어 두는 일이 많아 로그인 라벨 버튼을 누른다. 하나뿐인 버튼이라도 라벨이 맞아야 한다
 // (가입, 해지 폼도 칸 둘에 버튼 하나다). 그 버튼이 비활성이면 캡차나 검증을 기다리는 것이라 건드리지 않고,
-// 버튼이 아예 없을 때는 비밀번호가 URL에 실리지 않는 POST 폼만 제출한다. 프레임워크가 넣은 값을 상태에 반영할 틈을 준다.
+// 프레임워크가 넣은 값을 상태에 반영할 틈을 준다.
 // 아이디 칸이 없고 앞 화면에서 받은 아이디도 없으면 로그인 폼이 아니라 재확인 폼일 수 있어 제출하지 않는다.
 export function submitAfterFill(password: HTMLInputElement, rememberedUser: boolean) {
   window.setTimeout(() => {
     const form = password.form;
-    const named = namedUsername(password) !== undefined;
     if (usernameInput(password) === undefined && !rememberedUser) {
       return;
     }
@@ -131,15 +131,18 @@ export function submitAfterFill(password: HTMLInputElement, rememberedUser: bool
       looseButton(password)?.click();
       return;
     }
-    const buttons = [...form.querySelectorAll<HTMLElement>(BUTTONS)].filter(shown);
+    // form="…"으로 이어진 폼 밖 버튼까지 본다. 라벨 버튼이 없으면 제출하지 않는다(버튼 없는 폼을 그냥 보내면 가입 폼일 수도 있다).
+    const outside =
+      form.id === ""
+        ? []
+        : [...document.querySelectorAll<HTMLElement>(`[form="${CSS.escape(form.id)}"]`)];
+    const buttons = [...form.querySelectorAll<HTMLElement>(BUTTONS), ...outside].filter(shown);
     // "확인", "계속" 같은 범용 라벨은 탈퇴, 결제 재확인, 가입 폼에도 있어 누르지 않는다.
     const chosen = buttons.find((b) => labelled(b, LOGIN));
     if (chosen !== undefined) {
       if ((chosen as HTMLButtonElement).disabled !== true) {
         chosen.click();
       }
-    } else if (buttons.length === 0 && form.method === "post" && named) {
-      form.requestSubmit();
     }
   }, 150);
 }
