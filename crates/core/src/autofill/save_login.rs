@@ -318,4 +318,31 @@ mod tests {
         assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
         assert_eq!(state.items().count(), 1);
     }
+
+    #[test]
+    fn an_exact_same_host_login_beats_a_parent_domain_login() {
+        let mut state = State::default();
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://example.com", "username": "octo", "password": "not-real-1" }),
+        );
+        let admin = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://admin.example.com/login", "username": "octo", "password": "not-real-2" }),
+        );
+        let id = admin.map_or_default(|o| o["item"].clone());
+        apply(
+            &mut state,
+            &crate::items::edit_field::SPEC,
+            json!({ "item": id, "field": "website", "value": "https://admin.example.com/login", "url_match": "exact" }),
+        );
+        let changed = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://admin.example.com/home", "username": "octo", "password": "not-real-3" }),
+        );
+        assert_eq!(changed.map(|o| o["item"].clone()), Some(id));
+    }
 }
