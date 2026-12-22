@@ -7,6 +7,7 @@ import UIKit
 import UserNotifications
 import VaultKit
 import VaultUI
+import WatchLink
 
 @main
 struct VaultApp: App {
@@ -18,6 +19,7 @@ struct VaultApp: App {
             PhoneRoot(model: services.model, session: services.session)
                 .modifier(PhoneApprovals(model: services.approvals))
                 .environment(\.sharingSettings, services.sharingSettings)
+                .modifier(PhoneWatchSync(services: services))
                 .onAppear { ShortcutInbox.shared.services = services }
         }
     }
@@ -32,6 +34,7 @@ final class PhoneServices {
     let session: VaultSession
     let approvals: RemoteApprovalsModel
     let shared: SharedVaults
+    let watch = PhoneWatchLink()
     private let syncBox = PhoneSyncBox()
 
     var sharingSettings: SettingsDestination {

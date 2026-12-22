@@ -1,0 +1,3 @@
+title = "Slack token"
+pattern = '\b(xox[abposr]-[A-Za-z0-9-]{10,})\b'
+keywords = ["xox"]

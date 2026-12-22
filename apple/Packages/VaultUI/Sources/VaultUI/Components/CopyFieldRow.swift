@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 
 public struct CopyFieldRow<Menu: View>: View {
@@ -90,3 +91,4 @@ private struct RowMenu<Menu: View>: ViewModifier {
         #endif
     }
 }
+#endif

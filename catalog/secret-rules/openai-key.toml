@@ -1,0 +1,5 @@
+title = "OpenAI API key"
+pattern = '\b(sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{40,})'
+keywords = ["sk-"]
+entropy = 3.5
+mixed = true
