@@ -4,7 +4,13 @@ import type { OpId } from "../generated/registry";
 
 export const NATIVE_HOST = identity.host;
 
-type HostOp = "host.ping" | "daemon.status" | "daemon.unlock" | "daemon.lock";
+type HostOp =
+  | "host.ping"
+  | "daemon.status"
+  | "daemon.unlock"
+  | "daemon.lock"
+  | "daemon.fill-candidates"
+  | "daemon.fill";
 
 export type Response =
   | { ok: unknown }

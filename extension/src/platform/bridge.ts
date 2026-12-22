@@ -1,0 +1,115 @@
+import { call, type Response } from "./native";
+
+export type PageOption = { value: string; text: string };
+
+export type PageField = {
+  autocomplete?: string;
+  type?: string;
+  name?: string;
+  id?: string;
+  label?: string;
+  aria_label?: string;
+  placeholder?: string;
+  maxlength?: number;
+  class?: string;
+  readonly?: boolean;
+  options?: PageOption[];
+};
+
+export type Ask =
+  | { kind: "candidates"; fields: PageField[] }
+  | {
+      kind: "fill";
+      item: string;
+      fields: PageField[];
+      only?: number[];
+      chosen?: { index: number; field: string };
+    }
+  | { kind: "code"; fields: PageField[]; index: number }
+  | { kind: "learn"; signature: string; item: string; field: string }
+  | { kind: "ignore"; signature: string }
+  | { kind: "unlock" };
+
+export type Reply = Response | { error: { code: "no-host" | "no-login"; message: string } };
+
+const CODE_WINDOW_MS = 5 * 60 * 1000;
+
+export async function ask(message: Ask): Promise<Reply> {
+  return (await browser.runtime.sendMessage({ vault: message })) as Reply;
+}
+
+function host(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+async function relay(op: Parameters<typeof call>[0], input: unknown): Promise<Reply> {
+  try {
+    return await call(op, input);
+  } catch {
+    return { error: { code: "no-host", message: "Vault is not connected" } };
+  }
+}
+
+// 로그인한 탭에서 곧 코드 칸이 나오면 같은 항목의 일회용 코드를 넣는다.
+const lastLogin = new Map<number, { item: string; at: number }>();
+
+// 페이지 주소는 메시지 내용이 아니라 브라우저가 알려 준 보낸 쪽 주소를 쓴다. 다른 사이트 항목을 꺼내 가지 못하게 한다.
+export function serve() {
+  browser.tabs.onRemoved.addListener((tab) => lastLogin.delete(tab));
+  browser.runtime.onMessage.addListener((message: unknown, sender) => {
+    const request = (message as { vault?: Ask } | undefined)?.vault;
+    const page = sender.url;
+    if (request === undefined || page === undefined || sender.id !== browser.runtime.id) {
+      return undefined;
+    }
+    return answer(request, page, sender.tab?.id);
+  });
+}
+
+async function answer(message: Ask, page: string, tab: number | undefined): Promise<Reply> {
+  switch (message.kind) {
+    case "candidates":
+      return relay("daemon.fill-candidates", { page, fields: message.fields });
+    case "fill": {
+      const reply = await relay("daemon.fill", {
+        page,
+        item: message.item,
+        fields: message.fields,
+        ...(message.only === undefined ? {} : { only: message.only }),
+        ...(message.chosen === undefined ? {} : { chosen: message.chosen }),
+      });
+      if (tab !== undefined && "ok" in reply) {
+        lastLogin.set(tab, { item: message.item, at: Date.now() });
+      }
+      return reply;
+    }
+    case "code": {
+      const login = tab === undefined ? undefined : lastLogin.get(tab);
+      if (login === undefined || Date.now() - login.at > CODE_WINDOW_MS) {
+        return { error: { code: "no-login", message: "no recent login in this tab" } };
+      }
+      return relay("daemon.fill", {
+        page,
+        item: login.item,
+        fields: message.fields,
+        only: [message.index],
+      });
+    }
+    case "learn":
+      return relay("autofill.learn", {
+        host: host(page),
+        signature: message.signature,
+        fill: "field",
+        item: message.item,
+        field: message.field,
+      });
+    case "ignore":
+      return relay("autofill.ignore", { host: host(page), signature: message.signature });
+    case "unlock":
+      return relay("daemon.unlock", {});
+  }
+}

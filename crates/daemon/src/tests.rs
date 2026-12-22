@@ -687,6 +687,170 @@ fn a_phone_answer_counts_only_with_the_phone_signature() -> TestResult {
     Ok(())
 }
 
+fn seeded(daemon: &mut Daemon, fixture: &Fixture) {
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let items = [
+        json!({ "type": "login", "title": "GitHub", "fields": {
+            "username": "octo", "password": "fake-pass-1", "website": "https://github.com",
+            "otp": "otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP&issuer=GitHub" } }),
+        json!({ "type": "login", "title": "Other", "fields": {
+            "username": "someone", "password": "fake-pass-2", "website": "example.org" } }),
+        json!({ "type": "card", "title": "Test Card", "fields": { "number": "4111111111111111" } }),
+    ];
+    for (i, item) in items.into_iter().enumerate() {
+        ok(daemon.handle(
+            request("item.create", item),
+            2,
+            [u8::try_from(i).unwrap_or(0) + 1; 16],
+        ));
+    }
+}
+
+#[test]
+fn fill_offers_only_items_for_the_page() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    seeded(&mut daemon, &fixture);
+    let page = "https://github.com/login";
+    let fields = json!([
+        { "autocomplete": "username", "type": "text" },
+        { "autocomplete": "current-password", "type": "password" },
+        { "autocomplete": "one-time-code", "type": "text" },
+    ]);
+    let found = ok(daemon.handle(
+        request(
+            "daemon.fill-candidates",
+            json!({ "page": page, "fields": fields }),
+        ),
+        3,
+        [0; 16],
+    ));
+    let titles: Vec<&str> = found["items"]
+        .as_array()
+        .map_or_default(|a| a.iter().filter_map(|i| i["title"].as_str()).collect());
+    assert_eq!(titles, ["GitHub"]);
+    assert!(!found.to_string().contains("fake-pass"));
+
+    let id = found["items"][0]["id"].as_str().unwrap_or_default().to_owned();
+    let filled = ok(daemon.handle(
+        request(
+            "daemon.fill",
+            json!({ "page": page, "item": id, "fields": fields }),
+        ),
+        4_000,
+        [0; 16],
+    ));
+    let values: Vec<&str> = filled["values"]
+        .as_array()
+        .map_or_default(|a| a.iter().filter_map(|v| v["text"].as_str()).collect());
+    assert_eq!(values[..2], ["octo", "fake-pass-1"]);
+    assert_eq!(values[2].len(), 6);
+
+    let elsewhere = daemon.handle(
+        request(
+            "daemon.fill",
+            json!({ "page": "https://github.com.evil.example", "item": id, "fields": fields }),
+        ),
+        5_000,
+        [0; 16],
+    );
+    assert!(matches!(
+        elsewhere,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    Ok(())
+}
+
+#[test]
+fn fill_refuses_lookalike_domains_and_agents() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    seeded(&mut daemon, &fixture);
+    let found = ok(daemon.handle(
+        request(
+            "daemon.fill-candidates",
+            json!({ "page": "https://githuh.com/login", "fields": [{ "type": "password" }] }),
+        ),
+        3,
+        [0; 16],
+    ));
+    assert_eq!(found["lookalike"], "github.com");
+    assert_eq!(found["items"], json!([]));
+
+    let card = ok(daemon.handle(
+        request(
+            "daemon.fill-candidates",
+            json!({ "page": "https://shop.example", "fields": [{ "autocomplete": "cc-number" }] }),
+        ),
+        3,
+        [0; 16],
+    ));
+    assert_eq!(card["items"][0]["title"], "Test Card");
+
+    let agent = daemon.handle(
+        as_agent(
+            "daemon.fill-candidates",
+            json!({ "page": "https://shop.example", "fields": [] }),
+        ),
+        3,
+        [0; 16],
+    );
+    assert!(matches!(
+        agent,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    Ok(())
+}
+
+#[test]
+fn fill_splits_a_phone_number_across_korean_boxes() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
+    let created = ok(daemon.handle(
+        request(
+            "item.create",
+            json!({ "type": "identity", "title": "Me", "fields": { "phone": "010-1234-5678" } }),
+        ),
+        2,
+        [9; 16],
+    ));
+    let fields = json!([
+        { "type": "select-one", "name": "hp1", "label": "휴대폰 번호",
+          "options": [{ "value": "", "text": "선택" }, { "value": "010", "text": "010" }, { "value": "011", "text": "011" }] },
+        { "type": "text", "name": "hp2", "maxlength": 4 },
+        { "type": "text", "name": "hp3", "maxlength": 4 },
+    ]);
+    let page = "https://member.example.co.kr/join";
+    let found = ok(daemon.handle(
+        request(
+            "daemon.fill-candidates",
+            json!({ "page": page, "fields": fields }),
+        ),
+        3,
+        [0; 16],
+    ));
+    assert_eq!(found["items"][0]["title"], "Me");
+    let filled = ok(daemon.handle(
+        request(
+            "daemon.fill",
+            json!({ "page": page, "item": created["id"], "fields": fields }),
+        ),
+        4,
+        [0; 16],
+    ));
+    assert_eq!(filled["values"][0]["pick"], 1);
+    assert_eq!(filled["values"][1]["text"], "1234");
+    assert_eq!(filled["values"][2]["text"], "5678");
+    Ok(())
+}
+
 #[test]
 fn the_helper_reports_its_permissions_to_the_app() {
     let mut daemon = Daemon::new("test");
