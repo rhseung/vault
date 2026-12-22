@@ -43,8 +43,9 @@ import Testing
     let key = ItemsModel.favoritesFirstKey
     defer { UserDefaults.standard.removeObject(forKey: key) }
     let model = try seededModel()
-    let last = try #require(model.items.last)
+    let last = try #require(model.items.last { !$0.favorite })
     model.selection = last.id
+    #expect(!model.isFavorite)
     model.toggleFavorite()
     UserDefaults.standard.set(true, forKey: key)
     model.reload()
