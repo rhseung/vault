@@ -201,7 +201,7 @@ public final class EmergencyAccess {
         }
     }
 
-    static func nowMs() -> UInt64 {
+    nonisolated static func nowMs() -> UInt64 {
         UInt64(max(0, Date.now.timeIntervalSince1970 * 1000))
     }
 }
