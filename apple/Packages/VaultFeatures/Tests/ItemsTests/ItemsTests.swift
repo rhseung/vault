@@ -28,7 +28,11 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
                 "otp": "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP",
             ]
         ),
-        Create(type: "login", title: "AWS", fields: ["username": "root", "password": "fake-password-2"]),
+        Create(
+            type: "login",
+            title: "AWS",
+            fields: ["username": "root", "password": "fake-password-2", "website": "https://aws.amazon.com"]
+        ),
         Create(type: "login", title: "카카오", fields: ["username": "test@example.com", "password": "fake-password-3"]),
         Create(type: "database", title: "Supabase", fields: ["host": "db.example.test", "user": "postgres", "password": "fake"]),
         Create(type: "wifi", title: "GIST-5G", fields: ["ssid": "GIST-5G", "password": "fake-wifi", "security": "wpa3-personal"]),

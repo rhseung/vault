@@ -79,6 +79,11 @@ dark = "#382B3B"
 light = "#704A78"
 dark = "#DAB5E3"
 
+# 투명한 파비콘을 얹는 바탕. 파비콘은 흰 바탕을 기준으로 그려져 다크에서도 밝게 둔다.
+[color.site-icon-background]
+light = "#FFFFFF"
+dark = "#E9E7E2"
+
 [color.separator]
 light = "#E3E0D9"
 dark = "#383632"
