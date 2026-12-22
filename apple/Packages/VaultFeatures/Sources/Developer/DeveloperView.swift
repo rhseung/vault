@@ -2,7 +2,7 @@
 import SwiftUI
 import VaultUI
 
-// SSH 키와 에이전트, Git 서명, CLI와 에이전트 연결. 활성 grant와 감사 기록은 활동 기록 창에 있다.
+// 활성 grant와 감사 기록은 활동 기록 창에 있다.
 public struct DeveloperView: View {
     private let model: DeveloperModel
     private let staticRendering: Bool
@@ -36,6 +36,9 @@ public struct DeveloperView: View {
                 notice("Vault 잠김")
             } else {
                 keys
+            }
+            if !model.unavailable {
+                agents
             }
             FieldGroup("SSH 에이전트") {
                 CopyFieldRow("SSH_AUTH_SOCK", value: model.socketDisplay, copy: { model.copy(model.shellLine) })
@@ -71,6 +74,19 @@ public struct DeveloperView: View {
         }
     }
 
+    private var agents: some View {
+        FieldGroup("에이전트") {
+            if model.agents.isEmpty {
+                FieldRow("에이전트") {
+                    Text("없음").foregroundStyle(.token(Tokens.Colors.textSecondary))
+                }
+            }
+            ForEach(model.agents) { agent in
+                AgentRow(agent: agent, seen: model.seen(agent), active: agent.isActive(at: model.refreshedAt))
+            }
+        }
+    }
+
     private func notice(_ text: String) -> some View {
         Text(text)
             .tokenFont(Tokens.Fonts.bodyStrong)
@@ -100,6 +116,26 @@ struct SSHKeyRow: View {
             Button("Git 서명", action: copyGitSetup)
                 .buttonStyle(.capsule(.plain))
                 .help(DeveloperModel.gitSetup(key))
+        }
+    }
+}
+
+struct AgentRow: View {
+    let agent: ConnectedAgent
+    let seen: String
+    let active: Bool
+
+    var body: some View {
+        FieldRow(seen, highlighted: active) {
+            HStack(spacing: Tokens.Space.grid * 2) {
+                Text(agent.name)
+                    .tokenFont(Tokens.Fonts.bodyStrong)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(agent.lastOp)
+                    .tokenFont(Tokens.Fonts.code)
+                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                    .lineLimit(1)
+            }
         }
     }
 }

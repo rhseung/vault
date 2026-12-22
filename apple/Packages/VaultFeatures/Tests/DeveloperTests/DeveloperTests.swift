@@ -7,6 +7,17 @@ import VaultUI
 
 @testable import Developer
 
+private let testNow = Date(timeIntervalSince1970: 1_798_000_000)
+
+private func agentJSON(_ name: String, secondsAgo: Double, op: String) -> JSONValue {
+    .object([
+        "name": .string(name),
+        "last_ms": .number((testNow.timeIntervalSince1970 - secondsAgo) * 1000),
+        "calls": .number(3),
+        "last_op": .string(op),
+    ])
+}
+
 private let ed25519 = "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
 
 private let scratchZshrc = FileManager.default.temporaryDirectory.appendingPathComponent("vault-test-zshrc-\(UUID().uuidString)")
@@ -18,26 +29,40 @@ private func model(
     copied: @escaping @MainActor (String) -> Void = { _ in },
     ran: @escaping @MainActor (String) -> Void = { _ in }
 ) -> DeveloperModel {
-    DeveloperModel(agentSocket: "/tmp/vault-test/ssh-agent.sock", zshrc: zshrc, copier: copied, terminal: ran) { op, _ in
-        switch op {
-        case "daemon.status":
-            return .object(["locked": .bool(locked)])
-        case "daemon.ssh.keys":
-            return .object([
-                "keys": .array([
-                    .object([
-                        "item": .string("k1"),
-                        "title": .string("github-ed25519"),
-                        "key": .string(ed25519),
-                        "comment": .string("rhseung@mac"),
-                        "fingerprint": .string("SHA256:fake-fingerprint-for-tests"),
+    DeveloperModel(
+        agentSocket: "/tmp/vault-test/ssh-agent.sock",
+        zshrc: zshrc,
+        copier: copied,
+        terminal: ran,
+        clock: { testNow },
+        call: { op, _ in
+            switch op {
+            case "daemon.agents":
+                return .object([
+                    "agents": .array([
+                        agentJSON("claude-code", secondsAgo: 40, op: "daemon.use"),
+                        agentJSON("codex", secondsAgo: 3 * 60 * 60, op: "daemon.grant.list"),
                     ])
                 ])
-            ])
-        default:
-            return .object([:])
+            case "daemon.status":
+                return .object(["locked": .bool(locked)])
+            case "daemon.ssh.keys":
+                return .object([
+                    "keys": .array([
+                        .object([
+                            "item": .string("k1"),
+                            "title": .string("github-ed25519"),
+                            "key": .string(ed25519),
+                            "comment": .string("rhseung@mac"),
+                            "fingerprint": .string("SHA256:fake-fingerprint-for-tests"),
+                        ])
+                    ])
+                ])
+            default:
+                return .object([:])
+            }
         }
-    }
+    )
 }
 
 @MainActor
@@ -50,6 +75,17 @@ private func model(
     #expect(key.publicKeyLine == "ssh-ed25519 \(ed25519) rhseung@mac")
     developer.copy(DeveloperModel.gitSetup(key))
     #expect(copied == ["vault ssh git-setup github-ed25519"])
+}
+
+@MainActor
+@Test func agentsThatCalledLatelyCountAsConnected() throws {
+    let developer = model()
+    developer.refresh()
+    #expect(developer.agents.map(\.name) == ["claude-code", "codex"])
+    let recent = try #require(developer.agents.first)
+    let old = try #require(developer.agents.last)
+    #expect(developer.seen(recent) == "연결됨")
+    #expect(developer.seen(old) == "3시간 전")
 }
 
 @MainActor
