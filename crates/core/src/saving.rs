@@ -66,21 +66,24 @@ pub fn decide(kind: FormKind, submission: &Submission<'_>, saved: &[Saved<'_>]) 
         };
     }
     let accounts: Vec<&Saved<'_>> = saved.iter().filter(|s| !s.draft).collect();
-    // 같은 아이디와 비밀번호가 이미 어딘가 있으면 묻지 않는다. 아이디 없는 변경 폼은 옛 비밀번호로 고칠 계정을
-    // 찾을 수 있으면 다른 계정의 비밀번호와 같아도 그 계정을 고친다.
-    let changing =
-        username.is_none() && old.is_some_and(|old| accounts.iter().any(|s| s.password == Some(old)));
+    let user_fits = |s: &&&Saved<'_>| username.is_none() || same_user(s.username, username);
+    let had_old = |s: &&&Saved<'_>| old.is_some_and(|old| s.password == Some(old));
+    // 같은 아이디와 비밀번호가 이미 어딘가 있으면 묻지 않는다. 변경 폼은 옛 비밀번호로 고칠 계정을 찾을 수 있으면
+    // 다른 계정의 비밀번호와 같아도 그 계정을 고친다.
+    let changing = accounts.iter().any(|s| user_fits(&s) && had_old(&s));
     if !changing
         && accounts
             .iter()
-            .any(|s| s.password == Some(secret) && (username.is_none() || same_user(s.username, username)))
+            .any(|s| s.password == Some(secret) && user_fits(&s))
     {
         return SaveOffer::Nothing;
     }
+    // 같은 아이디 계정이 여럿이면 옛 비밀번호가 맞는 쪽을 고친다.
     let target = accounts
         .iter()
-        .find(|s| same_user(s.username, username))
-        .or_else(|| old.and_then(|old| accounts.iter().find(|s| s.password == Some(old))))
+        .find(|s| same_user(s.username, username) && had_old(s))
+        .or_else(|| accounts.iter().find(|s| same_user(s.username, username)))
+        .or_else(|| accounts.iter().find(|s| had_old(s)))
         .or(match (username, kind, accounts.as_slice()) {
             (None, FormKind::Login | FormKind::Change, [only]) => Some(only),
             _ => None,
@@ -119,6 +122,34 @@ mod tests {
             password: Some(password),
             ..Submission::default()
         }
+    }
+
+    #[test]
+    fn a_change_picks_the_same_username_account_whose_password_it_replaces() {
+        let saved = [
+            Saved {
+                item: "a",
+                username: Some("admin"),
+                password: Some("x"),
+                draft: false,
+            },
+            Saved {
+                item: "b",
+                username: Some("admin"),
+                password: Some("y"),
+                draft: false,
+            },
+        ];
+        let change = Submission {
+            username: Some("admin"),
+            password: Some("y"),
+            new_password: Some("z"),
+            confirm: None,
+        };
+        assert_eq!(
+            decide(FormKind::Change, &change, &saved),
+            SaveOffer::UpdatePassword { item: "b".into() }
+        );
     }
 
     #[test]
