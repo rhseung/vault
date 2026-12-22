@@ -56,7 +56,7 @@ public struct VaultRoot: View {
             }
         }
         // 다른 앱이 Vault를 골라 내보내면 시스템이 이 활동으로 연다. 잠겨 있으면 연 뒤에 받는다.
-        .onContinueUserActivity(ASCredentialExchangeActivityType) { activity in
+        .onContinueUserActivity(CredentialExchange.activityType) { activity in
             exchange = activity.userInfo?[ASCredentialImportToken] as? UUID
             receiveExchange()
         }
