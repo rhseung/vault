@@ -48,6 +48,21 @@ import VaultUI
         )
         .environment(\.locale, Locale(identifier: "ko_KR"))
     }
+    try writeView("mac-item-icon", to: folder) {
+        ItemIconPicker(
+            item: ItemIconPicker.Item(type: "login", title: "GitHub", color: "indigo", icon: "emoji:🐙"),
+            choices: IconChoices(
+                sites: ["github.com", "gist.github.com"],
+                apps: ["com.apple.Safari", "com.apple.Terminal"],
+                icon: "emoji:🐙"
+            ),
+            paint: { _ in },
+            choose: { _ in },
+            staticRendering: true
+        )
+        .environment(\.siteIcons, icons)
+        .background(.token(Tokens.Colors.card))
+    }
     let key = try Recovery.makeKit(rootKey: Data(repeating: 1, count: 32), account: "snapshot").text
     try writeView("mac-recovery-key", to: folder) {
         RecoveryKeySheet(title: "백업에서 복원", submit: { _ in }, staticKey: key)
