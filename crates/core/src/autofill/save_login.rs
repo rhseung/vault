@@ -10,6 +10,7 @@ use crate::items::structured::text;
 use crate::items::{create, edit};
 use crate::model::{ItemId, Secret, State};
 use crate::registry::{Change, Env, OpError};
+use crate::urls::Strength;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
@@ -47,7 +48,15 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         return update(state, &id, input, env);
     }
     // 같은 아이디의 항목이 있으면 비밀번호만 바꾼다. 옛 비밀번호는 필드 기록에 남는다.
-    if let Some(item) = site::logins(state, &input.url).find(|i| text(i, "username") == input.username) {
+    // 도메인만 같은 항목(portal.univ.ac.kr과 lms.univ.ac.kr)은 비밀번호가 다를 수 있어 덮지 않고 새로 만든다.
+    let existing = site::logins(state, &input.url)
+        .filter(|i| text(i, "username") == input.username)
+        .max_by_key(|i| site::on_page(i, &input.url))
+        .filter(|i| {
+            site::on_page(i, &input.url) > Some(Strength::Domain)
+                || text(i, "password") == input.password.expose()
+        });
+    if let Some(item) = existing {
         if text(item, "password") == input.password.expose() {
             return Ok(Change {
                 effects: Vec::new(),
@@ -206,5 +215,22 @@ mod tests {
             accounts.map(|o| o["accounts"][0]["user"].clone()),
             Some(json!("octo"))
         );
+    }
+
+    #[test]
+    fn sibling_hosts_with_other_passwords_get_their_own_item() {
+        let mut state = State::default();
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://portal.univ.ac.kr", "username": "2025", "password": "not-real-1" }),
+        );
+        let lms = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://lms.univ.ac.kr", "username": "2025", "password": "not-real-2" }),
+        );
+        assert_eq!(lms.map(|o| o["created"].clone()), Some(json!(true)));
+        assert_eq!(state.items().count(), 2);
     }
 }
