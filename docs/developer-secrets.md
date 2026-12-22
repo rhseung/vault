@@ -289,6 +289,8 @@ vault: skipped 1 secret(s):
 - 잠겨 있는 동안 이미 올린 값은 내리지 않는다. 새 키만 못 올리고 잠김을 알린다.
 - 에이전트 셸은 `CLAUDECODE`, `CODEX_SANDBOX`, `CURSOR_AGENT`, `GEMINI_CLI` 중 하나가 있으면으로 본다.
 - `vault env import`는 `NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, `EXPO_PUBLIC_`, `REACT_APP_`, `NUXT_PUBLIC_`, `GATSBY_`로 시작하는 키와 `NODE_ENV`, `LOG_LEVEL`, `PORT`, `HOST`, `TZ`, `DEBUG`, `RUST_LOG`는 `value`로, 나머지는 Vault 항목과 `ref`로 옮긴다. 다 옮긴 뒤 원본을 지우고 `.gitignore`에 `.env`, `.env.*`, `!.env.example`을 더한다(`--keep`이면 지우지 않음).
+- `vault env import`는 주석, 빈 줄, 순서를 그대로 옮긴다. 줄 주석은 다음 키 앞에, 값 뒤 `# ...`는 그 키 뒤에 붙는다. `# KEY=값`처럼 주석으로 막아 둔 줄은 vault.toml이 커밋되는 파일이라 `# KEY=`로 이름만 남기고 값은 버리며, 결과의 `skipped`에 알린다. 이미 있거나 빈 키를 건너뛰면 그 앞 주석은 다음 키로 넘어간다.
+- `vault env export`(`mount`도 같음)는 vault.toml `[env]`(프로필이면 그 뒤 `profiles.<p>.env`)의 키 순서와 주석을 따라 쓰고, vault.local.toml에만 있는 키는 뒤에 이름순으로 붙인다.
 - `vault env diff`는 값을 찍지 않는다. 참조가 달라도 데몬이 열려 있으면 값끼리 비교해 `same value`로 알려 준다. 기본 프로필 이름은 `default`다.
 
 ## 5. 에이전트 계층
