@@ -67,6 +67,7 @@ struct SecurityView: View {
                 Text(Self.status(issue))
                     .tokenFont(Tokens.Fonts.label)
                     .foregroundStyle(.token(Self.tint(issue.problem)))
+                    .lineLimit(1)
                 Button(Self.action(issue.problem)) {
                     model.open(issue.item, editing: Self.edits(issue.problem))
                 }
