@@ -17,6 +17,19 @@ impl<T: Transport> Server<T> {
         Some(match name {
             "list_secrets" => self.list_secrets(profile),
             "run" => self.run(arguments, profile),
+            "login" => {
+                let text = |key: &str| arguments.get(key).and_then(Value::as_str);
+                let caller = self.caller();
+                crate::login::login(
+                    &mut self.transport,
+                    &caller,
+                    &crate::login::Options {
+                        cdp: text("cdp").unwrap_or("http://127.0.0.1:9222"),
+                        site: text("site"),
+                        item: text("item"),
+                    },
+                )
+            }
             "request_secret" => self.request("secret", arguments),
             "request_access" => self.request("access", arguments),
             "wait_for_approval" => self.wait_for_approval(arguments),

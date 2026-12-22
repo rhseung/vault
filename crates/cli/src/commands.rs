@@ -36,6 +36,7 @@ pub fn command() -> Command {
         .subcommand(proxy_command())
         .subcommand(ssh_command())
         .subcommand(plugin_command())
+        .subcommand(login_command())
         .subcommand(browser_command())
         .subcommand(
             Command::new("docs")
@@ -597,6 +598,23 @@ fn plugin_command() -> Command {
                 .arg(Arg::new("plugin").required(true).value_name("PLUGIN"))
                 .arg(Arg::new("command").num_args(0..).last(true).value_name("ARGS")),
         )
+}
+
+fn login_command() -> Command {
+    Command::new("login")
+        .about("Sign the browser an agent drives in to a site; the agent never sees the password")
+        .arg(
+            Arg::new("site")
+                .value_name("SITE")
+                .help("Host of the tab to sign in, when several are open"),
+        )
+        .arg(
+            Arg::new("cdp")
+                .long("cdp")
+                .default_value("http://127.0.0.1:9222")
+                .help("Chrome DevTools address of the browser"),
+        )
+        .arg(Arg::new("item").long("item").value_name("ITEM"))
 }
 
 fn scan_command() -> Command {

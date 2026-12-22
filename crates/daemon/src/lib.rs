@@ -23,6 +23,7 @@ mod approvals;
 mod audit;
 mod fill;
 mod grants;
+mod login;
 mod peer;
 mod proxy;
 mod rng;
@@ -243,6 +244,9 @@ impl Daemon {
         }
         if let Some(response) = self.approval_control(op, &input, caller, now_ms, seed) {
             return response;
+        }
+        if op == "login" {
+            return self.login(input, caller, now_ms, seed);
         }
         if let Some(response) = self.ssh_control(op, &input, caller, now_ms, seed) {
             return response;

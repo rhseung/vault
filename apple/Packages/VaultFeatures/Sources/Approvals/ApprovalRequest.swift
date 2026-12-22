@@ -53,6 +53,9 @@ public struct ApprovalRequest: Identifiable, Equatable, Sendable {
                 rows.append(ApprovalRow(label: "용도", value: description))
             }
         case .op:
+            if let site = summary["site"]?.string {
+                rows.append(ApprovalRow(label: "사이트", value: site))
+            }
             if let title = summary["title"]?.string ?? summary["ref"]?.string ?? summary["item"]?.string ?? summary["id"]?.string {
                 rows.append(ApprovalRow(label: "항목", value: title))
             }
@@ -75,6 +78,7 @@ public struct ApprovalRequest: Identifiable, Equatable, Sendable {
             "ref.write": "값을 바꾸려고 합니다",
             "item.env-set": "환경 변수를 바꾸려고 합니다",
             "import.apply": "가져오기를 하려고 합니다",
+            "autofill.agent-login": "브라우저에서 로그인하려고 합니다",
         ]
         return titles[op] ?? "\(op)\(Korean.objectParticle(after: op)) 실행하려고 합니다"
     }
