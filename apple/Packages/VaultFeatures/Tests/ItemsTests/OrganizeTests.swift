@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import VaultKit
+import VaultUI
 
 @testable import Items
 
@@ -28,3 +29,17 @@ import VaultKit
     let titles = model.items.map(\.title)
     #expect(titles == titles.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
 }
+
+#if os(macOS)
+@MainActor
+@Test func writesArchiveSnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    let model = try seededModel()
+    model.selection = model.items.first { $0.title == "AWS" }?.id
+    model.archive()
+    model.filter = .archive
+    model.selection = model.items.first?.id
+    try write(model, scene: "mac-archive", icons: .none, to: folder)
+}
+#endif
