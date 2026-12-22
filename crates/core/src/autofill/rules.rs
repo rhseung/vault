@@ -14,6 +14,7 @@ pub struct Input {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Output {
     pub rules: Vec<SiteRule>,
+    pub never_save: Vec<String>,
 }
 
 #[query(
@@ -28,5 +29,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         .filter(|r| host.as_ref().is_none_or(|h| *h == r.host))
         .collect();
     rules.sort_by(|a, b| (&a.host, &a.signature).cmp(&(&b.host, &b.signature)));
-    Ok(Output { rules })
+    let mut never_save = rule::never_save(state);
+    never_save.sort();
+    Ok(Output { rules, never_save })
 }

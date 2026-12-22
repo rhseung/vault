@@ -17,6 +17,7 @@ pub struct Input {
     pub username: String,
     pub password: Secret,
     pub title: Option<String>,
+    pub item: Option<ItemId>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -41,6 +42,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         .map_or_else(|| page.clone(), |o| o.ascii_serialization());
     if page.is_empty() || input.password.expose().is_empty() {
         return Err(OpError::Invalid("a page and a password are needed".into()));
+    }
+    if let Some(id) = input.item.clone() {
+        return update(state, &id, input, env);
     }
     // 같은 아이디의 항목이 있으면 비밀번호만 바꾼다. 옛 비밀번호는 필드 기록에 남는다.
     if let Some(item) = site::logins(state, &input.url).find(|i| text(i, "username") == input.username) {
@@ -96,6 +100,40 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         output: Output {
             item: made.output.id,
             created: true,
+            changed: true,
+        },
+    })
+}
+
+// 저장 배너가 고른 항목을 고친다. 초안이면 아이디를 채우고 초안에서 꺼낸다.
+fn update(state: &State, id: &ItemId, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
+    let item = state
+        .item(id)
+        .filter(|i| i.trashed_ms.is_none() && i.item_type == "login")
+        .ok_or_else(|| OpError::NotFound(id.clone()))?;
+    let mut fields = BTreeMap::from([("password".to_owned(), input.password)]);
+    if text(item, "username").is_empty() && !input.username.is_empty() {
+        fields.insert("username".to_owned(), Secret::new(input.username));
+    }
+    let edited = edit::run(
+        state,
+        edit::Input {
+            id: id.clone(),
+            title: input.title,
+            tags: None,
+            draft: item.draft.then_some(false),
+            favorite: None,
+            color: None,
+            icon: None,
+            fields,
+        },
+        env,
+    )?;
+    Ok(Change {
+        effects: edited.effects,
+        output: Output {
+            item: id.clone(),
+            created: false,
             changed: true,
         },
     })

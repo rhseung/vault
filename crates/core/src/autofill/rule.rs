@@ -80,6 +80,30 @@ pub fn all(state: &State) -> Vec<SiteRule> {
         .collect()
 }
 
+const NEVER_SAVE: &str = "never-save";
+
+// 저장하지 않을 사이트도 설정 항목의 필드 하나다. 키가 호스트라 두 기기에서 같은 사이트를 고르면 하나로 합쳐진다.
+pub fn set_never_save(settings: &mut Item, host: &str, never: bool) {
+    let key = format!("{NEVER_SAVE} {host}");
+    if never {
+        let mut field = Field::new(host);
+        field.kind = Some(NEVER_SAVE.to_owned());
+        settings.fields.insert(key, field);
+    } else {
+        settings.fields.remove(&key);
+    }
+}
+
+pub fn never_save(state: &State) -> Vec<String> {
+    state
+        .settings()
+        .into_iter()
+        .flat_map(|s| s.fields.values())
+        .filter(|f| f.kind.as_deref() == Some(NEVER_SAVE))
+        .map(|f| f.value.expose().to_owned())
+        .collect()
+}
+
 pub fn check(state: &State, target: &Target) -> Result<(), OpError> {
     match target {
         Target::Never => Ok(()),
