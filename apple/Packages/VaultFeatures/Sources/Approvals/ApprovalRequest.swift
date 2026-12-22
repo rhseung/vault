@@ -53,7 +53,9 @@ public struct ApprovalRequest: Identifiable, Equatable, Sendable {
                 rows.append(ApprovalRow(label: "용도", value: description))
             }
         case .op:
-            if let site = summary["site"]?.string { rows.append(ApprovalRow(label: "사이트", value: site)) }
+            if let site = summary["site"]?.string {
+                rows.append(ApprovalRow(label: "사이트", value: site))
+            }
             if let title = summary["title"]?.string ?? summary["ref"]?.string ?? summary["item"]?.string ?? summary["id"]?.string {
                 rows.append(ApprovalRow(label: "항목", value: title))
             }

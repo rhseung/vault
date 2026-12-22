@@ -932,6 +932,7 @@ fn sign_in_values_go_only_to_the_process_holding_the_claim() -> TestResult {
     let id = approval_id(&asked);
     let listed = ok(daemon.handle(request("daemon.requests", json!({})), 3, [0; 16]));
     assert_eq!(listed["requests"][0]["site"], "github.com");
+    assert_eq!(listed["requests"][0]["title"], "GitHub");
     assert!(!listed.to_string().contains(&claim));
 
     ok(daemon.handle(

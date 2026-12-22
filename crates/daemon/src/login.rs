@@ -38,7 +38,10 @@ impl Daemon {
             Err(e) => return Response::from_error(&e),
             Ok(_) => return error(ErrorCode::Denied, "a sign-in always needs approval"),
         }
-        let summary = op_summary(APPROVAL_OP, &request);
+        let mut summary = op_summary(APPROVAL_OP, &request);
+        if let Ok(item) = agent_login::chosen(&self.state, &parsed) {
+            summary.insert("title".into(), json!(item.title));
+        }
         let pending = Pending::Login {
             input: request,
             caller: caller.clone(),

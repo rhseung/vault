@@ -32,8 +32,7 @@ pub const APPROVAL_OP: &str = "autofill.agent-login";
 // 동작으로 올리면 MCP 도구와 CLI 명령이 생겨 값이 에이전트에게 그대로 돌아가기 때문이다.
 // 사람이 매번 승인하고, 다른 사이트의 항목은 주지 않는다.
 pub fn run(state: &State, input: &Input, env: &Env) -> Result<Output, OpError> {
-    let candidates: Vec<&Item> = site::logins(state, &input.url).collect();
-    let item = pick(&candidates, input.item.as_deref())?;
+    let item = chosen(state, input)?;
     passkey::verified(APPROVAL_OP, env)?;
     let password = text(item, "password");
     let code = otp_code::run(state, otp_code::Input { id: item.id.clone() }, env).ok();
@@ -44,6 +43,11 @@ pub fn run(state: &State, input: &Input, env: &Env) -> Result<Output, OpError> {
         password: (!password.is_empty()).then(|| Secret::new(password)),
         code: code.map(|c| c.code),
     })
+}
+
+pub fn chosen<'a>(state: &'a State, input: &Input) -> Result<&'a Item, OpError> {
+    let candidates: Vec<&Item> = site::logins(state, &input.url).collect();
+    pick(&candidates, input.item.as_deref())
 }
 
 fn pick<'a>(candidates: &[&'a Item], wanted: Option<&str>) -> Result<&'a Item, OpError> {
