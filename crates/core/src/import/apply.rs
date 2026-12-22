@@ -77,7 +77,11 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         };
         let key = draft::duplicate_key(&item);
         let decision = input.decisions.get(&index).copied().unwrap_or(input.duplicates);
-        match (index_by_key.get(&key).cloned(), decision) {
+        let found = index_by_key
+            .get(&key)
+            .or_else(|| draft::attach_key(&item).and_then(|k| index_by_key.get(&k)))
+            .cloned();
+        match (found, decision) {
             (Some(_), OnDuplicate::Skip) => out.skipped += 1,
             (Some(existing_id), OnDuplicate::Merge) => {
                 let existing = touched
@@ -207,5 +211,33 @@ mod tests {
         assert_eq!(kept["created"].as_array().map(Vec::len), Some(1));
         assert_eq!(state.items().count(), count + 1);
         assert!(State::default().items().next().is_none());
+    }
+
+    #[test]
+    fn codes_from_an_authenticator_join_the_matching_login() {
+        let (mut state, id) = login();
+        apply(
+            &mut state,
+            &crate::items::edit::SPEC,
+            json!({ "id": id, "fields": { "website": "https://github.com/login" } }),
+        );
+        let otp = "otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP&issuer=GitHub";
+        let codes = json!([
+            { "type": "login", "title": "GitHub", "fields": { "username": "Octo", "otp": otp } },
+            { "type": "login", "title": "Slack", "fields": { "username": "me", "otp": otp } },
+        ]);
+        let preview = apply(
+            &mut state.clone(),
+            &crate::import::preview::SPEC,
+            json!({ "items": codes }),
+        )
+        .unwrap_or_default();
+        assert_eq!(preview["duplicates"][0]["existing"], json!(id.0));
+        let done = apply(&mut state, &super::SPEC, json!({ "items": codes })).unwrap_or_default();
+        assert_eq!(done["merged"], json!([id.0]));
+        assert_eq!(done["created"].as_array().map(Vec::len), Some(1));
+        let github = state.item(&id).cloned().unwrap_or_else(|| unreachable!());
+        assert_eq!(github.fields["otp"].value.expose(), otp);
+        assert_eq!(github.fields["password"].value.expose(), "hunter2");
     }
 }

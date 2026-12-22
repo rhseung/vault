@@ -150,6 +150,15 @@ impl Totp {
     }
 
     #[must_use]
+    pub fn with_label(self, issuer: &str, account: &str) -> Self {
+        Self {
+            issuer: Some(issuer.trim().to_owned()).filter(|s| !s.is_empty()),
+            account: Some(account.trim().to_owned()).filter(|s| !s.is_empty()),
+            ..self
+        }
+    }
+
+    #[must_use]
     pub fn algorithm(&self) -> OtpAlgorithm {
         self.algorithm
     }
