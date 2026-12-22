@@ -850,3 +850,51 @@ fn fill_splits_a_phone_number_across_korean_boxes() -> TestResult {
     assert_eq!(filled["values"][2]["text"], "5678");
     Ok(())
 }
+
+#[test]
+fn the_helper_reports_its_permissions_to_the_app() {
+    let mut daemon = Daemon::new("test");
+    let none = ok(daemon.handle(request("daemon.helper", json!({})), 1, [0; 16]));
+    assert_eq!(none["running"], false);
+    ok(daemon.handle(
+        request(
+            "daemon.helper.report",
+            json!({ "running": true, "accessibility": true, "team": "TEAM" }),
+        ),
+        2,
+        [0; 16],
+    ));
+    let seen = ok(daemon.handle(request("daemon.helper", json!({})), 3, [0; 16]));
+    assert_eq!(seen["accessibility"], true);
+    assert_eq!(seen["reported_ms"], 2);
+    let denied = daemon.handle(as_agent("daemon.helper", json!({})), 4, [0; 16]);
+    assert!(matches!(
+        denied,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn the_app_sees_which_agents_called_lately() {
+    let mut daemon = Daemon::new("test");
+    daemon.handle(as_agent("daemon.status", json!({})), 10, [0; 16]);
+    daemon.handle(as_agent("daemon.requests", json!({})), 20, [0; 16]);
+    let denied = daemon.handle(as_agent("daemon.agents", json!({})), 30, [0; 16]);
+    assert!(matches!(
+        denied,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    let seen = ok(daemon.handle(request("daemon.agents", json!({})), 40, [0; 16]));
+    assert_eq!(seen["agents"][0]["name"], "claude-code");
+    assert_eq!(seen["agents"][0]["first_ms"], 10);
+    assert_eq!(seen["agents"][0]["last_ms"], 30);
+    assert_eq!(seen["agents"][0]["calls"], 3);
+    assert_eq!(seen["agents"][0]["last_op"], "daemon.agents");
+    assert_eq!(seen["agents"].as_array().map(Vec::len), Some(1));
+}

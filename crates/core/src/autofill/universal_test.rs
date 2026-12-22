@@ -232,6 +232,23 @@ fn bad_app_ids_are_refused() {
 }
 
 #[test]
+fn terminals_get_the_password_through_apple_events() -> Result<(), OpError> {
+    let (state, _) = login();
+    let out = plan(
+        &state,
+        json!({ "app": "com.apple.Terminal", "focus": {}, "secure_input": true }),
+    )?;
+    assert_eq!(out["fill"], "password");
+    assert_eq!(out["methods"], json!(["terminal", "paste"]));
+    let out = plan(
+        &state,
+        json!({ "app": "com.googlecode.iterm2", "focus": { "label": "Verification code" } }),
+    )?;
+    assert_eq!(out["fill"], "one-time-code");
+    Ok(())
+}
+
+#[test]
 fn the_palette_types_one_field_at_a_time() -> Result<(), OpError> {
     let (mut state, id) = login();
     let out = values(

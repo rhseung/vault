@@ -61,6 +61,7 @@ public enum FillMethod: String, Sendable, CaseIterable {
     case ax
     case keys
     case paste
+    case terminal
 }
 
 public struct FillStep: Sendable, Equatable {

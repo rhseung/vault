@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import VaultUI
 
@@ -87,4 +86,3 @@ struct EditableFieldRow: View {
         .padding(.vertical, Tokens.Space.rowVertical)
     }
 }
-#endif

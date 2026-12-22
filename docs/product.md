@@ -258,7 +258,7 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
 - **Apple 암호 앱 대체**: 시스템 설정의 자동 완성 및 암호에서 Vault를 켜고 Apple 암호를 끄면 Safari와 모든 앱의 비밀번호·패스키·인증 코드 제안이 Vault로 온다. 첫 실행 때 단계별로 안내하고(`ASSettingsHelper`로 켜기 요청), 상태가 잘못되면 경고한다.
 - **유니버설 자동완성**: 4.2 참고.
 - Touch ID·Apple Watch로 잠금 해제.
-- 개발자 창(윈도 메뉴, ⌥⌘D): SSH 키 목록(공개키 복사, `vault ssh git-setup` 복사), SSH 에이전트 소켓(`SSH_AUTH_SOCK` 줄 복사), CLI·Claude Code·MCP·셸 훅 명령. 활성 grant와 감사 기록은 활동 기록 창(⇧⌘Y)에 있다.
+- 개발자 창(윈도 메뉴, ⌥⌘D): SSH 키 목록(공개키 복사, `vault ssh git-setup` 복사), SSH 에이전트 소켓(`SSH_AUTH_SOCK` 줄 복사), 데몬을 부른 에이전트(`daemon.agents`: 이름, 마지막 동작, 5분 안이면 연결됨, 데몬이 켜진 동안만 기억), CLI·Claude Code·MCP·셸 훅 명령. 활성 grant와 감사 기록은 활동 기록 창(⇧⌘Y)에 있다.
 - 보안 점검: 재사용·약한·유출된 비밀번호, 2FA를 켤 수 있는데 안 켠 사이트, 남은 복구 코드 2개 이하, 곧 만료되는 신분증·카드·토큰.
   - 코어 `item.health`가 판정하고, 맥 앱은 사이드바 보안 점검 카드를 누르면 목록과 상세 대신 한 판에 요약 카드 넷(유출, 재사용, 약함, 2FA 가능)과 항목 목록을 띄운다. 항목마다 가장 심한 문제 하나와 바꾸기·켜기·고치기 버튼을 둔다.
   - 유출 확인은 Have I Been Pwned Pwned Passwords 범위 조회다. 앱이 SHA-1 앞 다섯 글자만 보내고(`Add-Padding` 켬) 받은 목록을 코어에 넘겨 대조한다. 접두사는 사람 호출자에게만 내보낸다.
@@ -289,6 +289,10 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
 
 구현은 판단과 실행으로 나눈다. 판단은 코어 `autofill.universal-plan`이 한다(무엇을 채울지, 후보, 바로 채울지, 시도할 방법 순서). 앱별 기억(연결한 항목, 통한 방법, 실패한 방법)은 설정 레코드에 앱 하나당 필드 하나로 두어 기기 사이에 필드 단위로 합친다. 값은 `autofill.universal-values`(값 보기 권한, 승인 필요)로 받고, 결과는 `autofill.universal-result`로 남긴다. 실행(AX 읽기, 세 방법, 확인)은 헬퍼가 한다. 고르는 목록은 입력 팔레트로 띄우고, ⌘↩로 고르면 그 앱에 기억한다. 터미널 `sudo`는 `vault sudo [--item <로그인>] -- <명령>`이 `sudo -A`와 `SUDO_ASKPASS`로 sudo에 연결된 로그인의 비밀번호를 넘긴다.
 
+이미 떠 있는 터미널 프롬프트(sudo, ssh)는 네 번째 방법 `terminal`로 채운다. 맨 앞 앱이 터미널이나 iTerm이면 비밀번호를 채우는 것으로 보고, Apple Events로 탭에 직접 쓴다(`do script`, `write text`). 보안 키보드 입력이 켜져 있어도 들어가고, 자동화 권한이 필요하다. 값은 스크립트 원문이 아니라 처리기 인자로 넘긴다.
+
+권한 상태는 헬퍼만 알 수 있어 헬퍼가 `daemon.helper.report`로 데몬에 남기고, 맥 앱 설정의 "자동완성" 탭이 `daemon.helper`로 읽는다: 손쉬운 사용 권한(macOS 판에 맞는 이름, 켜기, 다시 켜기), 임시 서명 경고, 보안 입력을 켠 앱, 터미널별 자동화 권한. 앱은 분산 알림으로 헬퍼에게 권한을 묻게 하거나 `tccutil reset`으로 항목을 지우고 다시 묻게 한다. 헬퍼는 늘 같은 팀의 Apple Development 인증서로 서명해 다시 빌드해도 허용이 풀리지 않게 한다.
+
 1Password가 자주 실패하는 이유: 2026년 커뮤니티에 업데이트 후 빠른 검색창은 뜨는데 채워지지 않는다는 보고([스레드](https://www.1password.community/1password-at-home-31/universal-autofill-not-working-on-mac-apps-after-update-to-version-8-12-21-24622))와 Chromium 브라우저에서 못 채우는 버그([스레드](https://www.1password.community/discussions/1password/universal-autofill-and-quick-access-arent-working-in-chromium-browsers-like-chro/154560))가 있다. 근본 원인은 공개되지 않았다. (추측) 한 가지 방법에 의존하고 실패를 감지해 넘어가지 않는 것이 체감 실패의 큰 부분이다. 위 "확인 → 다음 방법 → 기억" 구조가 그 대책이다.
 
 권한(macOS 버전별 이름이 바뀜): 26 이하 '손쉬운 사용', 27.0~27.2 'Device Control and Data Access', 27.3 이상 'System and App Protection Override'. 터미널 채우기는 Automation 권한도 필요. 사용자가 제어 앱을 제한할 수 있으므로 권한이 일부만 있어도 동작하고 모자라는 앱을 안내한다. 샌드박스 밖 헬퍼로 만든다. FileVault·잠금 화면 자체는 범위 밖이다.
@@ -303,10 +307,12 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
 
 ### 4.4 iOS·iPadOS 앱
 
-- macOS와 같은 금고 화면. iPad는 3단, iPhone은 탭 구조.
+- macOS와 같은 금고 화면. iPad(넓은 화면)는 사이드바, 목록, 상세 3단, iPhone은 탭 구조(항목, 코드, 설정, 검색). 항목 탭은 종류 칩(전체, 로그인, 신분, 카드, 개발)과 즐겨찾기 묶음, 2단계 인증 항목은 목록 오른쪽에 현재 코드. 코드 탭은 모든 인증 코드를 크게 보여 주고 누르면 복사. 에이전트 탭은 원격 승인(#58)과 함께 붙인다.
 - 자격 증명 제공자 확장: 비밀번호, 패스키, 인증 코드를 키보드 위 제안 바와 시스템 시트에서 채운다. 신분증·계좌·토큰은 텍스트 삽입으로.
 - Face ID 잠금 해제, 회원가입 때 비밀번호 생성·저장.
 - 카메라: 2FA QR 스캔, Wi-Fi QR 스캔, 신분증·카드·복구 코드 사진 촬영 후 필드 자동 인식(Vision).
+  - 항목 목록의 카메라 버튼에서 QR, 카드, 운전면허증, 주민등록증을 고른다. QR은 읽는 즉시 2단계 인증 로그인 또는 Wi-Fi 항목이 되고, 카드와 신분증은 찍은 글자를 `item.scan-text`가 칸으로 나눈 뒤 확인 화면에서 고쳐 저장한다(카드 번호는 Luhn 검사, 면허 생년월일은 주민등록번호 앞자리와 뒷자리 첫 숫자로).
+  - 복구 코드는 로그인 항목의 더 보기 메뉴에서 찍어 그 항목에 넣는다.
 - 위젯: 즐겨찾는 2FA 코드. 단축어 동작: "Vault에서 OO 복사".
 - 에이전트 승인·`request_secret` 입력 알림(맥이 잠겼을 때).
 
