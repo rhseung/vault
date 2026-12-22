@@ -11,6 +11,7 @@ type HostOp =
   | "daemon.lock"
   | "daemon.fill-candidates"
   | "daemon.fill"
+  | "daemon.password"
   | "daemon.approval";
 
 export type Response =

@@ -33,7 +33,7 @@ pub fn on_page(item: &Item, url: &str) -> Option<Strength> {
 pub fn logins<'a>(state: &'a State, url: &str) -> impl Iterator<Item = &'a Item> + 'a {
     let url = url.to_owned();
     state.items().filter(move |item| {
-        item.trashed_ms.is_none() && !item.draft && item.item_type == "login" && on_page(item, &url).is_some()
+        item.in_use() && !item.draft && item.item_type == "login" && on_page(item, &url).is_some()
     })
 }
 

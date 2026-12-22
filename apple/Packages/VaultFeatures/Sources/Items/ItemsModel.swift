@@ -11,6 +11,12 @@ public final class ItemsModel {
     public var query = "" {
         didSet { reload() }
     }
+    public var sort = ItemSort(rawValue: UserDefaults.standard.string(forKey: "itemSort") ?? "") ?? .title {
+        didSet {
+            UserDefaults.standard.set(sort.rawValue, forKey: "itemSort")
+            reload()
+        }
+    }
     public var selection: String? {
         didSet {
             guard selection != oldValue else { return }
@@ -27,17 +33,24 @@ public final class ItemsModel {
     public private(set) var twoFactorCount = 0
     public private(set) var atRiskCount = 0
     public private(set) var trashCount = 0
+    public private(set) var archiveCount = 0
     public private(set) var categoryCounts: [ItemCategory: Int] = [:]
-    public private(set) var failure: String?
+    public internal(set) var failure: String?
     public internal(set) var health = HealthReport.empty
     public internal(set) var checkingBreaches = false
-    private(set) var revealed: [String: String] = [:]
+    var revealed: [String: String] = [:]
     var draft: ItemDraft?
     var breachRanges: [String: String] = [:]
+    var siteBreaches: [SiteBreach] = []
     var summaries: [String: ItemSummary] = [:]
 
     var engine: VaultEngine
     var record: @MainActor ([Data]) -> Void
+    // 고른 금고의 첨부파일을 봉인하고 받는 곳. 잠금을 풀고 동기화가 시작되면 앱이 넣는다.
+    public var files: (any VaultFiles)?
+    public var personalFiles: (any VaultFiles)? {
+        didSet { if vault == nil { files = personalFiles } }
+    }
     // 개인 금고 말고 공유 금고도 고를 수 있다. 고른 금고의 엔진과 동기화로 목록과 편집이 바뀐다.
     public internal(set) var vaults: [VaultChoice] = []
     public internal(set) var vault: String?
@@ -71,6 +84,7 @@ public final class ItemsModel {
         do {
             let active = try list(trashed: false)
             let trashed = try list(trashed: true)
+            let archived = try list(trashed: false, archived: true)
             health = try checkHealth()
             summaries = Dictionary(active.map { ($0.id, $0) }) { first, _ in first }
             allCount = active.count
@@ -78,9 +92,10 @@ public final class ItemsModel {
             twoFactorCount = active.count(where: \.twoFactor)
             atRiskCount = health.findings.count
             trashCount = trashed.count
+            archiveCount = archived.count
             tags = Array(Set(active.flatMap(\.tags))).sorted()
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
-            items = filtered(filter == .trash ? trashed : active)
+            items = sorted(filtered(filter == .trash ? trashed : filter == .archive ? archived : active))
             failure = nil
         } catch {
             failure = "\(error)"
@@ -95,6 +110,7 @@ public final class ItemsModel {
     }
 
     public func lockDown() {
+        Self.removeOpenedFiles()
         revealed = [:]
         breachRanges = [:]
         health = .empty
@@ -191,15 +207,16 @@ public final class ItemsModel {
         record(try engine.run(op, input: IdInput(id: id)).effects)
     }
 
-    private func list(trashed: Bool) throws -> [ItemSummary] {
+    private func list(trashed: Bool, archived: Bool = false) throws -> [ItemSummary] {
         let text = query.trimmingCharacters(in: .whitespaces)
-        let result = try engine.run("item.list", input: ListInput(query: text.isEmpty ? nil : text, trashed: trashed))
+        let input = ListInput(query: text.isEmpty ? nil : text, trashed: trashed, archived: archived)
+        let result = try engine.run("item.list", input: input)
         return try decoder.decode(ListOutput.self, from: result.output).items
     }
 
     private func filtered(_ items: [ItemSummary]) -> [ItemSummary] {
         switch filter {
-        case .all, .trash: items
+        case .all, .trash, .archive: items
         case .favorites: items.filter(\.favorite)
         case .twoFactor: items.filter(\.twoFactor)
         case .atRisk: items.filter { health.items.contains($0.id) }
@@ -274,6 +291,7 @@ private struct CreateInput: Encodable {
 private struct ListInput: Encodable {
     let query: String?
     let trashed: Bool
+    let archived: Bool
 }
 
 private struct ListOutput: Decodable {

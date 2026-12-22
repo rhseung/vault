@@ -56,6 +56,47 @@ import VaultUI
 }
 
 @MainActor
+@Test func writesPasswordHistorySnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let model = try seededModel()
+    model.selection = model.items.first { $0.title == "GitHub" }?.id
+    let field = try #require(model.historyField)
+    let day: UInt64 = 86_400_000
+    let entries = [
+        FieldRevision(value: "fake-old-password-3", atMs: 1_797_552_000_000, counter: 0, device: "mac"),
+        FieldRevision(value: "fake-old-password-2", atMs: 1_797_552_000_000 - 40 * day, counter: 0, device: "iphone"),
+        FieldRevision(value: "fake-old-password-1", atMs: 1_797_552_000_000 - 200 * day, counter: 0, device: "mac"),
+    ]
+    try writeView("mac-password-history", to: folder) {
+        FieldHistorySheet(model: model, field: field, initial: entries, shown: [entries[1].id], staticRendering: true) {}
+            .environment(\.locale, Locale(identifier: "ko_KR"))
+            .environment(\.timeZone, TimeZone(identifier: "Asia/Seoul") ?? .current)
+    }
+}
+
+@MainActor
+@Test func writesScreenCodeSnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let screen = ScreenCodeModel(items: try seededModel())
+    var findings = ScreenFindings()
+    findings.otpLinks = [
+        "otpauth://totp/AWS:root?secret=JBSWY3DPEHPK3PXP&issuer=AWS",
+        "otpauth://totp/Kakao:test?secret=KRSXG5CTMVRXEZLU&issuer=Kakao",
+    ]
+    findings.recoveryCodes = ["fake1-aaaa", "fake2-bbbb", "fake3-cccc"]
+    findings.website = "console.aws.amazon.com"
+    screen.load(findings)
+    try writeView("mac-screen-code", to: folder) {
+        ScreenCodePanel(model: screen, staticRendering: true)
+            .padding(24)
+    }
+}
+
+@MainActor
 @Test func writesIconPickerSnapshot() async throws {
     guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
@@ -79,7 +120,7 @@ import VaultUI
 }
 
 @MainActor
-private func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
+func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
@@ -97,7 +138,7 @@ private func writeView(_ scene: String, to folder: URL, @ViewBuilder content: ()
 }
 
 @MainActor
-private func write(_ model: ItemsModel, scene: String, icons: SiteIconLoader, to folder: URL) throws {
+func write(_ model: ItemsModel, scene: String, icons: SiteIconLoader, to folder: URL) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua

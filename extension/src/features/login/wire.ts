@@ -10,7 +10,9 @@ export type LoginRequest =
   | { action: "offer"; username: string; password: string; newPassword?: string }
   | { action: "never" }
   | { action: "pending" }
-  | { action: "last" };
+  | { action: "last" }
+  | { action: "identifier"; username: string }
+  | { action: "identifier-get" };
 
 export type Accounts = { host: string; accounts: SiteAccount[] };
 export type Filled = {
@@ -29,6 +31,7 @@ export type Offer = {
   title: string;
 };
 export type LastFilled = { item: string; title: string; host: string; at: number };
+export type Identifier = { host: string; username: string; at: number };
 
 export const ask = <T>(request: LoginRequest) =>
   browser.runtime.sendMessage({ kind: LOGIN, request }) as Promise<T | undefined>;

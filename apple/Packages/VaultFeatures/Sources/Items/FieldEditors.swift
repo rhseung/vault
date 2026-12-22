@@ -81,7 +81,12 @@ struct FieldValueEditor: View {
         case .line:
             TextField(placeholder, text: $field.value)
         case .concealed:
-            SecureField("값", text: $field.value)
+            HStack(spacing: Tokens.Space.grid) {
+                SecureField("값", text: $field.value)
+                if field.kind == "password" || field.kind == "concealed" {
+                    GeneratePasswordButton(value: $field.value)
+                }
+            }
         case .website:
             HStack(spacing: Tokens.Space.grid * 2) {
                 TextField("https://", text: $field.value)

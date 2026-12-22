@@ -28,7 +28,8 @@ export type Ask =
   | { kind: "code"; fields: PageField[]; index: number }
   | { kind: "learn"; signature: string; item: string; field: string }
   | { kind: "ignore"; signature: string }
-  | { kind: "unlock" };
+  | { kind: "unlock" }
+  | { kind: "passwords"; rules?: string };
 
 export type Reply = Response | { error: { code: string; message: string } };
 
@@ -121,5 +122,10 @@ async function answer(message: Ask, page: string, tab: number | undefined): Prom
       return relay("autofill.ignore", { host: host(page), signature: message.signature });
     case "unlock":
       return relay("daemon.unlock", {});
+    case "passwords":
+      return relay("daemon.password", {
+        host: host(page),
+        ...(message.rules === undefined ? {} : { rules: message.rules }),
+      });
   }
 }

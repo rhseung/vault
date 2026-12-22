@@ -24,6 +24,9 @@ pub struct Draft {
     // 원래 앱의 타입 이름. Vault 타입으로 바뀐 내역을 미리보기에 보여 준다.
     pub source_type: Option<String>,
     pub modified_ms: Option<u64>,
+    // 원래 앱에서 보관한 항목. 보관함으로 들어간다.
+    #[serde(default)]
+    pub archived: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -49,6 +52,7 @@ impl Draft {
             tags: Vec::new(),
             source_type: None,
             modified_ms: None,
+            archived: false,
         }
     }
 
@@ -63,6 +67,7 @@ impl Draft {
             tags: item.tags.clone(),
             source_type: None,
             modified_ms: None,
+            archived: false,
         };
         for field in item.fields.values().filter(|f| f.label.is_some()) {
             draft.custom.push(CustomValue {
@@ -119,6 +124,9 @@ pub fn to_item(
     };
     let mut item = Item::new(id, spec.id, title, draft.modified_ms.unwrap_or(env.now_ms));
     item.set_tags(&draft.tags);
+    if draft.archived {
+        item.archived_ms = Some(env.now_ms);
+    }
     let mut custom: Vec<CustomValue> = Vec::new();
     for (field, value) in &draft.fields {
         if value.expose().is_empty() {

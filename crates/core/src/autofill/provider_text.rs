@@ -26,7 +26,7 @@ pub struct Output {
 pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let item = state
         .item(&input.item)
-        .filter(|i| i.trashed_ms.is_none())
+        .filter(|i| i.in_use())
         .ok_or_else(|| OpError::NotFound(input.item.clone()))?;
     let spec = layout::spec(item)?;
     let field = layout::ordered(item, spec)

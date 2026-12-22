@@ -25,7 +25,7 @@ pub struct Output {
 pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let item = state
         .item(&input.item)
-        .filter(|i| i.trashed_ms.is_none() && i.item_type == "login")
+        .filter(|i| i.in_use() && i.item_type == "login")
         .ok_or_else(|| OpError::NotFound(input.item.clone()))?;
     let password = text(item, "password");
     if password.is_empty() {
