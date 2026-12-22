@@ -17,6 +17,8 @@ settings:
     # 맥은 팀 ID 접두사 그룹을 쓴다. 맥과 iOS는 그룹을 공유하지 않으므로 이름이 달라도 된다.
     APP_GROUP: group.me.rhseung.vault
     "APP_GROUP[sdk=macosx*]": $(TeamIdentifierPrefix)me.rhseung.vault
+    # VaultCore XCFramework는 Apple 실리콘(arm64)만 만든다.
+    "ARCHS[sdk=macosx*]": arm64
 
 packages:
   VaultKit:
@@ -64,6 +66,8 @@ targets:
         product: Activity
       - package: VaultFeatures
         product: AutofillSetup
+      - package: VaultFeatures
+        product: Developer
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_macOS

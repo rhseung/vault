@@ -2,6 +2,7 @@ import Activity
 import Approvals
 import AutofillSetup
 import CloudKit
+import Developer
 import Items
 import SwiftUI
 import VaultKit
@@ -27,6 +28,11 @@ struct VaultApp: App {
             ActivityView(model: services.activity)
         }
         .defaultSize(width: 560, height: 640)
+
+        Window("개발자", id: "developer") {
+            DeveloperView(model: services.developer)
+        }
+        .defaultSize(width: 560, height: 600)
 
         MenuBarExtra("Vault", systemImage: "lock.rectangle.stack", isInserted: $showsMenuBarExtra) {
             VaultMenuBarContent(model: services.model, lock: services.session.lock)
@@ -55,6 +61,7 @@ final class AppServices {
     let approvals = ApprovalsModel()
     let activity = ActivityModel()
     let autofillSetup = AutofillSetupModel { url in NSWorkspace.shared.open(url) }
+    let developer = DeveloperModel { text in Clipboard.shared.copy(text, concealed: false) }
     private let syncBox: SyncBox
 
     init() {
@@ -106,6 +113,8 @@ private struct ActivityCommands: Commands {
         CommandGroup(after: .windowArrangement) {
             Button("활동 기록") { openWindow(id: "activity") }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
+            Button("개발자") { openWindow(id: "developer") }
+                .keyboardShortcut("d", modifiers: [.command, .option])
         }
     }
 }

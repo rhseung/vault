@@ -96,6 +96,23 @@ fn website_and_title_find_candidates_but_ask_before_filling() -> Result<(), OpEr
 }
 
 #[test]
+fn every_website_on_the_login_matches_the_page() -> Result<(), OpError> {
+    let (mut state, id) = login();
+    with_website(&mut state, &id.0, "https://github.com");
+    apply(
+        &mut state,
+        &crate::items::add_field::SPEC,
+        json!({ "item": id, "kind": "url", "label": "웹사이트", "value": "https://ghe.example.com" }),
+    );
+    let out = plan(
+        &state,
+        json!({ "app": "com.google.Chrome", "url": "https://login.ghe.example.com/session", "focus": { "secure": true } }),
+    )?;
+    assert_eq!(out["candidates"][0]["reason"], "website");
+    Ok(())
+}
+
+#[test]
 fn a_linked_item_fills_directly_and_the_working_method_goes_first() -> Result<(), OpError> {
     let (mut state, id) = login();
     let app = "com.tinyspeck.slackmacgap";
