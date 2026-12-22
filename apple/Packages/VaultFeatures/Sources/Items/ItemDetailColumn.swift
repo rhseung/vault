@@ -168,7 +168,7 @@ struct DetailFieldRow: View {
             } actions: {
                 Image(systemName: "person.badge.key.fill")
                     .foregroundStyle(.token(Tokens.Colors.accentIcon))
-                    .frame(width: 28, height: 28)
+                    .frame(width: Tokens.Size.button, height: Tokens.Size.button)
                     .accessibilityHidden(true)
             }
         case "url":
@@ -257,7 +257,7 @@ struct RecoveryCodesRow: View {
                 Image(systemName: "chevron.right")
                     .rotationEffect(.degrees(open ? 90 : 0))
                     .foregroundStyle(.token(Tokens.Colors.textTertiary))
-                    .frame(width: 28, height: 28)
+                    .frame(width: Tokens.Size.button, height: Tokens.Size.button)
                     .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
