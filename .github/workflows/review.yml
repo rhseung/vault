@@ -38,7 +38,7 @@ jobs:
           github_token: ${{ github.token }}
           # 공개 저장소라 허용 목록 밖의 도구는 자동 모드의 판단에 맡기지 않고 막는다.
           claude_args: |
-            --model opus
+            --model claude-opus-5-6
             --permission-mode default
             --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*)"
           prompt: |
