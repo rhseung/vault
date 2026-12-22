@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Testing
 import VaultKit
@@ -23,3 +24,4 @@ func entry(_ index: Int, _ json: String) throws -> ActivityEntry {
     #expect(read.subject == "vault://dev/github/token")
     #expect(read.agent == nil)
 }
+#endif

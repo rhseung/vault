@@ -19,6 +19,8 @@ pub struct Output {
     pub title: String,
     pub tags: Vec<String>,
     pub color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
     pub trashed_ms: Option<u64>,
     pub sections: Vec<SectionView>,
     pub fields: Vec<FieldView>,
@@ -45,7 +47,7 @@ pub struct FieldView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url_match: Option<String>,
     pub value: Option<String>,
-    // 이름과 주소처럼 값이 구조로 된 필드를 사람이 읽는 줄로 풀어 둔다. 숨김 필드는 비운다.
+    // 이름과 주소처럼 값이 구조로 된 필드를 사람이 읽는 줄로 풀어 둔다. 숨김 필드는 값이 드러나지 않는 겉모양만 둔다.
     pub display: Vec<String>,
 }
 
@@ -80,7 +82,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             url_match: field.field.url_match.clone(),
             value: (!field.concealed).then(|| fill::visible(field.kind, field.field.value.expose())),
             display: if field.concealed {
-                Vec::new()
+                fill::outline(field.kind, field.field.value.expose())
             } else {
                 fill::display(field.kind, field.field.value.expose())
             },
@@ -92,6 +94,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         title: item.title.clone(),
         tags: item.tags.clone(),
         color: item.color.clone(),
+        site: super::site_icon::site(item),
         trashed_ms: item.trashed_ms,
         sections,
         fields,

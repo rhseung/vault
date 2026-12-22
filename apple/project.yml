@@ -67,6 +67,10 @@ targets:
         product: Activity
       - package: VaultFeatures
         product: Setup
+      - package: VaultFeatures
+        product: AutofillSetup
+      - package: VaultFeatures
+        product: Developer
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_macOS
@@ -88,6 +92,9 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         NSUserActivityTypes: [ASCredentialExchangeActivityType]
+        NSFaceIDUsageDescription: 금고를 열 때 Face ID로 본인을 확인합니다.
+        NSCameraUsageDescription: QR 코드, 카드, 신분증, 복구 코드를 찍어 항목에 넣습니다.
+        VaultAppGroup: $(APP_GROUP)
     entitlements:
       path: Apps/iOS/Vault.entitlements
       properties:
@@ -105,7 +112,12 @@ targets:
     dependencies:
       - package: VaultFeatures
         product: Items
+      - package: VaultFeatures
+        product: Approvals
+      - package: VaultUI
+      - package: VaultKit
       - target: CredentialProvider_iOS
+      - target: Widgets
       - target: Vault-watchOS
 
   Vault-watchOS:
@@ -116,10 +128,34 @@ targets:
       path: Apps/Watch/Info.plist
       properties:
         CFBundleDisplayName: Vault
+        # iOS 앱에 넣을 때 검사가 펼치지 않은 $(PRODUCT_BUNDLE_IDENTIFIER)를 읽어 실패한다.
+        CFBundleIdentifier: me.rhseung.vault.watchkitapp
+        WKApplication: true
         WKCompanionAppBundleIdentifier: me.rhseung.vault
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.watchkitapp
+
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/Widgets]
+    info:
+      path: Extensions/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Vault
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Extensions/Widgets/Widgets.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.widgets
+    dependencies:
+      - package: VaultKit
+      - package: VaultUI
 
   CredentialProvider:
     type: app-extension
@@ -129,6 +165,7 @@ targets:
       path: Extensions/CredentialProvider/Info-${platform}.plist
       properties:
         CFBundleDisplayName: Vault
+        CFBundleIdentifier: me.rhseung.vault.credential-provider
         VaultAppGroup: $(APP_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
@@ -196,8 +233,21 @@ targets:
       path: Helpers/AutofillHelper/Info.plist
       properties:
         LSUIElement: true
+        NSAppleEventsUsageDescription: sudo 비밀번호를 터미널에 넣습니다.
+    entitlements:
+      path: Helpers/AutofillHelper/AutofillHelper.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.autofill-helper
+        # 손쉬운 사용·자동화 허용은 서명 요구 사항에 묶인다. 같은 팀 인증서로만 서명해야 다시 빌드해도 풀리지 않는다.
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+        DEVELOPMENT_TEAM: 355BQ3ZQBM
+        ENABLE_HARDENED_RUNTIME: true
     dependencies:
       - package: VaultKit
+      - package: VaultUI
+      - package: VaultFeatures
+        product: Palette

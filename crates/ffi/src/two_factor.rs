@@ -51,9 +51,49 @@ pub fn otpauth_from_secret(
     Ok(uri)
 }
 
+#[derive(Clone, uniffi::Record)]
+pub struct TotpNow {
+    pub code: String,
+    pub remaining: u64,
+    pub period: u64,
+}
+
+impl std::fmt::Debug for TotpNow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TotpNow")
+            .field("period", &self.period)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The code an `otpauth://totp/` link gives at a moment. The widget uses it without opening the vault.
+///
+/// # Errors
+/// The link is not a valid TOTP link.
+#[uniffi::export]
+pub fn totp_code(uri: &str, unix_seconds: u64) -> Result<TotpNow, CoreError> {
+    let totp = Totp::parse(uri).map_err(|e| CoreError::Op(e.to_string()))?;
+    let window = totp.window(unix_seconds);
+    Ok(TotpNow {
+        code: window.current.expose().to_owned(),
+        remaining: window.remaining,
+        period: window.period,
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::otpauth_from_secret;
+    use super::{otpauth_from_secret, totp_code};
+
+    #[test]
+    fn codes_follow_rfc_6238() {
+        // RFC 6238 부록 B의 SHA-1 시험값(비밀 "12345678901234567890", 8자리).
+        let uri = "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8";
+        let now = totp_code(uri, 59).ok();
+        assert_eq!(now.as_ref().map(|n| n.code.as_str()), Some("94287082"));
+        assert_eq!(now.map(|n| n.remaining), Some(1));
+        assert!(totp_code("https://example.com", 0).is_err());
+    }
 
     #[test]
     fn setup_keys_become_links() {

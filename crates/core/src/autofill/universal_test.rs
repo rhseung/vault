@@ -230,3 +230,41 @@ fn bad_app_ids_are_refused() {
     let (state, _) = login();
     assert!(plan(&state, json!({ "app": "", "focus": {} })).is_err());
 }
+
+#[test]
+fn terminals_get_the_password_through_apple_events() -> Result<(), OpError> {
+    let (state, _) = login();
+    let out = plan(
+        &state,
+        json!({ "app": "com.apple.Terminal", "focus": {}, "secure_input": true }),
+    )?;
+    assert_eq!(out["fill"], "password");
+    assert_eq!(out["methods"], json!(["terminal", "paste"]));
+    let out = plan(
+        &state,
+        json!({ "app": "com.googlecode.iterm2", "focus": { "label": "Verification code" } }),
+    )?;
+    assert_eq!(out["fill"], "one-time-code");
+    Ok(())
+}
+
+#[test]
+fn the_palette_types_one_field_at_a_time() -> Result<(), OpError> {
+    let (mut state, id) = login();
+    let out = values(
+        &state,
+        json!({ "item": id, "fill": "field", "field": "password" }),
+    )?;
+    assert_eq!(out["steps"][0]["value"], "hunter2");
+    assert_eq!(out["steps"][0]["then"], "nothing");
+    apply(
+        &mut state,
+        &crate::items::edit::SPEC,
+        json!({ "id": id, "fields": { "otp": OTP } }),
+    );
+    let code = values(&state, json!({ "item": id, "fill": "field", "field": "otp" }))?;
+    assert_eq!(code["steps"][0]["value"].as_str().map(str::len), Some(6));
+    let missing = values(&state, json!({ "item": id, "fill": "field", "field": "notes" }));
+    assert!(matches!(missing, Err(OpError::Invalid(_))));
+    Ok(())
+}

@@ -225,6 +225,12 @@ export const OPS = [
   },
   {
     "access": "read",
+    "id": "item.health",
+    "kind": "query",
+    "summary": "Find weak, reused and breached passwords, missing 2FA, low recovery codes and expiring items"
+  },
+  {
+    "access": "read",
     "id": "item.list",
     "kind": "query",
     "summary": "List items by type or text, without values"
@@ -300,6 +306,12 @@ export const OPS = [
     "id": "item.reveal",
     "kind": "query",
     "summary": "Show an item's concealed values"
+  },
+  {
+    "access": "read",
+    "id": "item.scan-text",
+    "kind": "query",
+    "summary": "Split text recognized in a card or ID photo into item fields"
   },
   {
     "access": "write",

@@ -12,6 +12,7 @@ mod cxp;
 mod file_import;
 mod generate;
 mod recovery;
+mod site_icon;
 mod sync;
 mod two_factor;
 
