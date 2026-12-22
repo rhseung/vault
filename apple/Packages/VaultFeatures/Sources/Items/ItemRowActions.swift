@@ -30,9 +30,11 @@ struct ItemRowActions: ViewModifier {
             Button("복원") { act { model.restorePicked() } }
         } else {
             Button(item.favorite ? "즐겨찾기 해제" : "즐겨찾기") { act { model.favoritePicked(!item.favorite) } }
-            Button("복제") {
-                model.target(item.id)
-                Task { await model.duplicate() }
+            if !model.picked.contains(item.id) || model.picked.count < 2 {
+                Button("복제") {
+                    model.target(item.id)
+                    Task { await model.duplicate() }
+                }
             }
             Button(model.filter == .archive ? "보관함에서 꺼내기" : "보관") { act { model.archivePicked(model.filter != .archive) } }
             Divider()

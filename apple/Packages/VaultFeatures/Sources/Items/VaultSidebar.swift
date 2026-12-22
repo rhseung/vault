@@ -58,7 +58,6 @@ struct VaultSidebar: View {
                     row(tag, systemImage: "folder.fill", count: nil, filter: .tag(tag))
                         .dropDestination(for: String.self) { ids, _ in
                             model.addTag(tag, to: ids)
-                            return true
                         }
                 }
             }

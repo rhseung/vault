@@ -18,6 +18,9 @@ public struct ItemWindow: View {
             if let own {
                 ItemDetailColumn(model: own, staticRendering: false)
                     .navigationTitle(own.detail?.title ?? "")
+                    .environment(\.siteIcons, .live)
+                    .focusedSceneValue(\.focusedItems, own)
+                    .focusedSceneValue(\.vaultItemCopy, own.isEditing ? nil : own.selectionCopy)
             } else {
                 Color.clear
             }

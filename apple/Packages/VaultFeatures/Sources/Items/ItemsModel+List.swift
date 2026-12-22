@@ -23,20 +23,24 @@ extension ItemsModel {
         (picked.contains(id) ? pickedIDs : [id]).joined(separator: "\n")
     }
 
-    func addTag(_ tag: String, to payload: [String]) {
+    // 보관함 목록에서 끌어 온 항목은 summaries에 없어 지금 목록에서 태그를 찾는다. 처리할 항목이 없으면 놓기를 거절한다.
+    @discardableResult
+    func addTag(_ tag: String, to payload: [String]) -> Bool {
         let ids = payload.flatMap { $0.split(separator: "\n").map(String.init) }
         reload()
+        let known = ids.compactMap { id in summaries[id] ?? items.first { $0.id == id } }
+        guard !known.isEmpty else { return false }
         perform {
-            for id in ids {
-                guard let item = summaries[id], !item.tags.contains(tag) else { continue }
-                record(try engine.run("item.edit", input: TagsInput(id: id, tags: item.tags + [tag])).effects)
+            for item in known where !item.tags.contains(tag) {
+                record(try engine.run("item.edit", input: TagsInput(id: item.id, tags: item.tags + [tag])).effects)
             }
         }
+        return true
     }
 
     func move(_ payload: [String], to vault: String?) async {
         let ids = Set(payload.flatMap { $0.split(separator: "\n").map(String.init) })
-        guard !ids.isEmpty else { return }
+        guard !ids.isEmpty, vault != self.vault else { return }
         picked = ids
         await move(to: vault)
     }
