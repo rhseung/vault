@@ -24,10 +24,11 @@ pub struct Output {
     summary = "Build the connection URL of a database item",
     access = "reveal"
 )]
-pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
+pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     let item = state
         .item(&input.id)
         .ok_or_else(|| OpError::NotFound(input.id.clone()))?;
+    super::reveal::require_approval(item, "password", "item.db-url", env)?;
     let db = structured::connection(item)?;
     if db.engine().is_none() {
         return Err(OpError::Invalid(format!("{} has no known engine", item.title)));

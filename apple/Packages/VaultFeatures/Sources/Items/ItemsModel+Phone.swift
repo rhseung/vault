@@ -7,7 +7,14 @@ extension ItemsModel {
     }
 
     func copyOneTimeCode(for id: String) {
-        if let code = oneTimeCode(for: id) { copier(code.code, true) }
+        guard needsReauth("otp", of: id) else {
+            if let code = oneTimeCode(for: id) { copier(code.code, true) }
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard let self, await confirm("일회용 코드 복사"), let code = oneTimeCode(for: id, approved: true) else { return }
+            copier(code.code, true)
+        }
     }
 
     var twoFactorItems: [ItemSummary] {

@@ -56,8 +56,24 @@ fn target(raw: &str) -> Option<Target> {
     Some(Target::Web(url))
 }
 
+// IP 주소는 등록 도메인이 없어 호스트 전체로 본다. psl은 192.168.0.1을 0.1로 줄인다.
 fn registrable(host: &str) -> &str {
+    if host.trim_matches(['[', ']']).parse::<std::net::IpAddr>().is_ok() {
+        return host;
+    }
     psl::domain_str(host).unwrap_or(host)
+}
+
+// www.만 다른 같은 호스트. 이 PR 전 저장은 www.를 떼고 적어서 저장할 때는 같은 사이트로 본다.
+pub fn same_host_ignoring_www(saved: &str, page: &str) -> bool {
+    let host = |raw: &str| match target(raw)? {
+        Target::Web(u) => u.host_str().map(str::to_ascii_lowercase),
+        Target::App(_) => None,
+    };
+    match (host(saved), host(page)) {
+        (Some(a), Some(b)) => a.strip_prefix("www.").unwrap_or(&a) == b.strip_prefix("www.").unwrap_or(&b),
+        _ => false,
+    }
 }
 
 #[derive(Deserialize)]
@@ -350,6 +366,25 @@ mod tests {
             "https://example.com/login",
             UrlMatch::Exact,
             "https://example.com/join"
+        ));
+    }
+
+    #[test]
+    fn ip_hosts_match_only_themselves() {
+        assert!(!matches(
+            "http://192.168.0.1",
+            UrlMatch::Domain,
+            "http://10.0.0.1"
+        ));
+        assert!(matches(
+            "http://192.168.0.1",
+            UrlMatch::Domain,
+            "http://192.168.0.1/login"
+        ));
+        assert!(!matches(
+            "http://[::1]:8080",
+            UrlMatch::Domain,
+            "http://[::2]:8080"
         ));
     }
 

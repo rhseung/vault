@@ -41,12 +41,19 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
     }
 
     // 확장이 받는 서비스 식별자(도메인이나 URL)에 맞는 것만 고른다. 항목 웹사이트에 정한 일치 방식을 따른다.
+    // 한 항목에 웹사이트가 여럿이면 함께 맞을 수 있어 항목마다 하나만 남긴다.
     public func passwords(for services: [String]) -> [Password] {
-        passwords.filter { password in services.contains { Self.matches($0, password.site, match: password.match) } }
+        var seen = Set<String>()
+        return passwords.filter { password in
+            services.contains { Self.matches($0, password.site, match: password.match) } && seen.insert(password.item).inserted
+        }
     }
 
     public func codes(for services: [String]) -> [Code] {
-        codes.filter { code in services.contains { Self.matches($0, code.site, match: code.match) } }
+        var seen = Set<String>()
+        return codes.filter { code in
+            services.contains { Self.matches($0, code.site, match: code.match) } && seen.insert(code.item).inserted
+        }
     }
 
     // 판정은 코어 urls가 한다. 확장과 같은 공유 도메인 목록과 일치 방식을 따른다.
