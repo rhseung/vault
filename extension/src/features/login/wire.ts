@@ -22,6 +22,7 @@ export type Filled = {
   code?: string;
   remaining_seconds?: number;
   period?: number;
+  submit?: boolean;
 };
 export type Offer = {
   host: string;

@@ -24,6 +24,26 @@ pub fn website_matches(item: &Item) -> Vec<(&str, UrlMatch)> {
         .collect()
 }
 
+// 페이지에 가장 잘 맞는 웹사이트 필드부터 보고, 자동 제출을 정해 둔 첫 필드를 따른다.
+pub fn autosubmit(item: &Item, url: &str) -> Option<bool> {
+    let spec = layout::spec(item).ok()?;
+    let mut matched: Vec<_> = layout::ordered(item, spec)
+        .into_iter()
+        .filter(|f| f.kind == FieldKind::Url)
+        .filter_map(|f| {
+            let mode = f
+                .field
+                .url_match
+                .as_deref()
+                .and_then(|m| m.parse().ok())
+                .unwrap_or_default();
+            urls::strength(f.field.value.expose().trim(), mode, url).map(|s| (s, f.field.autosubmit))
+        })
+        .collect();
+    matched.sort_by_key(|(strength, _)| std::cmp::Reverse(*strength));
+    matched.into_iter().find_map(|(_, autosubmit)| autosubmit)
+}
+
 pub fn on_page(item: &Item, url: &str) -> Option<Strength> {
     website_matches(item)
         .into_iter()

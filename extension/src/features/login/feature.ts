@@ -2,7 +2,14 @@ import { callApproved, call } from "../../platform/native";
 import { readSettings } from "../../platform/settings";
 import { defineFeature } from "../feature";
 
-import { codeInput, identifierInput, passwordInputs, setValue, usernameInput } from "./form";
+import {
+  codeInput,
+  identifierInput,
+  passwordInputs,
+  setValue,
+  submitAfterFill,
+  usernameInput,
+} from "./form";
 import { show } from "./panels";
 import {
   type Accounts,
@@ -170,6 +177,12 @@ export async function fillLogin(item: string): Promise<boolean> {
     setValue(password, values.password);
   }
   watchSubmit(values.user, values.password);
+  const onlyPassword =
+    password !== undefined &&
+    passwordInputs().filter((input) => input.form === password.form).length === 1;
+  if (values.submit === true && onlyPassword && values.password !== undefined) {
+    submitAfterFill(password, remembered !== undefined);
+  }
   return true;
 }
 

@@ -65,6 +65,7 @@ impl Item {
                 field(id, "url-match"),
                 Register::MaybeText(f.url_match.as_deref()),
             );
+            out.insert(field(id, "autosubmit"), Register::MaybeFlag(f.autosubmit));
         }
         for (id, s) in &self.sections {
             out.insert(section(id, "label"), Register::MaybeText(s.label.as_deref()));

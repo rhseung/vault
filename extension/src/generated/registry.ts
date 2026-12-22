@@ -51,6 +51,12 @@ export const OPS = [
   },
   {
     "access": "read",
+    "id": "autofill.preferences",
+    "kind": "query",
+    "summary": "Read the autofill settings shared by every device"
+  },
+  {
+    "access": "read",
     "id": "autofill.provider-identities",
     "kind": "query",
     "summary": "List the user names, passkeys and code labels the system autofill shows"
@@ -90,6 +96,12 @@ export const OPS = [
     "id": "autofill.save-offer",
     "kind": "query",
     "summary": "Decide whether to offer saving what a page was signed in with"
+  },
+  {
+    "access": "write",
+    "id": "autofill.set-preferences",
+    "kind": "action",
+    "summary": "Change the autofill settings shared by every device"
   },
   {
     "access": "read",
