@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Testing
 import VaultKit
@@ -25,3 +26,4 @@ private final class LoginState {
     #expect(model.agentAtLogin)
     #expect(state.enabled)
 }
+#endif
