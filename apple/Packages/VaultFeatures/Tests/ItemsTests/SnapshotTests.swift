@@ -167,7 +167,6 @@ private func prefetchedIcons(_ hosts: [String]) async -> SiteIconLoader {
     let icons = found
     return SiteIconLoader(cached: { icons[$0] }, load: { icons[$0] })
 }
-#endif
 
 @MainActor
 @Test func writesGeneratorSnapshot() throws {
@@ -178,3 +177,4 @@ private func prefetchedIcons(_ hosts: [String]) async -> SiteIconLoader {
         PasswordGeneratorPanel(initial: "Fake-Pass-Word-0000") { _ in }
     }
 }
+#endif
