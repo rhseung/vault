@@ -114,7 +114,11 @@ fn update(state: &State, id: &ItemId, input: Input, env: &Env) -> Result<Change<
     let item = state
         .item(id)
         .filter(|i| i.in_use() && i.item_type == "login")
-        .filter(|i| site::on_page(i, &input.url).is_some() || site::same_host(i, &input.url))
+        .filter(|i| {
+            site::on_page(i, &input.url).is_some()
+                || site::same_host(i, &input.url)
+                || site::under_host(i, &input.url)
+        })
         .ok_or_else(|| OpError::NotFound(id.clone()))?;
     let mut fields = BTreeMap::from([("password".to_owned(), input.password)]);
     if text(item, "username").is_empty() && !input.username.is_empty() {
@@ -296,5 +300,22 @@ mod tests {
             );
             assert_eq!(state.items().count(), 1, "{mode}");
         }
+    }
+
+    #[test]
+    fn a_subdomain_page_updates_the_parent_host_login() {
+        let mut state = State::default();
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://naver.com", "username": "octo", "password": "not-real-1" }),
+        );
+        let changed = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://nid.naver.com/login", "username": "octo", "password": "not-real-2" }),
+        );
+        assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
+        assert_eq!(state.items().count(), 1);
     }
 }
