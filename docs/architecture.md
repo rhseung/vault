@@ -55,8 +55,11 @@ UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레�
 **브라우저 확장 연결**: Safari는 Safari Web Extension을 앱 번들에 넣고, Chrome·Arc·Firefox도 같은 WebExtension 코드를 쓴다. 확장은 네이티브 메시징으로 맥 앱과 대화하고, 앱이 Touch ID로 확인한 뒤 필요한 값 하나만 돌려준다. Safari에서 패스키는 시스템 제공자가 처리하고, Chromium·Firefox에서는 확장이 페이지 스크립트로 `navigator.credentials.create/get`을 가로채 맥 앱에 서명을 맡긴다. 앱이 없거나 응답하지 않으면 확장은 설치 안내만 보인다.
 
 - Chromium 계열과 Firefox는 네이티브 메시징 호스트 `me.rhseung.vault`(`vault-native-host`)를 거친다. `vault browser install`이 설치된 브라우저마다 호스트 매니페스트를 쓴다. 확장 id는 매니페스트 공개 키로 고정한다(`extension/identity.json`, Firefox는 `vault@rhseung.me`).
+- Firefox 빌드(`pnpm --dir extension run build:firefox`)는 MV2이고 최소 판은 140이다(`data_collection_permissions`가 140부터, 확장은 밖으로 보내는 데이터가 없어 `none`). 패스키 가로채기는 Chromium과 같은 MAIN world 콘텐츠 스크립트를 쓴다. Firefox는 128부터 MV2에서도 MAIN world를 받고, `<script>`로 넣으면 비동기로 붙어 페이지가 먼저 `navigator.credentials`를 부를 수 있어서다. CI `web` 작업이 빌드한 뒤 `web-ext lint`를 돌린다.
+- 정식 Firefox는 서명된 확장만 설치하므로 AMO에 목록에 없는(unlisted) 채널로 서명한다: `vault run -- pnpm --dir extension run sign:firefox`(AMO API 키는 `WEB_EXT_API_KEY`, `WEB_EXT_API_SECRET`으로 vault.toml에 둔다). 개발 중에는 `about:debugging`에서 `.output/firefox-mv2/manifest.json`을 임시로 불러온다.
 - Safari 확장은 앱 확장 핸들러(`BrowserBridge`)가 같은 일을 한다. 샌드박스 임시 예외로 `~/.vault` 소켓에만 닿는다.
 - 확장이 부를 수 있는 동작은 `vault-core`의 `wire::browser` 허용 목록 하나로 정한다. 호출자는 늘 사람으로 보내고, 잠금 해제 요청은 입력을 비워 앱이 Touch ID를 띄우게만 한다.
+- 폼 채우기는 데몬이 한다(`daemon.fill-candidates`, `daemon.fill`). 확장은 입력란 모양(폼 스냅숏과 같은 이름)만 보내고, 데몬이 `vault-autofill`로 분류하고 사이트 규칙을 적용해 항목을 고른 뒤 나뉜 칸과 드롭다운까지 계산한 값을 돌려준다. 주소가 저장된 항목은 그 사이트에서만, 닮은 도메인에서는 아무 로그인도 내지 않는다. 페이지 주소는 메시지 내용이 아니라 브라우저가 알려 준 보낸 쪽 주소를 쓴다.
 
 **폼 분류 파이프라인**(`vault-autofill`): 사이트마다 다른 폼에 대응하려고 판단을 층으로 나누고, 층마다 파일 하나로 끼울 수 있게 한다. 확장(WASM), 맥 유니버설 자동완성, iOS가 같은 코드를 쓴다.
 
@@ -73,7 +76,7 @@ UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레�
 - 회귀 테스트는 폼 스냅숏 하나가 파일 하나다(`crates/autofill/tests/forms/<이름>.json`: 칸 속성과 기대 종류, 값은 넣지 않는다). 사이트에서 안 되는 칸을 고칠 때는 스냅숏을 먼저 넣어 실패를 보이고, 사이트 파일이나 휴리스틱을 더해 통과시킨다. 다른 스냅숏이 깨지면 CI가 막는다.
 - 사이트 파일은 휴리스틱으로 일반화할 수 없는 경우에만 쓴다. 같은 모양이 두 사이트 이상에서 보이면 휴리스틱으로 올린다.
 
-**아이콘**: 사이트 파비콘은 기기가 사이트에서 직접 가져와(`/favicon.ico`, 웹 앱 매니페스트, `apple-touch-icon`) 암호화 캐시에 둔다. 외부 아이콘 서비스를 쓰면 금고의 도메인 목록이 그 서비스에 새기 때문이다.
+**아이콘**: 사이트 파비콘은 기기가 사이트에서 직접 가져와(`/favicon.ico`, 웹 앱 매니페스트, `apple-touch-icon`) 암호화 캐시에 둔다. 외부 아이콘 서비스를 쓰면 금고의 도메인 목록이 그 서비스에 새기 때문이다. 후보 고르기는 `vault-core`(`items/site_icon.rs`)가 하고, 받기는 VaultKit `SiteIcons`가 쿠키 없는 세션으로 https만 쓴다. 캐시는 이 기기 키체인 키(`ThisDeviceOnly`)로 ChaCha20-Poly1305 봉인하고 파일 이름은 같은 키의 HMAC이라, 캐시만 봐서는 어떤 사이트인지 알 수 없다. 실패한 사이트는 사흘, 받은 아이콘은 30일 뒤 다시 받는다.
 
 ## 3. 암호화 키 설계
 
@@ -341,6 +344,8 @@ Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 �
 | `ProvidesOneTimeCodes`                                                         | OTP                                 | iOS 18 / macOS 15              |
 | `ProvidesTextToInsert`                                                         | 아무 텍스트 필드에 임의 텍스트 삽입 | iOS 18 (macOS 미지원으로 보임) |
 | `SupportsCredentialExchange` + `SupportedCredentialExchangeVersions = ["1.0"]` | 다른 관리자와 가져오기·내보내기     | iOS·macOS 26                   |
+| `SupportsGeneratePasswordCredentials`                                          | 가입 폼 비밀번호 만들기             | iOS 26.2 (macOS 없음)          |
+| `SupportsSavePasswordCredentials`                                              | 폼에 쓴 비밀번호 저장               | iOS 26.2 (macOS 없음)          |
 
 진입점:
 
@@ -350,6 +355,13 @@ Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 �
 - `prepareInterfaceForExtensionConfiguration()`: 설정에서 처음 켰을 때의 초기 화면.
 - `prepareInterface(for: ASSavePasswordRequest)`, `performWithoutUserInteraction(generatePasswordsRequest:)`: 비밀번호 저장·생성 요청(도입 버전 문서 미표기).
 - `report…` 메서드 4종: 아이디 변경, 패스키 폐기, 비밀번호 미사용 신호. `ASCredentialUpdater`의 신호로 금고를 최신으로 유지한다.
+
+Vault의 구현:
+
+- 확장은 App Group의 레코드 사본(`Records/`)을 이 기기 사본(Secure Enclave, Touch ID·Apple Watch·기기 암호 중 사용자가 고른 것)으로 열어 읽는다. 확장에서 바뀐 항목(패스키 등록, 서명 카운터)은 봉인해 `pending/`에 넣고, 본 앱이 열릴 때 CloudKit에 보낸다.
+- 비밀번호는 `autofill.provider-password`(reveal), 패스키는 `autofill.passkey-get`·`passkey-create`에 시스템이 준 `client_data_hash`를 넘긴다. 이때 clientDataJSON은 돌려주지 않는다.
+- 목록은 `autofill.provider-identities`로 만들어 금고를 열 때마다 `ASCredentialIdentityStore`를 통째로 바꾼다.
+- 신호(`reportUnknownPublicKeyCredential`, `reportAllAcceptedPublicKeyCredentials`, `reportPublicKeyCredentialUpdate`)는 `autofill.passkey-signal`로 반영한다. 사이트가 버린 키만 든 항목은 휴지통(30일)으로 보내고, 비밀번호도 든 항목은 그대로 둔다. 금고가 잠겨 있으면 App Group `signals/`에 적어 두었다가 다음에 열 때 반영한다.
 
 `ASCredentialIdentityStore`: 아이디와 사이트(비밀번호 제외)를 미리 등록해 두면 QuickType 바와 macOS 자동완성 팝업에 바로 뜬다. 메타데이터는 앱 컨테이너에 저장되고 앱을 지우면 함께 지워진다([Apple Platform Security](https://support.apple.com/guide/security/sec6319ac7b9/web)). 동기화마다 갱신한다.
 
@@ -378,7 +390,15 @@ Automerge·Yjs 같은 범용 CRDT 라이브러리는 쓰지 않는다. 값이 �
 
 OTP([문서](https://developer.apple.com/documentation/authenticationservices/providing-one-time-passcodes-to-autofill)): `ProvidesOneTimeCodes`. `.oneTimeCode` 요청에 `completeOneTimeCodeRequest(using:)`로 같은 도메인 로그인의 TOTP 코드를 돌려준다. 목록은 `prepareOneTimeCodeCredentialList(for:)`. 일부 사이트에서 서비스 식별자가 비거나 분기가 호출되지 않는다는 보고가 있다([포럼 1](https://developer.apple.com/forums/thread/771948), [포럼 2](https://developer.apple.com/forums/thread/782865)).
 
-텍스트 삽입: `ProvidesTextToInsert`, `prepareInterfaceForUserChoosingTextToInsert()`, `completeRequest(withTextToInsert:)`. 필드를 자동 인식하는 기능이 아니라 사용자가 항목과 필드를 고르는 방식이다. macOS에서는 동작하지 않는다는 질문에 Apple이 피드백만 요청했다([포럼](https://developer.apple.com/forums/thread/769017)), 간헐적 실패 보고도 있다([포럼](https://developer.apple.com/forums/thread/776124)). 그래서 macOS의 신분증·계좌·토큰은 유니버설 자동완성 헬퍼와 브라우저 확장이 맡는다. 시스템 API에는 카드·주소·신원을 형식 있게 넘기는 경로가 없어(추측) 웹폼은 브라우저 확장이 칸별로 채운다.
+텍스트 삽입: `ProvidesTextToInsert`, `prepareInterfaceForUserChoosingTextToInsert()`, `completeRequest(withTextToInsert:)`. 필드를 자동 인식하는 기능이 아니라 사용자가 항목과 필드를 고르는 방식이다. macOS에서는 동작하지 않는다는 질문에 Apple이 피드백만 요청했다([포럼](https://developer.apple.com/forums/thread/769017)), 간헐적 실패 보고도 있다([포럼](https://developer.apple.com/forums/thread/776124)). 그래서 macOS의 신분증·계좌·토큰은 유니버설 자동완성 헬퍼와 브라우저 확장이 맡는다.
+
+Vault의 텍스트 삽입: `autofill.provider-texts`가 칸 이름만 담은 목록(항목, 칸 id, 이름, 숨김 여부)을 주고, 사용자가 항목과 칸을 고르면 `autofill.provider-text`(reveal)가 그 칸 값 하나만 넘긴다. 이름·주소·OTP 설정·파일·참조처럼 글자로 넣으면 뜻이 없는 칸은 목록에서 뺀다.
+
+### 7.4.1 가입 폼 비밀번호 만들기와 저장 (iOS 26.2)
+
+`performWithoutUserInteraction(generatePasswordsRequest:)`와 `prepareInterface(for: ASGeneratePasswordsRequest)`는 폼의 `passwordrules`, 확인 칸 규칙, Apple의 사이트 규칙(`passwordRulesFromQuirks`)을 받는다. Vault는 금고를 열지 않고 `vault-ffi`의 `generate_passwords`로 만든다. 규칙 순서는 폼 규칙, 확인 칸 규칙, Apple 사이트 규칙, Vault 사이트 규칙이다. 결과는 강력(`strong`), 특수문자 없는 것(`alphanumeric`, 사이트가 특수문자를 요구하면 빠짐), 단어 묶음(`passphrase`, 사이트 규칙이 없을 때만)이다.
+
+저장은 `performWithoutUserInteractionIfPossible(savePasswordRequest:)`가 열린 금고에서 `autofill.save-login`으로 바로 하고, 잠겨 있으면 `userInteractionRequired`로 넘겨 `prepareInterface(for: ASSavePasswordRequest)`에서 Face ID 뒤에 저장한다. 같은 사이트·아이디 항목이 있으면 비밀번호만 바꾸고 옛 값은 필드 기록에 남는다. 시스템 API에는 카드·주소·신원을 형식 있게 넘기는 경로가 없어(추측) 웹폼은 브라우저 확장이 칸별로 채운다.
 
 ### 7.5 자격 증명 교환 (CXP)
 
@@ -433,7 +453,7 @@ macOS 27.3([9to5Mac](https://9to5mac.com/2026/11/16/macos-27-3-includes-new-priv
 
 ### 7.8 watchOS
 
-Credential Provider가 없고, `ASAuthorizationPlatformPublicKeyCredentialProvider`도 watchOS를 지원하지 않는다([문서](https://developer.apple.com/documentation/authenticationservices/asauthorizationplatformpublickeycredentialprovider)). 워치 로그인 칸은 iPhone의 Continuity Keyboard가 처리하는데, iPhone에 켠 서드파티 제공자가 제안되는지는 문서에 없다(추측: 실기기 확인, [문서](https://developer.apple.com/documentation/watchos-apps/authenticating-users-on-apple-watch)). 워치 앱은 TOTP 계산, 즐겨찾기 보기, Wi-Fi 접속, 승인만 한다.
+Credential Provider가 없고, `ASAuthorizationPlatformPublicKeyCredentialProvider`도 watchOS를 지원하지 않는다([문서](https://developer.apple.com/documentation/authenticationservices/asauthorizationplatformpublickeycredentialprovider)). 워치 로그인 칸은 iPhone의 Continuity Keyboard가 처리하는데, iPhone에 켠 서드파티 제공자가 제안되는지는 문서에 없다(추측: 실기기 확인, [문서](https://developer.apple.com/documentation/watchos-apps/authenticating-users-on-apple-watch)). 워치 앱은 TOTP 계산, 즐겨찾기 보기, Wi-Fi 접속, 승인만 한다. 워치는 VaultCore를 링크하지 않고 `apple/Packages/WatchLink`(묶음 형식, CryptoKit HMAC으로 TOTP, 키체인 저장, WatchConnectivity)만 쓴다. 묶음은 `updateApplicationContext`로 보내 마지막 것만 남고, 워치의 답은 `sendMessage`로 간다.
 
 ### 7.9 OS 변경 이력
 

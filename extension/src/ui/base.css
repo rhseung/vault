@@ -1,27 +1,5 @@
 @import "./generated/tokens.css";
 
-/* SF Pro는 Apple 기기 밖에서 쓸 수 없어 맥이 아닌 곳에서는 Pretendard GOV로 그린다. */
-@font-face {
-  font-family: "Pretendard GOV";
-  src: url("./fonts/PretendardGOVVariable.woff2") format("woff2-variations");
-  font-weight: 45 920;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Paper Mono";
-  src: url("./fonts/PaperMono-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Paper Mono";
-  src: url("./fonts/PaperMono-Medium.woff2") format("woff2");
-  font-weight: 500 700;
-  font-display: swap;
-}
-
 .vault-root {
   font-family: var(--font-sans);
   font-size: var(--font-body-size);
@@ -298,4 +276,135 @@
 .code {
   font-family: var(--font-mono);
   font-size: var(--font-code-size);
+}
+
+/* 페이지 오른쪽 위 패널. 그림자는 패널 바깥 틀에만 두고 안쪽 카드는 평평하게. */
+.panel {
+  width: 340px;
+  box-sizing: border-box;
+  padding: var(--space-list-padding);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-list-padding);
+  border: 1px solid var(--color-sidebar-edge);
+  border-radius: var(--radius-window-inner);
+  box-shadow:
+    0 12px 36px rgb(0 0 0 / 16%),
+    0 1px 3px rgb(0 0 0 / 8%);
+}
+
+.panel__header {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-list-item-horizontal) + 2px);
+  min-height: var(--size-control);
+  padding: 0 0 0 var(--space-list-item-horizontal);
+}
+
+.panel__site {
+  width: var(--size-list-icon);
+  height: var(--size-list-icon);
+  border-radius: var(--radius-list-icon);
+  overflow: hidden;
+  flex: none;
+  font-size: var(--font-secondary-size);
+  font-weight: var(--font-body-strong-weight);
+}
+
+.panel__title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-body-strong-size);
+  font-weight: var(--font-body-strong-weight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel__body > .list {
+  padding: 0;
+}
+
+.panel__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-group-gap);
+}
+
+.key-cap {
+  font-family: var(--font-sans);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  color: var(--color-text-tertiary);
+  background: var(--color-fill);
+  border-radius: 5px;
+  padding: 1px 6px;
+  flex: none;
+}
+
+.list-row[aria-selected="true"] .key-cap {
+  color: var(--color-accent-text);
+  background: transparent;
+}
+
+.list-row__icon--symbol {
+  background: var(--color-fill);
+  color: var(--color-text-secondary);
+}
+
+.list-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-list-item-horizontal) + 2px);
+  text-align: left;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--size-tag);
+  padding: 0 var(--space-list-item-horizontal);
+  border-radius: 999px;
+  background: var(--color-fill);
+  font-size: var(--font-secondary-size);
+}
+
+.dots {
+  letter-spacing: 2px;
+  font-size: 8px;
+  vertical-align: middle;
+}
+
+.code-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-group-gap);
+  padding: calc(var(--space-grid) * 3) var(--space-row-leading);
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.code-card__value {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  min-height: 1.2em;
+  margin-right: auto;
+}
+
+.code-card__seconds {
+  font-size: var(--font-secondary-size);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.list-row:not([aria-selected="true"]):hover,
+.list-row:not([aria-selected="true"]):focus-visible {
+  background: var(--color-selection);
+  outline: none;
 }

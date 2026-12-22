@@ -39,6 +39,9 @@ pub struct Summary {
     pub tags: Vec<String>,
     pub favorite: bool,
     pub color: Option<String>,
+    // 아이콘을 받아 올 사이트 호스트. 값이 아니라 첫 웹사이트 필드의 호스트만 내보낸다.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
     pub two_factor: bool,
     // 다른 항목과 같은 비밀번호를 쓰거나 비밀번호가 짧다. 값은 내보내지 않고 표시만 한다.
     pub at_risk: bool,
@@ -90,13 +93,13 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             tags: item.tags.clone(),
             favorite: item.favorite,
             color: item.color.clone(),
+            site: super::site_icon::site(item),
             two_factor: layout::spec(item).is_ok_and(|spec| {
                 layout::ordered(item, spec)
                     .iter()
                     .any(|f| f.kind == FieldKind::Totp && !f.field.value.expose().is_empty())
             }),
-            at_risk: passwords(item)
-                .any(|p| p.chars().count() < MIN_PASSWORD || reuse.get(p).is_some_and(|n| *n > 1)),
+            at_risk: passwords(item).any(|p| super::health::weak(p) || reuse.get(p).is_some_and(|n| *n > 1)),
             trashed_ms: item.trashed_ms,
             updated_ms: item.updated_ms,
         })
@@ -109,8 +112,6 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     });
     Ok(Output { items })
 }
-
-const MIN_PASSWORD: usize = 8;
 
 fn passwords(item: &Item) -> impl Iterator<Item = &str> {
     item.fields
@@ -128,7 +129,7 @@ fn passwords(item: &Item) -> impl Iterator<Item = &str> {
         .filter(|value| !value.is_empty())
 }
 
-fn subtitle(item: &Item) -> Option<String> {
+pub fn subtitle(item: &Item) -> Option<String> {
     let spec = layout::spec(item).ok()?;
     layout::ordered(item, spec)
         .into_iter()

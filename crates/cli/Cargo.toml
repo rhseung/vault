@@ -32,6 +32,7 @@ signal-hook.workspace = true
 mlua.workspace = true
 ring.workspace = true
 base64.workspace = true
+regex-lite.workspace = true
 
 [dev-dependencies]
 sha2.workspace = true

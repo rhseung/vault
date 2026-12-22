@@ -1,0 +1,3 @@
+title = "GitHub token"
+pattern = '\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,255})\b'
+keywords = ["ghp_", "gho_", "ghu_", "ghs_", "ghr_"]

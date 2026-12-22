@@ -79,6 +79,11 @@ dark = "#382B3B"
 light = "#704A78"
 dark = "#DAB5E3"
 
+# 투명한 파비콘을 얹는 바탕. 파비콘은 흰 바탕을 기준으로 그려져 다크에서도 밝게 둔다.
+[color.site-icon-background]
+light = "#FFFFFF"
+dark = "#E9E7E2"
+
 [color.separator]
 light = "#E3E0D9"
 dark = "#383632"
@@ -162,6 +167,19 @@ dark = "#F0A85A"
 [color.warning-soft]
 light = "#FBEBD6"
 dark = "#F0A85A24"
+
+# 일회용 코드 링. 남은 시간에 따라 초록에서 주황, 빨강으로 이어서 바뀐다.
+[color.countdown-fresh]
+light = "#1F9A6E"
+dark = "#3FC49A"
+
+[color.countdown-soon]
+light = "#E08A1E"
+dark = "#F0A85A"
+
+[color.countdown-late]
+light = "#D9452B"
+dark = "#F2584A"
 
 [color.danger]
 light = "#A3341A"
@@ -256,6 +274,7 @@ section-gap = 18
 toolbar = 44
 
 [size]
+checkbox = 16
 control = 28
 # iOS는 손가락으로 누르므로 버튼을 HIG 최소 터치 영역에 맞춘다.
 control-touch = 44
@@ -278,6 +297,7 @@ window-min-width = 720
 window-min-height = 480
 
 [radius]
+checkbox = 4
 menu-item = 6
 # 겹친 모서리는 안쪽 반경 + 간격 = 바깥 반경으로 맞춘다.
 # 아이콘 5 + 줄 안 여백 7 = 줄 12, 줄 12 + list-padding 6 = 판 18, 판 18 + panel-inset 6 = 창 24.

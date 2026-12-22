@@ -3428,6 +3428,7 @@ dependencies = [
  "mlua",
  "nix",
  "rand_core",
+ "regex-lite",
  "ring",
  "rpassword",
  "serde",
@@ -3488,6 +3489,7 @@ dependencies = [
  "ssh-key",
  "time",
  "toml 1.2.3+spec-1.1.0",
+ "vault-autofill",
  "vault-core",
  "webpki-roots",
  "zeroize",
@@ -3502,7 +3504,9 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "uniffi",
+ "vault-autofill",
  "vault-core",
+ "vault-import",
  "zeroize",
 ]
 

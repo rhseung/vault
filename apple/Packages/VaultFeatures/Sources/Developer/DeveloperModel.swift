@@ -45,6 +45,28 @@ public struct SSHKey: Identifiable, Equatable, Sendable {
     }
 }
 
+// vault mcp나 CLI로 데몬을 부른 에이전트. 데몬이 켜진 동안만 기억한다.
+public struct ConnectedAgent: Identifiable, Equatable, Sendable {
+    public var id: String { name }
+    public let name: String
+    public let lastSeen: Date
+    public let calls: Int
+    public let lastOp: String
+
+    init?(_ value: JSONValue) {
+        guard let name = value["name"]?.string, let last = value["last_ms"]?.number else { return nil }
+        self.name = name
+        lastSeen = Date(timeIntervalSince1970: last / 1000)
+        calls = Int(value["calls"]?.number ?? 0)
+        lastOp = value["last_op"]?.string ?? ""
+    }
+
+    // 5분 안에 부른 에이전트는 지금 붙어 있는 것으로 본다. MCP 서버는 도구를 부를 때만 데몬에 닿는다.
+    func isActive(at now: Date) -> Bool {
+        now.timeIntervalSince(lastSeen) < 5 * 60
+    }
+}
+
 public struct DeveloperCommand: Sendable {
     public enum Run: Sendable {
         case terminal
@@ -60,6 +82,8 @@ public struct DeveloperCommand: Sendable {
 @Observable
 public final class DeveloperModel {
     public private(set) var keys: [SSHKey] = []
+    public private(set) var agents: [ConnectedAgent] = []
+    public private(set) var refreshedAt = Date.distantPast
     public private(set) var unavailable = false
     public private(set) var locked = false
     public private(set) var hookInstalled = false
@@ -67,6 +91,7 @@ public final class DeveloperModel {
     private let zshrc: URL
     private let call: @MainActor (String, JSONValue) throws -> JSONValue
     private let copier: @MainActor (String) -> Void
+    private let clock: @MainActor () -> Date
     private let terminal: @MainActor (String) -> Void
 
     public convenience init(client: DaemonClient = DaemonClient(), copier: @escaping @MainActor (String) -> Void) {
@@ -86,21 +111,25 @@ public final class DeveloperModel {
         zshrc: URL,
         copier: @escaping @MainActor (String) -> Void,
         terminal: @escaping @MainActor (String) -> Void = { _ in },
+        clock: @escaping @MainActor () -> Date = { Date() },
         call: @escaping @MainActor (String, JSONValue) throws -> JSONValue
     ) {
         self.agentSocket = agentSocket
         self.zshrc = zshrc
         self.copier = copier
+        self.clock = clock
         self.terminal = terminal
         self.call = call
     }
 
     public func refresh() {
+        refreshedAt = clock()
         hookInstalled = (try? String(contentsOf: zshrc, encoding: .utf8))?.contains(Self.shellHook) ?? false
         do {
             let status = try call("daemon.status", .object([:]))
             locked = status["locked"]?.bool ?? true
             unavailable = false
+            agents = (try? call("daemon.agents", .object([:]))["agents"]?.array ?? [])?.compactMap(ConnectedAgent.init) ?? []
             guard !locked else {
                 keys = []
                 return
@@ -109,7 +138,16 @@ public final class DeveloperModel {
         } catch {
             unavailable = true
             keys = []
+            agents = []
         }
+    }
+
+    func seen(_ agent: ConnectedAgent) -> String {
+        if agent.isActive(at: refreshedAt) { return "연결됨" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.unitsStyle = .full
+        return formatter.localizedString(for: agent.lastSeen, relativeTo: refreshedAt)
     }
 
     var socketDisplay: String {

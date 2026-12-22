@@ -82,14 +82,18 @@ impl PasskeyKey {
         out
     }
 
+    // 브라우저의 getPublicKey()가 돌려주는 SubjectPublicKeyInfo DER.
     #[must_use]
-    pub fn attestation_object(
-        &self,
-        rp_id: &str,
-        credential_id: &[u8],
-        aaguid: &[u8; 16],
-        flags: u8,
-    ) -> Vec<u8> {
+    pub fn public_key_der(&self) -> Vec<u8> {
+        use p256::pkcs8::EncodePublicKey as _;
+        self.0
+            .verifying_key()
+            .to_public_key_der()
+            .map_or_else(|_| Vec::new(), |doc| doc.as_bytes().to_vec())
+    }
+
+    #[must_use]
+    pub fn attested_data(&self, rp_id: &str, credential_id: &[u8], aaguid: &[u8; 16], flags: u8) -> Vec<u8> {
         let mut auth_data = authenticator_data(rp_id, flags | flags::ATTESTED_CREDENTIAL, 0);
         auth_data.extend_from_slice(aaguid);
         auth_data.extend_from_slice(
@@ -99,6 +103,18 @@ impl PasskeyKey {
         );
         auth_data.extend_from_slice(credential_id);
         auth_data.extend_from_slice(&self.cose_public_key());
+        auth_data
+    }
+
+    #[must_use]
+    pub fn attestation_object(
+        &self,
+        rp_id: &str,
+        credential_id: &[u8],
+        aaguid: &[u8; 16],
+        flags: u8,
+    ) -> Vec<u8> {
+        let auth_data = self.attested_data(rp_id, credential_id, aaguid, flags);
 
         let mut out = Vec::with_capacity(auth_data.len() + 32);
         cbor::map(&mut out, 3);

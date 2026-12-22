@@ -234,6 +234,27 @@ pub fn git_setup(item: &str, local: bool) -> Result<ExitCode, Failure> {
     })))
 }
 
+// 키 파일을 Vault에 옮긴 뒤에는 디스크의 평문 사본을 지우는 것이 목적이라 기본으로 지운다. 공개키 파일은 남긴다.
+pub fn import(file: &str, title: Option<&str>, keep: bool) -> Result<ExitCode, Failure> {
+    let path = Path::new(file);
+    let text = zeroize::Zeroizing::new(fs::read_to_string(path).map_err(Failure::Io)?);
+    let mut socket = Socket::from_env().map_err(|_| Failure::Daemon)?;
+    let mut input = json!({ "private_key": text.as_str() });
+    if let Some(title) = title {
+        input["title"] = json!(title);
+    }
+    let out = crate::project::call(&mut socket, "item.ssh-import", input)?;
+    if !keep {
+        fs::remove_file(path).map_err(Failure::Io)?;
+    }
+    Ok(output::print(&json!({
+        "item": out["id"],
+        "fingerprint": out["fingerprint"],
+        "existing": out["existing"],
+        "deleted": !keep,
+    })))
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::VecDeque;

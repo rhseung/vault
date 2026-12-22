@@ -20,10 +20,70 @@ export const OPS = [
     "summary": "Remember which field fills a box on a site"
   },
   {
+    "access": "write",
+    "id": "autofill.passkey-create",
+    "kind": "action",
+    "summary": "Make a passkey for a site after the person confirms"
+  },
+  {
+    "access": "write",
+    "id": "autofill.passkey-get",
+    "kind": "action",
+    "summary": "Sign in to a site with a passkey after the person confirms"
+  },
+  {
+    "access": "write",
+    "id": "autofill.passkey-signal",
+    "kind": "action",
+    "summary": "Apply a site's report that a passkey was removed or its user renamed"
+  },
+  {
+    "access": "read",
+    "id": "autofill.provider-identities",
+    "kind": "query",
+    "summary": "List the user names, passkeys and code labels the system autofill shows"
+  },
+  {
+    "access": "reveal",
+    "id": "autofill.provider-password",
+    "kind": "query",
+    "summary": "Give the system autofill a login's user name and password"
+  },
+  {
+    "access": "reveal",
+    "id": "autofill.provider-text",
+    "kind": "query",
+    "summary": "Give the system one field's value to insert as text"
+  },
+  {
+    "access": "read",
+    "id": "autofill.provider-texts",
+    "kind": "query",
+    "summary": "List the fields the system can insert as plain text"
+  },
+  {
     "access": "read",
     "id": "autofill.rules",
     "kind": "query",
     "summary": "List learned boxes, optionally for one site"
+  },
+  {
+    "access": "write",
+    "id": "autofill.save-login",
+    "kind": "action",
+    "summary": "Save the user name and password a page was signed in with"
+  },
+  {
+    "access": "read",
+    "id": "autofill.site-accounts",
+    "kind": "query",
+    "summary": "List the accounts saved for a page, without values"
+  },
+  {
+    "access": "reveal",
+    "id": "autofill.site-fill",
+    "kind": "query",
+    "summary": "Hand a page the login or one-time code it was saved for, after Touch ID"
   },
   {
     "access": "read",
@@ -165,6 +225,12 @@ export const OPS = [
   },
   {
     "access": "read",
+    "id": "item.health",
+    "kind": "query",
+    "summary": "Find weak, reused and breached passwords, missing 2FA, low recovery codes and expiring items"
+  },
+  {
+    "access": "read",
     "id": "item.list",
     "kind": "query",
     "summary": "List items by type or text, without values"
@@ -240,6 +306,18 @@ export const OPS = [
     "id": "item.reveal",
     "kind": "query",
     "summary": "Show an item's concealed values"
+  },
+  {
+    "access": "read",
+    "id": "item.scan-text",
+    "kind": "query",
+    "summary": "Split text recognized in a card or ID photo into item fields"
+  },
+  {
+    "access": "write",
+    "id": "item.ssh-import",
+    "kind": "action",
+    "summary": "Save an SSH private key as an SSH key item"
   },
   {
     "access": "write",
