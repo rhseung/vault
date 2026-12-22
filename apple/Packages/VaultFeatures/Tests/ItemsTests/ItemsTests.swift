@@ -81,7 +81,7 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
     #expect(model.items.map(\.title) == ["GitHub"])
     model.filter = .atRisk
     #expect(model.items.map(\.title) == ["AWS", "Supabase"])
-    #expect(model.health.findings.map(\.issue.problem) == [.weak, .twoFactor])
+    #expect(model.health.findings.map(\.issue.problem) == [.weak, .twoFactor, .passkey])
     #expect(model.health.count(.twoFactor) == 1)
     model.filter = .category(.wifi)
     #expect(model.items.map(\.title) == ["GIST-5G"])
