@@ -166,6 +166,9 @@ private func inkColumns(_ image: NSBitmapImageRep, from top: Int) -> ClosedRange
     model.cancelEditing()
     if let password = model.detail?.fields.first(where: { $0.id == "password" }) { model.toggleReveal(password) }
     try writeLive("stress-reveal", size: normal, to: folder) { window(model) }
+    model.picked = Set(model.items.map(\.id))
+    try writeLive("stress-picked-small", size: small, to: folder) { window(model) }
+    model.picked = []
     select("메모")
     try writeLive("stress-note", size: normal, to: folder) { window(model) }
     model.query = "없는 검색어"

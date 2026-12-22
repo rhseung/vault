@@ -3,9 +3,11 @@ import SwiftUI
 // 한 줄에 다 들어가지 않으면 다음 줄로 넘긴다. 개수를 모르는 태그와 버튼 묶음에 쓴다.
 public struct FlowRow: Layout {
     private let spacing: Double
+    private let centered: Bool
 
-    public init(spacing: Double = Tokens.Space.groupGap) {
+    public init(spacing: Double = Tokens.Space.groupGap, centered: Bool = false) {
         self.spacing = spacing
+        self.centered = centered
     }
 
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -19,7 +21,7 @@ public struct FlowRow: Layout {
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
         for row in rows(subviews, width: bounds.width) {
-            var x = bounds.minX
+            var x = bounds.minX + (centered ? (bounds.width - row.width) / 2 : 0)
             for index in row.indices {
                 let size = size(subviews[index], width: bounds.width)
                 subviews[index]
