@@ -53,6 +53,8 @@ public enum Tokens {
         public static let bodyStrong = Token.Font(size: 13, weight: .semibold, tabular: false, mono: false)
         public static let cardCount = Token.Font(size: 20, weight: .bold, tabular: true, mono: false)
         public static let code = Token.Font(size: 12, weight: .regular, tabular: false, mono: true)
+        public static let controlTouch = Token.Font(size: 17, weight: .regular, tabular: false, mono: false)
+        public static let controlTouchStrong = Token.Font(size: 17, weight: .semibold, tabular: false, mono: false)
         public static let group = Token.Font(size: 12, weight: .semibold, tabular: false, mono: false)
         public static let itemTitle = Token.Font(size: 20, weight: .bold, tabular: false, mono: false)
         public static let label = Token.Font(size: 11, weight: .semibold, tabular: false, mono: false)
@@ -81,6 +83,7 @@ public enum Tokens {
 
     public enum Size {
         public static let control: Double = 28
+        public static let controlTouch: Double = 44
         public static let headerIcon: Double = 40
         public static let largeTypeCell: Double = 40
         public static let listIcon: Double = 26
