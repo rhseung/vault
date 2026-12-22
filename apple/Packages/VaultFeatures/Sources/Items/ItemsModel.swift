@@ -20,12 +20,15 @@ public final class ItemsModel {
     public var selection: String? {
         didSet {
             guard selection != oldValue else { return }
+            picked = []
             revealed = [:]
             draft = nil
             loadDetail()
         }
     }
     public private(set) var items: [ItemSummary] = []
+    // ⌘·⇧ 클릭으로 함께 고른 항목. 비어 있으면 selection 하나만 고른 것이다.
+    public internal(set) var picked: Set<String> = []
     public private(set) var detail: ItemDetail?
     public private(set) var tags: [String] = []
     public private(set) var allCount = 0
@@ -40,6 +43,9 @@ public final class ItemsModel {
     public internal(set) var checkingBreaches = false
     var revealed: [String: String] = [:]
     var draft: ItemDraft?
+    #if os(macOS)
+    var importReview: ImportReview?
+    #endif
     var breachRanges: [String: String] = [:]
     var siteBreaches: [SiteBreach] = []
     var summaries: [String: ItemSummary] = [:]
@@ -100,6 +106,7 @@ public final class ItemsModel {
         } catch {
             failure = "\(error)"
         }
+        picked.formIntersection(items.map(\.id))
         if let selection, !items.contains(where: { $0.id == selection }) {
             self.selection = items.first?.id
         } else if selection == nil {
@@ -269,7 +276,7 @@ extension ItemsModel {
     }
 }
 
-private struct IdInput: Codable {
+struct IdInput: Codable {
     let id: String
 }
 

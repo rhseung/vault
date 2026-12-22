@@ -208,4 +208,24 @@ private func prefetchedIcons(_ hosts: [String]) async -> SiteIconLoader {
     let icons = found
     return SiteIconLoader(cached: { icons[$0] }, load: { icons[$0] })
 }
+
+@MainActor
+@Test func writesImportReviewSnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let model = try seededModel()
+    let csv = """
+        name,url,username,password,note
+        GitHub,https://github.com,rhseung,fake-password-9,
+        Vercel,https://vercel.com,rhseung,fake-password-8,
+        Linear,https://linear.app,rhseung,fake-password-7,
+        """
+    let received = try CredentialExchange.received(file: "Chrome Passwords.csv", data: Data(csv.utf8))
+    model.review(received, from: "Chrome Passwords.csv")
+    let review = try #require(model.importReview)
+    try writeView("mac-import-review", to: folder) {
+        ImportReviewSheet(model: model, review: review, staticRendering: true) {}
+    }
+}
 #endif
