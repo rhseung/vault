@@ -77,11 +77,13 @@ public actor VaultSync: CKSyncEngineDelegate {
         self.engine = engine
     }
 
-    // 잠금을 푼 직후에 부른다. 오프라인이어도 마지막 사본으로 쓸 수 있다.
-    public func loadCache() {
+    // 잠금을 푼 직후에 부른다. 오프라인이어도 마지막 사본으로 쓸 수 있다. 코어가 열지 못한 레코드 수를 돌려준다.
+    @discardableResult
+    public func loadCache() -> Int {
+        var unopened = 0
         for id in cache.ids() {
             guard let entry = cache.entry(id) else { continue }
-            apply(entry.sealed(id: id), recordID: recordID(id))
+            if !apply(entry.sealed(id: id), recordID: recordID(id)) { unopened += 1 }
         }
         // 코어에 없는 항목은 봉인하지 못해 보낼 목록에서 빠진다. 그래서 사본을 다 넣은 뒤에 올린다.
         if resendsAll {
@@ -89,6 +91,7 @@ public actor VaultSync: CKSyncEngineDelegate {
             resendsAll = false
         }
         drainQueue()
+        return unopened
     }
 
     public func drainQueue() {
@@ -284,11 +287,13 @@ public actor VaultSync: CKSyncEngineDelegate {
     }
 
     // 잠겨 있으면 코어가 거절한다. 사본은 캐시에 남았으니 풀린 뒤 loadCache가 다시 넣는다.
-    private func apply(_ sealed: SealedItem, recordID: CKRecord.ID) {
-        guard let received = try? handle.core.receiveItem(record: sealed) else { return }
+    @discardableResult
+    private func apply(_ sealed: SealedItem, recordID: CKRecord.ID) -> Bool {
+        guard let received = try? handle.core.receiveItem(record: sealed) else { return false }
         if received.needsUpload {
             engine?.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
         }
+        return true
     }
 }
 
