@@ -22,9 +22,16 @@ cp "$repo/target/$profile/vault" "$contents/Helpers/"
 cp "$SRCROOT/Apps/Mac/LaunchAgents/"*.plist "$contents/Library/LaunchAgents/"
 
 # 내보내기가 번들이 아닌 실행 파일까지 다시 서명한다는 보장이 없어, 배포 빌드는 여기서 Developer ID로 서명한다.
-if [ -n "${VAULT_HELPER_IDENTITY:-}" ]; then
+# 로컬 빌드는 앱과 같은 개발 인증서로 서명한다. 애드혹 서명이면 팀 ID가 없어 launchd가 vaultd를 띄우지 않는다(EX_CONFIG).
+identity="${VAULT_HELPER_IDENTITY:-}"
+timestamp=(--timestamp)
+if [ -z "$identity" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ] && [ "${EXPANDED_CODE_SIGN_IDENTITY}" != - ]; then
+  identity="$EXPANDED_CODE_SIGN_IDENTITY"
+  timestamp=(--timestamp=none)
+fi
+if [ -n "$identity" ]; then
   for binary in MacOS/vaultd MacOS/vault-native-host Helpers/vault; do
-    codesign --force --options runtime --timestamp \
-      --identifier "me.rhseung.vault.$(basename "$binary")" --sign "$VAULT_HELPER_IDENTITY" "$contents/$binary"
+    codesign --force --options runtime "${timestamp[@]}" \
+      --identifier "me.rhseung.vault.$(basename "$binary")" --sign "$identity" "$contents/$binary"
   done
 fi
