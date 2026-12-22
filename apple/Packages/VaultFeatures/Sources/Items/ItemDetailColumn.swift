@@ -175,7 +175,12 @@ struct DetailFieldRow: View {
         default:
             if field.concealed {
                 let shown = model.revealed[field.id]
-                ConcealedFieldRow(label: field.label, value: shown, copy: { model.copy(field) }, toggle: { model.toggleReveal(field) })
+                ConcealedFieldRow(
+                    label: field.label,
+                    value: shown,
+                    copy: { model.copy(field, then: $0) },
+                    toggle: { model.toggleReveal(field) }
+                )
             } else {
                 CopyFieldRow(field.label, value: field.text) { model.copy(field) }
             }
@@ -199,7 +204,7 @@ struct OneTimeCodeRow: View {
     }
 
     private func row(_ code: OneTimeCode?) -> some View {
-        CopyingRow(label: label, copy: model.copyOneTimeCode) {
+        CopyingRow(label: label, copy: { model.copyOneTimeCode(then: $0) }) {
             Text(code.map { OneTimeCodeFormat.grouped($0.code) } ?? "")
                 .tokenFont(Tokens.Fonts.number)
         } actions: {
@@ -223,7 +228,13 @@ struct WebsiteRow: View {
     let copy: @MainActor () -> Void
 
     var body: some View {
-        CopyingRow(label: label, copy: copy) {
+        CopyingRow(
+            label: label,
+            copy: { done in
+                copy()
+                done()
+            }
+        ) {
             Text(host)
                 .foregroundStyle(.token(Tokens.Colors.accentText))
         } actions: {
@@ -288,14 +299,15 @@ struct RecoveryCodesRow: View {
 // 누르면 복사하고 라벨 자리에 잠깐 복사됨을 보인다. 값이 숨김이 아니어도 미리 받지 않는 행이 쓴다.
 struct CopyingRow<Value: View, Actions: View>: View {
     let label: String
-    let copy: @MainActor () -> Void
+    // 복사가 끝나면 넘긴 콜백을 부른다. Touch ID를 취소하면 부르지 않아 복사됨이 뜨지 않는다.
+    let copy: @MainActor (@escaping @MainActor () -> Void) -> Void
     let value: Value
     let actions: Actions
     @State private var copied = false
 
     init(
         label: String,
-        copy: @escaping @MainActor () -> Void,
+        copy: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void,
         @ViewBuilder value: () -> Value,
         @ViewBuilder actions: () -> Actions
     ) {
@@ -318,11 +330,12 @@ struct CopyingRow<Value: View, Actions: View>: View {
     }
 
     private func perform() {
-        copy()
-        copied = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1.2))
-            copied = false
+        copy {
+            copied = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.2))
+                copied = false
+            }
         }
     }
 }
