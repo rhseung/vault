@@ -96,7 +96,7 @@ public final class ItemsModel {
             archiveCount = archived.count
             tags = Array(Set(active.flatMap(\.tags))).sorted()
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
-            items = sorted(filtered(filter == .trash ? trashed : filter == .archive ? archived : active))
+            items = favoritesFirst(sorted(filtered(filter == .trash ? trashed : filter == .archive ? archived : active)))
             failure = nil
         } catch {
             failure = "\(error)"

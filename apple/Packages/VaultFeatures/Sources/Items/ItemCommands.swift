@@ -3,6 +3,7 @@ import SwiftUI
 
 public struct ItemCommands: Commands {
     @Bindable var model: ItemsModel
+    @AppStorage(ItemsModel.favoritesFirstKey) private var favoritesFirst = false
 
     public init(model: ItemsModel) {
         self.model = model
@@ -23,6 +24,8 @@ public struct ItemCommands: Commands {
                     Text(sort.title).tag(sort)
                 }
             }
+            Toggle("즐겨찾기 먼저", isOn: $favoritesFirst)
+                .onChange(of: favoritesFirst) { model.reload() }
         }
     }
 }

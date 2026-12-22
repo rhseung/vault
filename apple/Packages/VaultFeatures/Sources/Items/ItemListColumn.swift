@@ -67,8 +67,22 @@ struct ItemListColumn: View {
                     Spacer(minLength: 0)
                 }
             } else {
-                ScrollView {
-                    rows.padding(.bottom, Tokens.Space.listPadding)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        rows.padding(.bottom, Tokens.Space.listPadding)
+                    }
+                    .focusable()
+                    .focusEffectDisabled()
+                    .onMoveCommand { direction in
+                        switch direction {
+                        case .up: model.moveSelection(by: -1)
+                        case .down: model.moveSelection(by: 1)
+                        default: break
+                        }
+                    }
+                    .onChange(of: model.selection) { _, id in
+                        if let id { proxy.scrollTo(id) }
+                    }
                 }
             }
         }
@@ -96,6 +110,8 @@ struct ItemListColumn: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .id(item.id)
+                .modifier(ItemRowActions(model: model, item: item, enabled: !staticRendering))
             }
         }
     }

@@ -30,6 +30,13 @@ struct VaultApp: App {
             UpdateCommands(updater: services.updater)
         }
 
+        WindowGroup("항목", id: "item", for: String.self) { $id in
+            if let id {
+                ItemWindow(model: services.model, id: id)
+            }
+        }
+        .defaultSize(width: 520, height: 560)
+
         Window(SetupView.title, id: "setup") {
             SetupView(model: services.setup)
         }

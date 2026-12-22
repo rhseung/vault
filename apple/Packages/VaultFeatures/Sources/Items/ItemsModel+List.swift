@@ -1,0 +1,61 @@
+import Foundation
+import VaultKit
+
+extension ItemsModel {
+    static let favoritesFirstKey = "favoritesFirst"
+
+    func moveSelection(by offset: Int) {
+        let ids = items.map(\.id)
+        guard !ids.isEmpty else { return }
+        let current = selection.flatMap(ids.firstIndex(of:)) ?? (offset > 0 ? -1 : ids.count)
+        selection = ids[min(max(current + offset, 0), ids.count - 1)]
+    }
+
+    // 우클릭한 줄이 고른 묶음 밖이면 그 줄 하나만 고른다. Finder와 같다.
+    func target(_ id: String) {
+        guard !picked.contains(id) else { return }
+        selection = id
+        picked = []
+    }
+
+    // 끌어 옮기는 값은 고른 항목들의 ID를 줄바꿈으로 이은 글이다.
+    func dragged(_ id: String) -> String {
+        (picked.contains(id) ? pickedIDs : [id]).joined(separator: "\n")
+    }
+
+    func addTag(_ tag: String, to payload: [String]) {
+        let ids = payload.flatMap { $0.split(separator: "\n").map(String.init) }
+        perform {
+            for id in ids {
+                guard let item = summaries[id], !item.tags.contains(tag) else { continue }
+                record(try engine.run("item.edit", input: TagsInput(id: id, tags: item.tags + [tag])).effects)
+            }
+        }
+    }
+
+    func move(_ payload: [String], to vault: String?) async {
+        let ids = Set(payload.flatMap { $0.split(separator: "\n").map(String.init) })
+        guard !ids.isEmpty else { return }
+        picked = ids
+        await move(to: vault)
+    }
+
+    // 같은 금고를 쓰되 고른 항목만 따로 갖는 모델. 항목을 새 창에 띄울 때 쓴다.
+    func window(for id: String) -> ItemsModel {
+        let model = ItemsModel(engine: engine, record: record, copier: copier, breaches: breaches)
+        model.files = files
+        model.selection = id
+        model.reload()
+        return model
+    }
+
+    func favoritesFirst(_ items: [ItemSummary]) -> [ItemSummary] {
+        guard UserDefaults.standard.bool(forKey: Self.favoritesFirstKey) else { return items }
+        return items.filter(\.favorite) + items.filter { !$0.favorite }
+    }
+}
+
+private struct TagsInput: Encodable {
+    let id: String
+    let tags: [String]
+}
