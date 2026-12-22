@@ -222,6 +222,7 @@ struct ItemDraft: Equatable {
     var removed: [String] = []
     var removedSections: [String] = []
     var originalLayout: [String] = []
+    var isNew = false
 
     // 섹션 순서와 섹션마다의 칸 순서. 바뀌었을 때만 저장에서 다시 늘어놓는다.
     var layout: [String] {
