@@ -351,6 +351,12 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "item.ssh-generate",
+    "kind": "action",
+    "summary": "Make a new Ed25519 SSH key and save it as an SSH key item"
+  },
+  {
+    "access": "write",
     "id": "item.ssh-import",
     "kind": "action",
     "summary": "Save an SSH private key as an SSH key item"

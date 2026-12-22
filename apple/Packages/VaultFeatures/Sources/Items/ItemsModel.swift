@@ -256,7 +256,7 @@ extension ItemsModel {
     }
 }
 
-private struct IdInput: Codable {
+struct IdInput: Codable {
     let id: String
 }
 
