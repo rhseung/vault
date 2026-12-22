@@ -9,7 +9,7 @@ private let log = Logger(subsystem: "me.rhseung.vault", category: "sharing")
 
 public typealias PublicKeys = VaultCore.PublicKeys
 
-public enum SharedVaultError: Error, Equatable {
+public enum SharingError: Error, Equatable {
     case notOwner
     case noShareKey
     case unknownVault
@@ -139,10 +139,10 @@ public final class SharedVaults {
     }
 
     public func share(of vault: String) async throws -> CKShare {
-        guard let sync = syncs[vault] else { throw SharedVaultError.unknownVault }
+        guard let sync = syncs[vault] else { throw SharingError.unknownVault }
         let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: await sync.zone)
         guard let share = try await container.privateCloudDatabase.record(for: id) as? CKShare else {
-            throw SharedVaultError.unknownVault
+            throw SharingError.unknownVault
         }
         return share
     }
@@ -163,14 +163,14 @@ public final class SharedVaults {
 
     // 주인: 번호를 맞춰 본 구성원에게 금고 키를 보낸다.
     public func grant(_ member: Member, in vault: String) async throws {
-        guard let engine = engines[vault], let sync = syncs[vault], isOwner(vault) else { throw SharedVaultError.notOwner }
+        guard let engine = engines[vault], let sync = syncs[vault], isOwner(vault) else { throw SharingError.notOwner }
         try await sync.save(sharing: [try shareKeyRecord(for: member.keys, engine: engine, zoneID: await sync.zone)])
         await refresh()
     }
 
     // 구성원: 금고 키를 보낸 사람(주인)과 번호를 맞춰 본 뒤 받는다. 그 사람 키를 기억해 두고, 키가 바뀌어도 같은 사람이면 묻지 않는다.
     public func acceptKey(in vault: String) async throws {
-        guard let found = await pendingShareKey(in: vault) else { throw SharedVaultError.noShareKey }
+        guard let found = await pendingShareKey(in: vault) else { throw SharingError.noShareKey }
         pins.pin(found.sender, for: vault)
         try await take(found, vault: vault)
         await refresh()
@@ -179,7 +179,7 @@ public final class SharedVaults {
     // 주인: 내보낸 사람은 CKShare에서 빼고, 금고 키를 바꾼 뒤 남은 사람에게 새 키를 보낸다.
     // 금고 키를 바꾸지 않으면 내보낸 사람이 받아 둔 옛 키로 이후 레코드도 열 수 있다.
     public func remove(_ member: Member, from vault: String) async throws {
-        guard let engine = engines[vault], let sync = syncs[vault], isOwner(vault) else { throw SharedVaultError.notOwner }
+        guard let engine = engines[vault], let sync = syncs[vault], isOwner(vault) else { throw SharingError.notOwner }
         let share = try await share(of: vault)
         let records = await sync.sharing()
         if let creator = records.first(where: { $0.recordID.recordName == member.id })?.creatorUserRecordID,
@@ -202,7 +202,7 @@ public final class SharedVaults {
 
     // 구성원: 공유에서 나가고 그 금고 키를 내 KeyBundle에서 뺀다. 주인이 금고 키를 바꾸면 남은 사본도 더는 못 연다.
     public func leave(_ vault: String) async throws {
-        guard let engine = engines[vault], let sync = syncs[vault] else { throw SharedVaultError.unknownVault }
+        guard let engine = engines[vault], let sync = syncs[vault] else { throw SharingError.unknownVault }
         let zoneID = await sync.zone
         if isOwner(vault) {
             _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
@@ -328,7 +328,7 @@ extension SharedVaults {
     }
 
     private func take(_ found: PendingShareKey, vault: String) async throws {
-        guard let engine = engines[vault], let sync = syncs[vault] else { throw SharedVaultError.unknownVault }
+        guard let engine = engines[vault], let sync = syncs[vault] else { throw SharingError.unknownVault }
         let now = UInt64(max(0, Date.now.timeIntervalSince1970 * 1000))
         try await session.resealBundle { root, account in
             try engine.core.acceptSharedKey(rootKey: root, account: account, sealed: found.sealed, sender: found.sender, nowMs: now)
