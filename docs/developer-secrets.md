@@ -119,7 +119,7 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 | `vault ssh list`                                                          | SSH 키 아이템과 공개키                                                                      | 2        |
 | `vault ssh git-setup <아이템> [--local]`                                  | Git이 이 키로 커밋·태그를 서명하게 설정(`key::` 공개키 + 에이전트)                          | 2        |
 | `vault plugin add / ls / link`                                            | provider·lease·셸 플러그인 관리                                                             | 3        |
-| `vault doctor`                                                            | 데몬, iCloud, 플러그인, 권한 점검                                                           | 1        |
+| `vault doctor`                                                            | 데몬, 앱 연결, 셸 훅, vault.toml, 남은 `.env`, 에이전트 MCP, 플러그인 점검. 값은 읽지 않음  | 1        |
 | `vault cli search`, `vault schema`, `vault commands --json`, `vault docs` | 에이전트용 자기 설명(4.1)                                                                   | 1        |
 
 세션: 맥에서는 데스크톱 앱과 연결해 Touch ID로 승인하고, 사람의 터미널 세션은 10분 무활동이나 앱 잠금 때 끝난다. 에이전트는 세션 대신 grant로 동작한다.
