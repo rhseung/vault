@@ -32,6 +32,7 @@ public struct ItemDetail: Decodable, Equatable, Sendable {
         public let value: String?
         public let display: [String]
         public var urlMatch: String?
+        public var autosubmit: Bool?
         public var reauth: Bool?
 
         // 이름, 주소, env 묶음, 복구 코드, 패스키, 파일은 값이 구조라 편집 화면에서 줄 하나로 고치지 않는다.
@@ -125,6 +126,8 @@ struct FieldDraft: Identifiable, Equatable {
     var isNew = false
     var urlMatch = URLMatch.domain
     var originalURLMatch = URLMatch.domain
+    var autosubmit = AutoSubmit.usual
+    var originalAutosubmit = AutoSubmit.usual
     var reauth = false
     var originalReauth = false
 
@@ -158,6 +161,30 @@ enum URLMatch: String, CaseIterable, Identifiable {
         case .exact: "주소 전체"
         case .regex: "정규식"
         case .never: "제안 안 함"
+        }
+    }
+}
+
+enum AutoSubmit: String, CaseIterable, Identifiable {
+    case usual = ""
+    case always
+    case never
+
+    init(_ value: Bool?) {
+        switch value {
+        case .some(true): self = .always
+        case .some(false): self = .never
+        case .none: self = .usual
+        }
+    }
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .usual: "설정 따르기"
+        case .always: "항상 제출"
+        case .never: "제출 안 함"
         }
     }
 }

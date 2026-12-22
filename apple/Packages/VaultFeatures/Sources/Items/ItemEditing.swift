@@ -28,6 +28,8 @@ extension ItemsModel {
                 custom: field.custom,
                 urlMatch: URLMatch(rawValue: field.urlMatch ?? "") ?? .domain,
                 originalURLMatch: URLMatch(rawValue: field.urlMatch ?? "") ?? .domain,
+                autosubmit: AutoSubmit(field.autosubmit),
+                originalAutosubmit: AutoSubmit(field.autosubmit),
                 reauth: field.reauth ?? false,
                 originalReauth: field.reauth ?? false
             )
@@ -166,8 +168,9 @@ struct ItemEditing {
                 let output = try run("item.add-field", input)
                 let added = (try? JSONDecoder().decode(AddedField.self, from: output))?.field
                 placed[field.id] = added
-                if let added, field.urlMatch != .domain {
-                    let mode = EditField(item: item, field: added, label: nil, kind: nil, urlMatch: field.urlMatch.rawValue)
+                if let added, field.urlMatch != .domain || field.autosubmit != .usual {
+                    var mode = EditField(item: item, field: added, label: nil, kind: nil, urlMatch: field.urlMatch.rawValue)
+                    mode.autosubmit = field.autosubmit == .usual ? nil : field.autosubmit.rawValue
                     _ = try run("item.edit-field", mode)
                 }
                 continue
@@ -199,12 +202,15 @@ struct ItemEditing {
 
     private func saveExisting(_ field: FieldDraft, before: ItemDetail.Field?, values: inout [String: String]) throws {
         guard let before else { return }
-        let changedSettings = field.urlMatch != field.originalURLMatch || field.reauth != field.originalReauth
+        let changedSettings =
+            field.urlMatch != field.originalURLMatch || field.reauth != field.originalReauth
+            || field.autosubmit != field.originalAutosubmit
         if field.label != before.label || field.kind != field.originalKind || changedSettings {
             var edit = EditField(item: item, field: field.id, label: field.label, kind: nil, urlMatch: nil)
             edit.kind = field.kind == field.originalKind ? nil : field.kind
             edit.urlMatch = field.urlMatch == field.originalURLMatch ? nil : field.urlMatch.rawValue
             edit.reauth = field.reauth == field.originalReauth ? nil : field.reauth
+            edit.autosubmit = field.autosubmit == field.originalAutosubmit ? nil : field.autosubmit.rawValue
             _ = try run("item.edit-field", edit)
         }
         guard field.value != field.original else { return }
@@ -278,9 +284,10 @@ struct ItemEditing {
         var kind: String?
         var urlMatch: String?
         var reauth: Bool?
+        var autosubmit: String?
 
         enum CodingKeys: String, CodingKey {
-            case item, field, label, kind, reauth
+            case item, field, label, kind, reauth, autosubmit
             case urlMatch = "url_match"
         }
     }

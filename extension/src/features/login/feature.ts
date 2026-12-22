@@ -1,7 +1,7 @@
 import { callApproved, call } from "../../platform/native";
 import { defineFeature } from "../feature";
 
-import { codeInput, passwordInputs, setValue, usernameInput } from "./form";
+import { codeInput, passwordInputs, setValue, submitAfterFill, usernameInput } from "./form";
 import { show } from "./panels";
 import {
   type Accounts,
@@ -126,6 +126,9 @@ export async function fillLogin(item: string): Promise<boolean> {
     setValue(password, values.password);
   }
   watchSubmit(values.user, values.password);
+  if (values.submit === true && password !== undefined && values.password !== undefined) {
+    submitAfterFill(password);
+  }
   return true;
 }
 

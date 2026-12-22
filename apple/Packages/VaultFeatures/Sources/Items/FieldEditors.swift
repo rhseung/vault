@@ -85,7 +85,7 @@ struct FieldValueEditor: View {
         case .website:
             HStack(spacing: Tokens.Space.grid * 2) {
                 TextField("https://", text: $field.value)
-                URLMatchMenu(selection: $field.urlMatch)
+                URLMatchMenu(selection: $field.urlMatch, autosubmit: $field.autosubmit)
             }
         case .multiline:
             TextField("값", text: $field.value, axis: .vertical)
@@ -118,11 +118,16 @@ struct FieldValueEditor: View {
 
 struct URLMatchMenu: View {
     @Binding var selection: URLMatch
+    @Binding var autosubmit: AutoSubmit
 
     var body: some View {
         Menu {
             Picker("자동완성", selection: $selection) {
                 ForEach(URLMatch.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Picker("채운 뒤", selection: $autosubmit) {
+                ForEach(AutoSubmit.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.inline)
         } label: {

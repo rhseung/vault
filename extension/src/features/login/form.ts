@@ -41,6 +41,25 @@ export function codeInput(root: ParentNode = document): HTMLInputElement | undef
   });
 }
 
+const SUBMIT = 'button[type="submit"], input[type="submit"], button:not([type])';
+
+// 사이트가 버튼 클릭에 로그인을 걸어 두는 일이 많아 버튼을 누르고, 버튼이 없을 때만 폼을 제출한다.
+// 프레임워크가 넣은 값을 상태에 반영할 틈을 준다.
+export function submitAfterFill(password: HTMLInputElement) {
+  window.setTimeout(() => {
+    const form = password.form;
+    const scope: ParentNode = form ?? password.closest("div, section, main") ?? document;
+    const button = [...scope.querySelectorAll<HTMLElement>(SUBMIT)].find(
+      (b) => (b as HTMLButtonElement).disabled !== true && b.offsetParent !== null,
+    );
+    if (button !== undefined) {
+      button.click();
+    } else {
+      form?.requestSubmit();
+    }
+  }, 150);
+}
+
 // 프레임워크가 값 변경을 알아채도록 원래 setter로 쓰고 input·change 이벤트를 보낸다.
 export function setValue(input: HTMLInputElement, value: string) {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
