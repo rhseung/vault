@@ -65,24 +65,27 @@ public struct FieldGroup<Content: View>: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.groupGap) {
-            if let title {
-                Text(title)
-                    .tokenFont(Tokens.Fonts.group)
-                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
-                    .padding(.horizontal, Tokens.Space.grid)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Group(subviews: content) { rows in
-                VStack(spacing: 0) {
-                    ForEach(rows) { row in
-                        row
-                        if row.id != rows.last?.id {
-                            Hairline()
+        // 줄이 없으면 제목과 테두리만 남은 빈 카드가 보이므로 통째로 그리지 않는다.
+        Group(subviews: content) { rows in
+            if !rows.isEmpty {
+                VStack(alignment: .leading, spacing: Tokens.Space.groupGap) {
+                    if let title {
+                        Text(title)
+                            .tokenFont(Tokens.Fonts.group)
+                            .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                            .padding(.horizontal, Tokens.Space.grid)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    VStack(spacing: 0) {
+                        ForEach(rows) { row in
+                            row
+                            if row.id != rows.last?.id {
+                                Hairline()
+                            }
                         }
                     }
+                    .cardSurface()
                 }
-                .cardSurface()
             }
         }
     }

@@ -5,6 +5,7 @@ public struct CopyFieldRow<Menu: View>: View {
     private let label: String
     private let value: String
     private let concealed: Bool
+    private let multiline: Bool
     private let copy: @MainActor () -> Void
     private let menu: Menu
 
@@ -17,12 +18,14 @@ public struct CopyFieldRow<Menu: View>: View {
         value: String,
         concealed: Bool = false,
         revealed: Bool = false,
+        multiline: Bool = false,
         copy: @escaping @MainActor () -> Void,
         @ViewBuilder menu: () -> Menu
     ) {
         self.label = label
         self.value = value
         self.concealed = concealed
+        self.multiline = multiline
         self.copy = copy
         self.menu = menu()
         _revealed = State(initialValue: revealed)
@@ -31,6 +34,7 @@ public struct CopyFieldRow<Menu: View>: View {
     public var body: some View {
         FieldRow(copied ? "복사됨" : label, highlighted: copied) {
             Text(concealed && !revealed ? Self.mask(value) : value)
+                .lineLimit(multiline ? nil : 1)
         } actions: {
             if concealed {
                 Button {
@@ -74,9 +78,10 @@ extension CopyFieldRow where Menu == EmptyView {
         value: String,
         concealed: Bool = false,
         revealed: Bool = false,
+        multiline: Bool = false,
         copy: @escaping @MainActor () -> Void
     ) {
-        self.init(label, value: value, concealed: concealed, revealed: revealed, copy: copy) { EmptyView() }
+        self.init(label, value: value, concealed: concealed, revealed: revealed, multiline: multiline, copy: copy) { EmptyView() }
     }
 }
 

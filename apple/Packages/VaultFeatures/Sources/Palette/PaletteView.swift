@@ -24,8 +24,8 @@ public struct PaletteView: View {
             Hairline()
             if !model.rows.isEmpty {
                 VStack(spacing: Tokens.Space.listGap) {
-                    ForEach(Array(model.rows.prefix(Self.visibleRows).enumerated()), id: \.element.id) { index, row in
-                        PaletteRowView(row: row, selected: index == model.selected)
+                    ForEach(Self.visible(model.rows, selected: model.selected)) { row in
+                        PaletteRowView(row: row, selected: row.id == model.current?.id)
                             .contentShape(Rectangle())
                             .onTapGesture { model.pick(row) }
                             .accessibilityAddTraits(.isButton)
@@ -44,6 +44,12 @@ public struct PaletteView: View {
         .onAppear { focused = true }
     }
 
+    // 화살표로 보이는 줄 아래로 내려가면 고른 줄이 늘 보이게 창을 민다.
+    static func visible(_ rows: [PaletteRow], selected: Int) -> ArraySlice<PaletteRow> {
+        let start = max(0, min(selected - visibleRows + 1, rows.count - visibleRows))
+        return rows.dropFirst(start).prefix(visibleRows)
+    }
+
     private func handled(_ key: PaletteKey) -> KeyPress.Result {
         model.press(key) ? .handled : .ignored
     }
@@ -57,6 +63,9 @@ public struct PaletteView: View {
                 Text(opened.title)
                     .tokenFont(Tokens.Fonts.label)
                     .foregroundStyle(.token(Tokens.Colors.accentText))
+                    .lineLimit(1)
+                    .frame(maxWidth: Self.width / 2)
+                    .fixedSize()
                     .padding(.horizontal, Tokens.Space.grid * 2)
                     .padding(.vertical, Tokens.Space.grid)
                     .background(.token(Tokens.Colors.accentSoft), in: Capsule())
