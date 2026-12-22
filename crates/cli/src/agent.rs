@@ -69,6 +69,7 @@ Secrets live in Vault, not in `.env` files. `vault.toml` lists them by name; you
 - Find a command with `vault cli search <what you want>`.
 - If a secret the project needs is missing, call `request_secret` (MCP) with its name and what it is for. The person types it into Vault; you only learn that it was saved.
 - Never ask the person to paste a secret into the chat. Ask them to run `vault set NAME` instead.
+- When a browser you drive reaches a login page, run `vault login` (MCP: `login`) instead of asking for the password. Vault fills the form after the person approves; you get back only which fields were filled.
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 locked (ask the person to unlock Vault), 4 approval required, 5 outside the grant, 6 not found.
 
