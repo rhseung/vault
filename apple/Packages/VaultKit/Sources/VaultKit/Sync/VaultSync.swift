@@ -168,7 +168,6 @@ public actor VaultSync: CKSyncEngineDelegate {
         }
     }
 
-
     private func sentChanges(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, syncEngine: CKSyncEngine) {
         for record in sent.savedRecords {
             try? cache.store(systemFieldsOf: record)
