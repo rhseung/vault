@@ -1,5 +1,5 @@
 use crate::import::draft::host;
-use crate::items::structured::text;
+use crate::items::structured::websites;
 use crate::model::{Item, State};
 
 // 페이지 호스트가 항목 웹사이트와 같거나 그 하위 도메인이면 같은 사이트로 본다(login.github.com → github.com).
@@ -17,6 +17,6 @@ pub fn logins<'a>(state: &'a State, url: &str) -> impl Iterator<Item = &'a Item>
         item.trashed_ms.is_none()
             && !item.draft
             && item.item_type == "login"
-            && same_site(&host(text(item, "website")), &page)
+            && websites(item).into_iter().any(|w| same_site(&host(w), &page))
     })
 }
