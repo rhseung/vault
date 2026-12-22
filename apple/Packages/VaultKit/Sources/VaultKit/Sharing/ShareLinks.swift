@@ -42,7 +42,9 @@ public final class ShareLinks {
 
     public func create(item id: String, title: String, hours: Int, engine: VaultEngine) async throws -> URL {
         let result = try engine.run("item.share-link", input: Input(id: id, hours: hours))
-        let output = try JSONDecoder().decode(Output.self, from: result.output)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let output = try decoder.decode(Output.self, from: result.output)
         guard let sealed = Data(base64Encoded: output.sealed), let url = URL(string: Self.page + "#" + output.fragment) else {
             throw CocoaError(.coderInvalidValue)
         }
@@ -83,11 +85,6 @@ public final class ShareLinks {
         let sealed: String
         let fragment: String
         let expiresMs: UInt64
-
-        enum CodingKeys: String, CodingKey {
-            case record, sealed, fragment
-            case expiresMs = "expires_ms"
-        }
     }
 }
 #endif
