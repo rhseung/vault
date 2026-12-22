@@ -53,6 +53,9 @@ struct VaultApp: App {
                 Tab("자동완성", systemImage: "keyboard") {
                     AutofillSetupView(model: services.autofillSetup)
                 }
+                Tab("백업", systemImage: "externaldrive") {
+                    BackupSettings(schedule: services.backups, session: services.session)
+                }
             }
         }
     }
@@ -69,6 +72,7 @@ final class AppServices {
     let setup: SetupModel
     let autofillSetup = AutofillSetupModel { url in NSWorkspace.shared.open(url) }
     let developer = DeveloperModel { text in Clipboard.shared.copy(text, concealed: false) }
+    let backups = BackupSchedule()
     private let syncBox: SyncBox
 
     init() {
@@ -94,6 +98,8 @@ final class AppServices {
             deviceCopy: DeviceKeyCache(methods: UnlockMethods.load(appGroup: Self.appGroup)),
             bundles: KeyBundleFile(directory: directory),
             cloud: KeyBundleCloud(container: container),
+            slots: RecoverySlotFile(directory: directory),
+            slotCloud: RecoverySlotCloud(container: container),
             onUnlock: { engine in
                 guard box.sync == nil else { return }
                 let started = try? VaultSync(
@@ -107,6 +113,9 @@ final class AppServices {
                 await started?.loadCache()
                 await CredentialIdentities.refresh(from: engine)
                 box.startRelay(engine: engine)
+            },
+            onRestore: { ids in
+                await box.sync?.upload(ids: ids)
             }
         )
         self.session = session
@@ -114,6 +123,13 @@ final class AppServices {
         // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
         let watcher = self.approvals
         Task { await watcher.watch() }
+        let backups = self.backups
+        Task { @MainActor in
+            while !Task.isCancelled {
+                await backups.runIfDue(session: session)
+                try? await Task.sleep(for: .seconds(15 * 60))
+            }
+        }
         DaemonAgent.register()
     }
 

@@ -73,6 +73,8 @@ pub enum BackupError {
 
 pub struct Restored {
     pub bundle: KeyBundle,
+    /// The bundle as the backup holds it, sealed with the root key, to put back in `CloudKit`.
+    pub sealed_bundle: Vec<u8>,
     pub state: State,
 }
 
@@ -187,7 +189,11 @@ impl Backup {
                 .ok_or(BackupError::Crypto(CryptoError::Decrypt))?;
             state.apply(&Effect::PutDevice(device));
         }
-        Ok(Restored { bundle, state })
+        Ok(Restored {
+            bundle,
+            sealed_bundle: file.bundle,
+            state,
+        })
     }
 
     /// Opens the backup's recovery slot and returns the root key, for when the keychain copy is gone.
