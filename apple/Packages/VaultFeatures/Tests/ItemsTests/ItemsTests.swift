@@ -285,13 +285,36 @@ actor Asked {
     let strong = try #require(options.generate())
     #expect(strong.count == 32)
     #expect(strong.contains { !$0.isLetter && !$0.isNumber })
-    options.style = .alphanumeric
+    options.symbols = false
+    options.digits = false
     options.length = 12
     let plain = try #require(options.generate())
     #expect(plain.count == 12)
-    #expect(plain.allSatisfy { $0.isLetter || $0.isNumber })
+    #expect(plain.allSatisfy(\.isLetter))
     options.style = .words
-    #expect(options.generate()?.isEmpty == false)
+    options.count = 5
+    #expect(options.generate()?.split(separator: "-").count == 5)
+    options.style = .pin
+    #expect(options.unit == "6자리")
+    #expect(options.generate()?.allSatisfy(\.isNumber) == true)
+}
+
+@Test func remembersGeneratorOptions() throws {
+    let defaults = try #require(UserDefaults(suiteName: "generator-test"))
+    var options = PasswordGeneratorOptions()
+    options.style = .words
+    options.symbols = false
+    options.store(defaults)
+    #expect(PasswordGeneratorOptions.stored(defaults) == options)
+    defaults.removePersistentDomain(forName: "generator-test")
+}
+
+@Test @MainActor func forgetsGeneratedPasswordsOnLock() throws {
+    let model = try seededModel()
+    GeneratedHistory.add("가짜-값-하나")
+    #expect(GeneratedHistory.values == ["가짜-값-하나"])
+    model.lockDown()
+    #expect(GeneratedHistory.values.isEmpty)
 }
 
 @Test @MainActor func trashesAndRestores() throws {

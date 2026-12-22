@@ -95,6 +95,7 @@ public final class ItemsModel {
     }
 
     public func lockDown() {
+        GeneratedHistory.clear()
         revealed = [:]
         breachRanges = [:]
         health = .empty
