@@ -74,7 +74,7 @@ struct ItemDetailColumn: View {
                         .buttonStyle(.capsule())
                 }
                 if !staticRendering {
-                    ItemActionsMenu(model: model, trashed: detail.trashedMs != nil)
+                    ItemActionsMenu(model: model, trashed: detail.trashedMs != nil, login: detail.type == "login")
                 }
             }
         }

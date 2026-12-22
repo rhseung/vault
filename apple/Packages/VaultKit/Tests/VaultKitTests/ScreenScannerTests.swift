@@ -23,6 +23,13 @@ import Testing
     #expect(ScreenScanner.setupKey(in: "2345 6789 2345 6789") == nil)
 }
 
+@Test func readsTheSiteFromTheAddressBar() {
+    #expect(ScreenScanner.host(in: "github.com/settings/security") == "github.com")
+    #expect(ScreenScanner.host(in: "https://accounts.google.com/signin") == "accounts.google.com")
+    #expect(ScreenScanner.host(in: "Two-factor authentication") == nil)
+    #expect(ScreenScanner.host(in: "v1.2") == nil)
+}
+
 @Test func setupKeyBecomesALink() throws {
     let link = try TwoFactor.link(forSetupKey: "JBSWY3DPEHPK3PXP", issuer: "Acme", account: nil)
     #expect(link == "otpauth://totp/Acme?secret=JBSWY3DPEHPK3PXP&issuer=Acme")

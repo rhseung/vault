@@ -1,12 +1,13 @@
 import { callApproved, call } from "../../platform/native";
 import { defineFeature } from "../feature";
 
-import { codeInput, passwordInputs, setValue, usernameInput } from "./form";
+import { codeInput, identifierInput, passwordInputs, setValue, usernameInput } from "./form";
 import { show } from "./panels";
 import {
   type Accounts,
   FILL,
   type Filled,
+  type Identifier,
   LOGIN,
   type LastFilled,
   type LoginRequest,
@@ -17,6 +18,7 @@ const LAST_FOR_MS = 10 * 60_000;
 
 const lastKey = (tab: number) => `login:last:${tab}`;
 const offerKey = (tab: number) => `login:offer:${tab}`;
+const identifierKey = (tab: number) => `login:identifier:${tab}`;
 
 async function sessionGet<T>(key: string): Promise<T | undefined> {
   return (await browser.storage.session.get(key))[key] as T | undefined;
@@ -79,11 +81,26 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
       const last = await sessionGet<LastFilled>(lastKey(tab));
       return last !== undefined && Date.now() - last.at < LAST_FOR_MS ? last : undefined;
     }
+    case "identifier": {
+      const entry: Identifier = {
+        host: new URL(url).hostname,
+        username: request.username,
+        at: Date.now(),
+      };
+      await browser.storage.session.set({ [identifierKey(tab)]: entry });
+      return true;
+    }
+    case "identifier-get": {
+      const entry = await sessionGet<Identifier>(identifierKey(tab));
+      const fresh = entry !== undefined && Date.now() - entry.at < LAST_FOR_MS;
+      return fresh && entry.host === new URL(url).hostname ? entry.username : undefined;
+    }
   }
 }
 
 export async function fillLogin(item: string): Promise<boolean> {
   const password = passwordInputs()[0];
+  const identifier = password === undefined ? identifierInput() : undefined;
   const filled = await browser.runtime.sendMessage({
     kind: LOGIN,
     request: { action: "fill", item, want: "login" },
@@ -92,7 +109,7 @@ export async function fillLogin(item: string): Promise<boolean> {
   if (values === undefined) {
     return false;
   }
-  const user = password === undefined ? undefined : usernameInput(password);
+  const user = password === undefined ? identifier : usernameInput(password);
   if (user !== undefined && values.user !== "") {
     setValue(user, values.user);
   }
@@ -105,13 +122,25 @@ export async function fillLogin(item: string): Promise<boolean> {
 
 let watching = false;
 let filledWith: { user: string; password?: string } | undefined;
+// 두 화면 로그인에서 앞 화면에 적은 아이디. 비밀번호 화면에는 아이디 칸이 없다.
+let remembered: string | undefined;
 
 function capture() {
   const field = passwordInputs()[0];
-  if (field === undefined || field.value === "") {
+  if (field === undefined) {
+    const identifier = identifierInput();
+    if (identifier !== undefined && identifier.value !== "") {
+      void browser.runtime.sendMessage({
+        kind: LOGIN,
+        request: { action: "identifier", username: identifier.value },
+      });
+    }
     return;
   }
-  const username = usernameInput(field)?.value ?? "";
+  if (field.value === "") {
+    return;
+  }
+  const username = usernameInput(field)?.value || remembered || "";
   if (
     filledWith !== undefined &&
     filledWith.user === username &&
@@ -158,35 +187,61 @@ function watchSubmit(user?: string, password?: string) {
   );
 }
 
-async function content() {
-  const offer = await browser.runtime.sendMessage({ kind: LOGIN, request: { action: "pending" } });
-  if (offer !== undefined && offer !== null) {
-    show.save(offer as Offer);
-    return;
-  }
+const ask = (request: LoginRequest) => browser.runtime.sendMessage({ kind: LOGIN, request });
+
+// 같은 입력란으로 두 번 묻지 않는다. 화면이 바뀌어 새 입력란이 생기면 다시 묻는다.
+const seen = new WeakSet<HTMLInputElement>();
+
+async function scan() {
   const code = codeInput();
-  if (code !== undefined) {
-    const last = (await browser.runtime.sendMessage({
-      kind: LOGIN,
-      request: { action: "last" },
-    })) as LastFilled | undefined;
+  if (code !== undefined && !seen.has(code)) {
+    seen.add(code);
+    const last = (await ask({ action: "last" })) as LastFilled | undefined;
     if (last !== undefined) {
       show.code(last, code);
       return;
     }
   }
-  if (passwordInputs().length === 0) {
+  const password = passwordInputs()[0];
+  const identifier = password === undefined ? identifierInput() : undefined;
+  const target = password ?? identifier;
+  if (target === undefined || seen.has(target)) {
     return;
   }
+  seen.add(target);
   watchSubmit();
-  const accounts = (await browser.runtime.sendMessage({
-    kind: LOGIN,
-    request: { action: "accounts" },
-  })) as Accounts | undefined;
-  const usable = accounts?.accounts.filter((a) => a.password) ?? [];
-  if (usable.length > 0) {
-    show.accounts(accounts?.host ?? window.location.hostname, usable, (item) => fillLogin(item));
+  if (password !== undefined && usernameInput(password) === undefined) {
+    remembered = (await ask({ action: "identifier-get" })) as string | undefined;
   }
+  const accounts = (await ask({ action: "accounts" })) as Accounts | undefined;
+  const usable = accounts?.accounts.filter((a) => a.password) ?? [];
+  const same = usable.filter((a) => remembered !== undefined && a.user === remembered);
+  const shown = same.length > 0 ? same : usable;
+  if (shown.length > 0) {
+    show.accounts(accounts?.host ?? window.location.hostname, shown, (item) => fillLogin(item));
+  }
+}
+
+// 단일 페이지 앱은 폼을 나중에 그리거나 화면을 바꿔 새 폼을 그린다.
+function observe() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void scan(), 300);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+}
+
+async function content() {
+  // 저장 제안은 탭에 하나라 맨 위 프레임만 띄운다.
+  if (window === window.top) {
+    const offer = await ask({ action: "pending" });
+    if (offer !== undefined && offer !== null) {
+      show.save(offer as Offer);
+      return;
+    }
+  }
+  await scan();
+  observe();
 }
 
 export const feature = defineFeature({
