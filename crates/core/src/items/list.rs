@@ -21,6 +21,9 @@ pub struct Input {
     // true면 초안만, 아니면 초안 밖만.
     #[serde(default)]
     pub drafts: bool,
+    // true면 보관함만, 아니면 보관함 밖만. 휴지통을 볼 때는 보관 여부를 가리지 않는다.
+    #[serde(default)]
+    pub archived: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -46,6 +49,8 @@ pub struct Summary {
     // 다른 항목과 같은 비밀번호를 쓰거나 비밀번호가 짧다. 값은 내보내지 않고 표시만 한다.
     pub at_risk: bool,
     pub trashed_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived_ms: Option<u64>,
     pub updated_ms: u64,
 }
 
@@ -57,7 +62,7 @@ pub struct Summary {
 pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let query = input.query.as_deref().map(str::to_lowercase);
     let mut reuse: BTreeMap<&str, usize> = BTreeMap::new();
-    for item in state.items().filter(|item| item.trashed_ms.is_none()) {
+    for item in state.items().filter(|item| item.in_use()) {
         for password in passwords(item) {
             *reuse.entry(password).or_default() += 1;
         }
@@ -65,6 +70,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let mut items: Vec<Summary> = state
         .items()
         .filter(|item| item.trashed_ms.is_some() == input.trashed && item.draft == input.drafts)
+        .filter(|item| input.trashed || item.archived_ms.is_some() == input.archived)
         .filter(|item| input.item_type.as_ref().is_none_or(|t| &item.item_type == t))
         .filter(|item| {
             input
@@ -101,6 +107,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
             }),
             at_risk: passwords(item).any(|p| super::health::weak(p) || reuse.get(p).is_some_and(|n| *n > 1)),
             trashed_ms: item.trashed_ms,
+            archived_ms: item.archived_ms,
             updated_ms: item.updated_ms,
         })
         .collect();

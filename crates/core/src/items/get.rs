@@ -22,6 +22,8 @@ pub struct Output {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub site: Option<String>,
     pub trashed_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived_ms: Option<u64>,
     pub sections: Vec<SectionView>,
     pub fields: Vec<FieldView>,
 }
@@ -96,6 +98,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         color: item.color.clone(),
         site: super::site_icon::site(item),
         trashed_ms: item.trashed_ms,
+        archived_ms: item.archived_ms,
         sections,
         fields,
     })

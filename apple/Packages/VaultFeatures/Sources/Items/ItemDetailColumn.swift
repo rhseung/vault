@@ -88,10 +88,12 @@ struct ItemActionsMenu: View {
                 Button("복원") { model.restore() }
                 Button("영구 삭제", role: .destructive) { model.purge() }
             } else {
+                Button("복제") { Task { await model.duplicate() } }
+                Button(model.isArchived ? "보관함에서 꺼내기" : "보관") { model.archive(!model.isArchived) }
                 #if os(macOS)
                 Button("파일 첨부…") { Task { await model.chooseFiles() } }
-                Divider()
                 #endif
+                Divider()
                 Button("휴지통으로 옮기기", role: .destructive) { model.trash() }
             }
         } label: {
