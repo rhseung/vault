@@ -33,6 +33,7 @@ public enum VaultEngineError: Error, Equatable {
 public final class VaultEngine: @unchecked Sendable {
     public static var version: String { coreVersion() }
     public static var itemTypes: [ItemTypeInfo] { VaultCore.itemTypes() }
+    public static func fillKindName(_ kind: String) -> String { VaultCore.fillKindName(kind: kind) }
     public static var ops: [OpInfo] { VaultCore.ops() }
 
     let core: Core

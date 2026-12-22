@@ -63,6 +63,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
                 draft: None,
                 favorite: None,
                 color: None,
+                icon: None,
                 fields: BTreeMap::from([("password".to_owned(), input.password)]),
             },
             env,

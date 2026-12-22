@@ -1006,3 +1006,111 @@ fn sign_in_values_go_only_to_the_process_holding_the_claim() -> TestResult {
     assert!(matches!(elsewhere, Response::Error { .. }));
     Ok(())
 }
+
+#[test]
+fn granted_values_outlive_the_lock_only_with_the_grant_key() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut item = Item::new(ItemId("db".into()), "login", "Supabase", 1);
+    item.fields.insert("password".into(), Field::new("pg-secret"));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+    let wanted = json!({
+        "project": "/p",
+        "command": "pnpm dev",
+        "mode": "exec",
+        "entries": [{ "name": "DATABASE_URL", "ref": "vault://personal/db/password", "policy": "exec" }],
+    });
+    let denied = daemon.handle(
+        as_agent("daemon.grant-key", json!({ "key": STANDARD.encode([5; 32]) })),
+        0,
+        [0; 16],
+    );
+    assert!(matches!(
+        denied,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+    ok(daemon.handle(
+        request("daemon.grant-key", json!({ "key": STANDARD.encode([5; 32]) })),
+        0,
+        [0; 16],
+    ));
+    let status = ok(daemon.handle(request("daemon.status", json!({})), 0, [0; 16]));
+    assert_eq!(status["grant_key"], true);
+
+    ok(daemon.handle(fixture.unlock(&[record]), 1, [0; 16]));
+    let grant = ok(daemon.handle(
+        request(
+            "daemon.grant.add",
+            json!({ "project": "/p", "agent": "claude-code", "secrets": ["DATABASE_URL"], "modes": ["exec"], "for": "30d" }),
+        ),
+        2,
+        [9; 16],
+    ));
+    ok(daemon.handle(as_agent("daemon.use", wanted.clone()), 3, [0; 16]));
+    ok(daemon.handle(request("daemon.lock", json!({})), 4, [0; 16]));
+
+    let used = ok(daemon.handle(as_agent("daemon.use", wanted.clone()), 5, [0; 16]));
+    assert_eq!(used["values"]["DATABASE_URL"], "pg-secret");
+    let person = daemon.handle(request("daemon.use", wanted.clone()), 6, [0; 16]);
+    assert!(matches!(
+        person,
+        Response::Error {
+            code: ErrorCode::Locked,
+            ..
+        }
+    ));
+    let mut moved = wanted.clone();
+    moved["entries"][0]["ref"] = json!("vault://personal/other/password");
+    let elsewhere = daemon.handle(as_agent("daemon.use", moved), 7, [0; 16]);
+    assert!(matches!(
+        elsewhere,
+        Response::Error {
+            code: ErrorCode::Locked,
+            ..
+        }
+    ));
+
+    ok(daemon.handle(
+        request("daemon.grant.revoke", json!({ "id": grant["id"] })),
+        8,
+        [0; 16],
+    ));
+    ok(daemon.handle(
+        request(
+            "daemon.grant.add",
+            json!({ "project": "/p", "agent": "claude-code", "secrets": ["DATABASE_URL"], "modes": ["exec"], "for": "30d" }),
+        ),
+        9,
+        [8; 16],
+    ));
+    let gone = daemon.handle(as_agent("daemon.use", wanted), 10, [0; 16]);
+    assert!(matches!(
+        gone,
+        Response::Error {
+            code: ErrorCode::Locked,
+            ..
+        }
+    ));
+    Ok(())
+}
+
+#[test]
+fn unlocks_with_the_device_copy_the_app_opened() -> TestResult {
+    let fixture = Fixture::new()?;
+    let keys = KeyBundle::open(&fixture.root, "acct", &fixture.bundle)?;
+    let copy = keys.to_device_copy()?;
+    let mut daemon = Daemon::new("test");
+    let unlocked = ok(daemon.handle(
+        request(
+            "daemon.unlock",
+            json!({ "device_copy": STANDARD.encode(&*copy), "records": [] }),
+        ),
+        1,
+        [0; 16],
+    ));
+    assert_eq!(unlocked["locked"], false);
+    Ok(())
+}

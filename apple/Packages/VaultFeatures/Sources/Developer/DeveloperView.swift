@@ -6,10 +6,12 @@ import VaultUI
 public struct DeveloperView: View {
     private let model: DeveloperModel
     private let staticRendering: Bool
+    private let initialProfile: String?
 
-    public init(model: DeveloperModel, staticRendering: Bool = false) {
+    public init(model: DeveloperModel, staticRendering: Bool = false, profile: String? = nil) {
         self.model = model
         self.staticRendering = staticRendering
+        initialProfile = profile
     }
 
     public var body: some View {
@@ -28,8 +30,25 @@ public struct DeveloperView: View {
         }
     }
 
-    private var content: some View {
+    @ViewBuilder private var content: some View {
+        if let project = model.projects.first(where: { $0.id == model.selectedProject }) {
+            ProjectView(
+                project: project,
+                back: { model.selectedProject = nil },
+                forget: { model.forget(project) },
+                profile: initialProfile
+            )
+            .padding(Tokens.Space.sectionGap)
+        } else {
+            tools
+        }
+    }
+
+    private var tools: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
+            if !model.unavailable {
+                ProjectList(model: model)
+            }
             if model.unavailable {
                 notice("Vault 데몬이 꺼져 있음")
             } else if model.locked {

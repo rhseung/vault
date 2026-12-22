@@ -119,12 +119,12 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 | `vault ssh list`                                                          | SSH 키 아이템과 공개키                                                                      | 2        |
 | `vault ssh git-setup <아이템> [--local]`                                  | Git이 이 키로 커밋·태그를 서명하게 설정(`key::` 공개키 + 에이전트)                          | 2        |
 | `vault plugin add / ls / link`                                            | provider·lease·셸 플러그인 관리                                                             | 3        |
-| `vault doctor`                                                            | 데몬, iCloud, 플러그인, 권한 점검                                                           | 1        |
+| `vault doctor`                                                            | 데몬, 앱 연결, 셸 훅, vault.toml, 남은 `.env`, 에이전트 MCP, 플러그인 점검. 값은 읽지 않음  | 1        |
 | `vault cli search`, `vault schema`, `vault commands --json`, `vault docs` | 에이전트용 자기 설명(4.1)                                                                   | 1        |
 
 세션: 맥에서는 데스크톱 앱과 연결해 Touch ID로 승인하고, 사람의 터미널 세션은 10분 무활동이나 앱 잠금 때 끝난다. 에이전트는 세션 대신 grant로 동작한다.
 
-잠금 해제 흐름: `vaultd`는 처음에 잠겨 있고 Touch ID를 직접 묻지 않는다. `vault unlock`은 데몬에 `daemon.unlock`을 빈 입력으로 보내고, 데몬은 `daemon.status`의 `unlock_requested`를 켠다. 앱이 이를 보고 Touch ID를 확인한 뒤 루트 키, 봉인된 키 묶음, 로컬 사본의 봉인된 레코드를 같은 소켓으로 넘긴다. CLI는 `--timeout`(기본 60초)까지 상태를 보며 기다린다. 데몬이 받은 값으로 바꾼 항목은 잠그기 전에 봉인해 두었다가 앱이 `daemon.changes`로 가져가 CloudKit에 올린다. 소켓은 0600이고, 연결한 프로세스의 uid가 데몬과 다르면 끊는다.
+잠금 해제 흐름: `vaultd`는 처음에 잠겨 있고 Touch ID를 직접 묻지 않는다. `vault unlock`은 데몬에 `daemon.unlock`을 빈 입력으로 보내고, 데몬은 `daemon.status`의 `unlock_requested`를 켠다. 앱이 이를 보고 Touch ID를 확인한 뒤 루트 키, 봉인된 키 묶음, 로컬 사본의 봉인된 레코드를 같은 소켓으로 넘긴다. CLI는 `--timeout`(기본 60초)까지 상태를 보며 기다린다. 데몬이 받은 값으로 바꾼 항목은 잠그기 전에 봉인해 두었다가 앱이 `daemon.changes`로 가져가 CloudKit에 올린다. 소켓은 0600이고, 연결한 프로세스의 uid가 데몬과 다르면 끊는다. 앱은 1초마다 상태를 보다가 요청이 켜져 있으면 Touch ID로 금고를 열고, Secure Enclave 사본으로 연 키 묶음(`device_copy`)과 로컬 사본 레코드를 넘긴다. Touch ID를 취소하면 30초 동안 다시 묻지 않는다. 데몬의 `revision`이 바뀌면 `daemon.changes`를 가져와 코어와 로컬 사본에 넣고 CloudKit으로 올린다.
 
 SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제공한다(2순위).
 
@@ -366,6 +366,10 @@ Vault 전체를 풀려면 Touch ID가 필요하다. 그래서 grant마다 별도
 - grant 키는 Secure Enclave 키로 감싸 Keychain에 두고, 접근 조건은 "맥이 로그인·잠금 해제 상태"만 건다. 생체 조건은 걸지 않는다.
 - 맥을 재부팅하거나 Vault가 잠겨도 grant된 시크릿은 계속 쓸 수 있고, 나머지는 잠긴 채로 남는다.
 - 항목 값이 바뀌면 데몬이 다음 잠금 해제 때 캐시를 갱신한다. 철회하면 키와 캐시를 함께 지운다.
+- 구현: grant 키(32바이트)는 앱이 만들어 Secure Enclave P-256 키(`.privateKeyUsage`만, `WhenUnlockedThisDeviceOnly`)로 감싸 키체인에 둔다. 데몬 상태의 `grant_key`가 꺼져 있으면(데몬이 막 떴으면) 앱이 `daemon.grant-key`로 넘긴다. 에이전트는 이 op를 부를 수 없다.
+- 캐시는 소켓 폴더의 `grant-cache.bin`(0600) 하나이고 XChaCha20-Poly1305로 봉인한다. 칸은 (프로젝트, 이름, 참조나 봉인 값)이라 vault.toml의 참조가 바뀌면 옛 값을 내주지 않는다. 에이전트가 풀린 데몬에서 grant 안의 값을 한 번 받아 가면 그 값이 캐시에 들어간다.
+- 잠긴 데몬은 에이전트 요청의 칸이 전부 캐시에 있을 때만 캐시에서 답한다. 하나라도 없으면 `locked`다. 사람의 요청은 캐시를 쓰지 않는다.
+- grant를 철회하거나 기간이 끝나면 그 grant만 덮던 칸을 바로 지운다.
 
 ### 5.5 호출자 확인
 
