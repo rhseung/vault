@@ -21,7 +21,10 @@ struct ItemDetailColumn: View {
     }
 
     @ViewBuilder private var content: some View {
-        if model.draft != nil {
+        if model.isPickingMany {
+            PickedItemsView(model: model)
+                .padding(.horizontal, Tokens.Space.sectionGap)
+        } else if model.draft != nil {
             ItemEditor(model: model)
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
@@ -53,6 +56,8 @@ struct ItemDetailColumn: View {
                 Button("저장") { model.saveEditing() }
                     .buttonStyle(.capsule(.primary))
                     .keyboardShortcut("s", modifiers: .command)
+            } else if model.isPickingMany {
+                EmptyView()
             } else if let detail = model.detail {
                 if detail.trashedMs == nil {
                     Button {
@@ -90,6 +95,16 @@ struct ItemActionsMenu: View {
             } else {
                 Button("복제") { Task { await model.duplicate() } }
                 Button(model.isArchived ? "보관함에서 꺼내기" : "보관") { model.archive(!model.isArchived) }
+                if !model.vaults.isEmpty {
+                    Menu("금고 옮기기") {
+                        if model.vault != nil {
+                            Button("개인") { Task { await model.move(to: nil) } }
+                        }
+                        ForEach(model.vaults.filter { $0.id != model.vault }) { choice in
+                            Button(choice.name) { Task { await model.move(to: choice.id) } }
+                        }
+                    }
+                }
                 #if os(macOS)
                 Button("파일 첨부…") { Task { await model.chooseFiles() } }
                 #endif
