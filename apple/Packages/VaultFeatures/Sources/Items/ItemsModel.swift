@@ -263,7 +263,15 @@ extension ItemsModel {
     }
 
     func copyOneTimeCode() {
-        if let code = oneTimeCode() { copier(code.code, true) }
+        guard let id = selection else { return }
+        let field = detail?.fields.first { $0.id == "otp" }
+        guard let field else {
+            if let code = oneTimeCode(for: id) { copier(code.code, true) }
+            return
+        }
+        reauthenticated(field, "\(field.label) 복사") { [weak self] approved in
+            if let code = self?.oneTimeCode(for: id, approved: approved) { self?.copier(code.code, true) }
+        }
     }
 
     func recoveryCodes(_ field: ItemDetail.Field) -> [RecoveryCode] {

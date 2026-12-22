@@ -24,10 +24,7 @@ pub struct Output {
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     let address = Address::parse(&input.reference).map_err(|_| OpError::Input)?;
-    if !env.approved
-        && let Ok((item, field)) = locate(state, &address)
-        && item.fields.get(&field).is_some_and(|f| f.reauth)
-    {
+    if !env.approved && guarded(state, &address) {
         return Err(OpError::NeedsApproval(ApprovalRequest {
             op: "ref.read".into(),
             caller: env.caller.clone(),
@@ -36,6 +33,22 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     Ok(Output {
         value: value(state, &address)?,
     })
+}
+
+// 값을 만드는 원본 칸이 "볼 때 다시 확인"이면 승인을 받는다. env 묶음 변수는 variables, DB 주소는 비밀번호가 원본이다.
+fn guarded(state: &State, address: &Address) -> bool {
+    let reauth = |item: &Item, field: &str| item.fields.get(field).is_some_and(|f| f.reauth);
+    if let Ok((item, field)) = locate(state, address) {
+        return reauth(item, &field);
+    }
+    let (Some(name), Ok(Some(item))) = (&address.field, find_item(state, &address.item)) else {
+        return false;
+    };
+    match item.item_type.as_str() {
+        "env-bundle" => reauth(item, "variables"),
+        "database" if name == "url" => reauth(item, "password") || reauth(item, "ssh-password"),
+        _ => false,
+    }
 }
 
 // 필드에 그대로 있는 값 말고도, env 묶음의 변수(`KEY` 또는 `KEY@프로필`)와 DB 아이템의 `url`을 주소로 읽는다.

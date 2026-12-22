@@ -55,7 +55,7 @@ struct FieldHistorySheet: View {
         .frame(maxHeight: 520)
         .background(.token(Tokens.Colors.background))
         .onAppear {
-            if !preset { entries = model.fieldHistory(field.id) }
+            if !preset { entries = model.fieldHistory(field.id, approved: field.reauth == true) }
         }
     }
 
@@ -94,7 +94,7 @@ struct FieldHistorySheet: View {
         .accessibilityLabel("복사")
         Button("되돌리기") {
             model.restore(entry, field: field.id)
-            entries = model.fieldHistory(field.id)
+            entries = model.fieldHistory(field.id, approved: field.reauth == true)
         }
         .buttonStyle(.capsule())
     }
