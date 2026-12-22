@@ -93,9 +93,9 @@ extension ButtonStyle where Self == IconButtonStyle {
 extension Tokens.Size {
     public static var button: Double {
         #if os(iOS)
-            controlTouch
+        controlTouch
         #else
-            control
+        control
         #endif
     }
 }
@@ -103,9 +103,9 @@ extension Tokens.Size {
 extension Tokens.Space {
     public static var buttonHorizontal: Double {
         #if os(iOS)
-            grid * 5
+        grid * 5
         #else
-            grid * 3
+        grid * 3
         #endif
     }
 }
@@ -113,17 +113,17 @@ extension Tokens.Space {
 extension Tokens.Fonts {
     public static var button: Token.Font {
         #if os(iOS)
-            controlTouch
+        controlTouch
         #else
-            body
+        body
         #endif
     }
 
     public static var buttonStrong: Token.Font {
         #if os(iOS)
-            controlTouchStrong
+        controlTouchStrong
         #else
-            bodyStrong
+        bodyStrong
         #endif
     }
 }
