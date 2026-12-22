@@ -306,9 +306,11 @@ public struct VaultChoice: Identifiable, Equatable, Sendable {
 public struct VaultBinding {
     public let engine: VaultEngine
     public let record: @MainActor ([Data]) -> Void
+    public let files: (any VaultFiles)?
 
-    public init(engine: VaultEngine, record: @escaping @MainActor ([Data]) -> Void) {
+    public init(engine: VaultEngine, files: (any VaultFiles)? = nil, record: @escaping @MainActor ([Data]) -> Void) {
         self.engine = engine
+        self.files = files
         self.record = record
     }
 }
