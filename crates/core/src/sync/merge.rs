@@ -187,6 +187,9 @@ impl Merger<'_> {
                     fb.url_match.clone(),
                 )
                 .0,
+            autosubmit: self
+                .lww(&stamp::field(id, "autosubmit"), fa.autosubmit, fb.autosubmit)
+                .0,
             unknown: extras(
                 &fa.unknown,
                 &fb.unknown,

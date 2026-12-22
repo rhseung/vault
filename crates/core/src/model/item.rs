@@ -79,6 +79,9 @@ pub struct Field {
     pub fill: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url_match: Option<String>,
+    // 채운 뒤 폼을 바로 제출할지. 없으면 설정의 기본값을 따른다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autosubmit: Option<bool>,
     #[serde(flatten)]
     pub unknown: BTreeMap<String, ciborium::Value>,
 }
@@ -124,6 +127,7 @@ impl Field {
             reauth: false,
             fill: None,
             url_match: None,
+            autosubmit: None,
             unknown: BTreeMap::new(),
         }
     }

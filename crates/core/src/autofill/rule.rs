@@ -104,6 +104,26 @@ pub fn never_save(state: &State) -> Vec<String> {
         .collect()
 }
 
+const PREFERENCE: &str = "preference";
+
+// 기기마다가 아니라 금고에 묶인 자동완성 설정. 확장과 맥 앱이 같은 값을 본다.
+pub fn preference(state: &State, name: &str) -> Option<String> {
+    state
+        .settings()
+        .and_then(|s| s.fields.get(&format!("{PREFERENCE} {name}")))
+        .map(|f| f.value.expose().to_owned())
+}
+
+pub fn set_preference(settings: &mut Item, name: &str, value: &str) {
+    let mut field = Field::new(value);
+    field.kind = Some(PREFERENCE.to_owned());
+    settings.fields.insert(format!("{PREFERENCE} {name}"), field);
+}
+
+pub fn autosubmit(state: &State) -> bool {
+    preference(state, "autosubmit").is_none_or(|v| v == "on")
+}
+
 pub fn check(state: &State, target: &Target) -> Result<(), OpError> {
     match target {
         Target::Never => Ok(()),

@@ -23,6 +23,24 @@ pub fn website_matches(item: &Item) -> Vec<(&str, UrlMatch)> {
         .collect()
 }
 
+// 페이지에 맞는 웹사이트 필드 가운데 자동 제출을 정해 둔 첫 필드를 따른다.
+pub fn autosubmit(item: &Item, url: &str) -> Option<bool> {
+    let spec = layout::spec(item).ok()?;
+    layout::ordered(item, spec)
+        .into_iter()
+        .filter(|f| f.kind == FieldKind::Url)
+        .filter(|f| {
+            let mode = f
+                .field
+                .url_match
+                .as_deref()
+                .and_then(|m| m.parse().ok())
+                .unwrap_or_default();
+            urls::strength(f.field.value.expose().trim(), mode, url).is_some()
+        })
+        .find_map(|f| f.field.autosubmit)
+}
+
 pub fn on_page(item: &Item, url: &str) -> Option<Strength> {
     website_matches(item)
         .into_iter()

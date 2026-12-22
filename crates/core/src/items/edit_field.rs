@@ -19,6 +19,8 @@ pub struct Input {
     pub fill: Option<String>,
     // URL 필드를 페이지 주소와 맞추는 방식: domain(기본), host, exact, regex, never. 빈 문자열은 기본으로 되돌린다.
     pub url_match: Option<String>,
+    // URL 필드에서 채운 뒤 제출할지: always, never. 빈 문자열은 설정의 기본값으로 되돌린다.
+    pub autosubmit: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -45,6 +47,13 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     if let Some(mode) = input.url_match.as_deref().filter(|m| !m.is_empty()) {
         layout::check_url_match(mode)?;
     }
+    let autosubmit = match input.autosubmit.as_deref() {
+        None => None,
+        Some("") => Some(None),
+        Some("always") => Some(Some(true)),
+        Some("never") => Some(Some(false)),
+        Some(other) => return Err(OpError::Invalid(format!("unknown autosubmit `{other}`"))),
+    };
     let field = item
         .fields
         .get_mut(&input.field)
@@ -69,6 +78,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     }
     if let Some(fill) = input.fill {
         field.fill = (!fill.is_empty()).then_some(fill);
+    }
+    if let Some(autosubmit) = autosubmit {
+        field.autosubmit = autosubmit;
     }
     if let Some(mode) = input.url_match {
         field.url_match = (!mode.is_empty() && mode != "domain").then_some(mode);

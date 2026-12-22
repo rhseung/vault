@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vault_macros::query;
 
-use super::{passkey, site};
+use super::{passkey, rule, site};
 use crate::items::otp_code;
 use crate::items::structured::text;
 use crate::model::{ItemId, Secret, State};
@@ -36,6 +36,9 @@ pub struct Output {
     pub remaining_seconds: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub period: Option<u64>,
+    // 아이디와 비밀번호를 넣은 뒤 폼을 제출할지.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub submit: bool,
 }
 
 // 확장에 값을 줄 때마다 맥 앱이 Touch ID로 확인한다. 다른 사이트의 항목은 승인과 상관없이 주지 않는다.
@@ -59,6 +62,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
                 code: None,
                 remaining_seconds: None,
                 period: None,
+                submit: site::autosubmit(item, &input.url).unwrap_or_else(|| rule::autosubmit(state)),
             })
         }
         Want::Code => {
@@ -69,6 +73,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
                 code: Some(code.code),
                 remaining_seconds: Some(code.remaining_seconds),
                 period: Some(code.period),
+                submit: false,
             })
         }
     }
