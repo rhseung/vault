@@ -21,6 +21,8 @@ pub struct Input {
     pub favorite: Option<bool>,
     // 아이콘 색. 빈 문자열이면 기본 색으로 돌린다.
     pub color: Option<String>,
+    // emoji:, app:, site:, image: 중 하나. 빈 문자열이면 기본 아이콘으로 돌린다.
+    pub icon: Option<String>,
     #[serde(default)]
     pub fields: BTreeMap<String, Secret>,
 }
@@ -33,7 +35,7 @@ pub struct Output {
 
 #[action(
     id = "item.edit",
-    summary = "Change an item's title, tags, favorite, icon color and field values",
+    summary = "Change an item's title, tags, favorite, icon, icon color and field values",
     access = "write"
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
@@ -77,6 +79,19 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         if color != item.color {
             item.color = color;
             changed.push("color".to_owned());
+        }
+    }
+    if let Some(icon) = input.icon {
+        let icon = (!icon.is_empty()).then_some(icon);
+        if icon
+            .as_deref()
+            .is_some_and(|i| super::site_icon::choice(i).is_none())
+        {
+            return Err(OpError::Input);
+        }
+        if icon != item.icon {
+            item.icon = icon;
+            changed.push("icon".to_owned());
         }
     }
     for (id, value) in input.fields {
