@@ -26,7 +26,7 @@ public actor VaultSync: CKSyncEngineDelegate {
     private let queue: PendingQueue?
     let database: CKDatabase
     let zoneID: CKRecordZone.ID
-    private let scope: VaultScope
+    let scope: VaultScope
     var engine: CKSyncEngine?
     // 기기 레코드는 작아서 캐시에 두지 않는다. 덮어쓸 때 변경 태그가 맞도록 받은 레코드만 들고 있는다.
     private var deviceRecords: [String: CKRecord] = [:]
@@ -246,7 +246,7 @@ public actor VaultSync: CKSyncEngineDelegate {
         return record
     }
 
-    private func receive(_ record: CKRecord) {
+    func receive(_ record: CKRecord) {
         let name = record.recordID.recordName
         if record.recordType == CloudKitSchema.RecordType.tombstone.rawValue {
             let id = String(name.dropFirst(Self.tombstonePrefix.count))
@@ -288,38 +288,6 @@ public actor VaultSync: CKSyncEngineDelegate {
         guard let received = try? handle.core.receiveItem(record: sealed) else { return }
         if received.needsUpload {
             engine?.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
-        }
-    }
-}
-
-// MARK: Failed saves
-
-extension VaultSync {
-    private typealias FailedSave = CKSyncEngine.Event.SentRecordZoneChanges.FailedRecordSave
-
-    private func failed(_ failure: FailedSave, syncEngine: CKSyncEngine) {
-        let id = failure.record.recordID
-        switch failure.error.code {
-        case .serverRecordChanged:
-            // 파일은 내 쪽 암호문이 항상 최신 항목 키로 봉인한 것이다. 서버 판의 태그만 받아 덮어쓴다.
-            if let server = failure.error.serverRecord, server.recordType == CloudKitSchema.RecordType.attachment.rawValue {
-                storeAttachmentSystemFields(of: server)
-            } else if let server = failure.error.serverRecord {
-                receive(server)
-            }
-            syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
-        case .zoneNotFound:
-            guard scope.ownsZone else { break }
-            syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
-            syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
-        case .unknownItem:
-            if var entry = cache.entry(id.recordName) {
-                entry.systemFields = nil
-                try? cache.store(entry, for: id.recordName)
-            }
-            syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
-        default:
-            break
         }
     }
 }
