@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import VaultKit
 import VaultUI
 
-// 잠겨 있으면 잠금 화면, 열려 있으면 본체 창. 자동 잠금 시계도 여기서 돌린다.
+// 잠겨 있으면 잠금 화면, 열려 있으면 본체 창.
 public struct VaultRoot: View {
     private let model: ItemsModel
     private let session: VaultSession
@@ -66,11 +66,6 @@ public struct VaultRoot: View {
         }
         .task {
             session.prepare()
-            lock.observeSystem()
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15))
-                lock.tick()
-            }
         }
     }
 
@@ -258,6 +253,13 @@ public struct VaultMenuBarContent: View {
                             .accessibilityLabel("화면에서 QR 찾기")
                     }
                     .buttonStyle(.icon)
+                    Button {
+                        lock.lock()
+                    } label: {
+                        Image(systemName: "lock")
+                            .accessibilityLabel("지금 잠그기")
+                    }
+                    .buttonStyle(.icon)
                 }
                 ForEach(model.items.prefix(8)) { item in
                     Button {
@@ -265,7 +267,7 @@ public struct VaultMenuBarContent: View {
                         open()
                     } label: {
                         ListRow(item.title, subtitle: item.subtitle) {
-                            ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site)
+                            ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site, icon: item.icon)
                         }
                         .contentShape(Rectangle())
                     }

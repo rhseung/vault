@@ -120,6 +120,17 @@ pub fn item_types() -> Vec<ItemTypeInfo> {
     registry::item_types().iter().map(item_type_info).collect()
 }
 
+// 사이트 규칙 화면에서 채울 종류를 사람이 읽는 이름으로 보인다. 키워드 첫 낱말이 대표 이름이다.
+#[uniffi::export]
+#[must_use]
+pub fn fill_kind_name(kind: &str) -> String {
+    registry::fill_kinds()
+        .iter()
+        .find(|k| k.id == kind)
+        .and_then(|k| k.ko.first())
+        .map_or_else(|| kind.to_owned(), |name| (*name).to_owned())
+}
+
 // VaultKit의 CloudKit 스키마 상수가 코어와 어긋나지 않는지 Swift 테스트가 이것과 비교한다.
 #[uniffi::export]
 #[must_use]

@@ -83,7 +83,7 @@ struct ItemListColumn: View {
                     model.selection = item.id
                 } label: {
                     ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: model.selection == item.id) {
-                        ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site)
+                        ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site, icon: item.icon)
                     } trailing: {
                         if item.twoFactor && !staticRendering {
                             TimelineView(.periodic(from: .now, by: 1)) { context in

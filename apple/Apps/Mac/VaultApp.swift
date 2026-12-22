@@ -25,6 +25,7 @@ struct VaultApp: App {
         .commands {
             VaultCopyCommands()
             ScreenCodeCommands(model: services.model)
+            LockCommands(lock: services.session.lock)
             ActivityCommands()
             UpdateCommands(updater: services.updater)
         }
@@ -57,6 +58,12 @@ struct VaultApp: App {
                 Tab("자동완성", systemImage: "keyboard") {
                     AutofillSetupView(model: services.autofillSetup)
                 }
+                Tab("기기", systemImage: "laptopcomputer.and.iphone") {
+                    DevicesSettings(model: services.model, rotate: services.rotateVaultKey)
+                }
+                Tab("사이트 규칙", systemImage: "rectangle.and.pencil.and.ellipsis") {
+                    SiteRulesSettings(model: services.model)
+                }
                 Tab("백업", systemImage: "externaldrive") {
                     BackupSettings(schedule: services.backups, session: services.session)
                 }
@@ -83,6 +90,7 @@ final class AppServices {
     let backups = BackupSchedule()
     let shared: SharedVaults
     private let syncBox: SyncBox
+    private var daemonBridge: DaemonBridge?
 
     init() {
         AutofillHelperItem.register()
@@ -104,6 +112,7 @@ final class AppServices {
         let sharedBox = SharedBox()
         let session = VaultSession(
             engine: engine,
+            lock: VaultLock(store: .standard, idleTime: VaultLock.systemIdleTime),
             account: "default",
             deviceCopy: DeviceKeyCache(methods: UnlockMethods.load(appGroup: Self.appGroup)),
             bundles: KeyBundleFile(directory: directory),
@@ -136,13 +145,56 @@ final class AppServices {
         startBackground()
     }
 
+    func rotateVaultKey() async throws {
+        guard let sync = syncBox.sync else { return }
+        try await session.rotateVaultKey(with: sync)
+    }
+
     // 창을 닫아도 에이전트 승인 요청과 예약 백업은 계속 돌아야 하므로 창이 아니라 앱 수명에 묶는다.
     private func startBackground() {
         let watcher = approvals
         Task { await watcher.watch() }
+        Self.watchLock(session.lock, items: model)
         Self.scheduleBackups(backups, session: session)
         DaemonAgent.register()
         updater.start()
+        let bridge = Self.makeBridge(session: session, box: syncBox, items: model)
+        daemonBridge = bridge
+        Task { await bridge.watch() }
+    }
+
+    // 터미널과 에이전트의 잠금 해제 요청은 앱이 Touch ID로 받아 데몬에 키를 넘긴다(developer-secrets.md 3절).
+    private static func makeBridge(session: VaultSession, box: SyncBox, items: ItemsModel) -> DaemonBridge {
+        DaemonBridge(
+            handoff: {
+                let engine = session.engine
+                if !engine.isUnlocked { try await session.unlock(reason: "터미널에서 Vault 열기") }
+                let records = await box.sync?.daemonRecords() ?? []
+                let copy = try engine.deviceCopy()
+                let vault = try engine.vaultName()
+                return .object([
+                    "device_copy": .string(copy.base64EncodedString()),
+                    "vault": .string(vault),
+                    "records": .array(records),
+                ])
+            },
+            receive: { changes in
+                await box.sync?.receiveFromDaemon(changes)
+                items.reload()
+            }
+        )
+    }
+
+    // 창을 닫아 둬도 자동 잠금 시계와 잠자기·화면 잠금 감시는 돌아야 한다.
+    private static func watchLock(_ lock: VaultLock, items: ItemsModel) {
+        lock.whenLocked { items.lockDown() }
+        lock.observeSystem()
+        Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                lock.tick()
+            }
+        }
     }
 
     private static func scheduleBackups(_ backups: BackupSchedule, session: VaultSession) {
@@ -192,6 +244,18 @@ final class AppServices {
             },
             apply: { methods in try? session.useUnlockMethods(methods) }
         )
+    }
+}
+
+private struct LockCommands: Commands {
+    let lock: VaultLock
+
+    var body: some Commands {
+        CommandGroup(after: .appSettings) {
+            Button("지금 잠그기") { lock.lock() }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(lock.isLocked)
+        }
     }
 }
 

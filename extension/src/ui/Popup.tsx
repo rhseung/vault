@@ -8,7 +8,13 @@ import "./fonts.css";
 import "./base.css";
 import "./fonts.css";
 import "./popup.css";
-import { type PopupItem, type PopupState, type PopupTab, PopupView } from "./PopupView";
+import {
+  type PopupField,
+  type PopupItem,
+  type PopupState,
+  type PopupTab,
+  PopupView,
+} from "./PopupView";
 
 import type { SiteAccount } from "./AccountPanel";
 
@@ -27,16 +33,24 @@ async function load(current: Status): Promise<PopupState> {
     return current === "locked" ? { kind: "locked", unlocking: false } : { kind: current };
   }
   const url = (await activeTab())?.url ?? "";
-  const [list, site] = await Promise.all([
+  const [list, texts, site] = await Promise.all([
     call("item.list", {}),
+    call("autofill.provider-texts", {}),
     url.startsWith("http") ? call("autofill.site-accounts", { url }) : Promise.resolve(undefined),
   ]);
   const accounts = ok<{ host: string; accounts: SiteAccount[] }>(site);
+  const fields = Object.fromEntries(
+    (ok<{ items?: { item: string; fields: PopupField[] }[] }>(texts)?.items ?? []).map((t) => [
+      t.item,
+      t.fields.map(({ id, label }) => ({ id, label })),
+    ]),
+  );
   return {
     kind: "ready",
     host: accounts?.host ?? "",
     accounts: accounts?.accounts ?? [],
     items: ok<{ items?: PopupItem[] }>(list)?.items ?? [],
+    fields,
   };
 }
 
@@ -132,6 +146,17 @@ export function Popup() {
     });
   }, [state]);
 
+  const onCopyField = useCallback(async (item: string, field: PopupField) => {
+    const reply = ok<{ text?: string }>(
+      await callApproved("autofill.item-copy", { item, field: field.id }),
+    );
+    const message =
+      reply?.text === undefined
+        ? `${field.label} 복사하지 못함`
+        : await navigator.clipboard.writeText(reply.text).then(() => `${field.label} 복사함`);
+    setState((current) => (current.kind === "ready" ? { ...current, toast: message } : current));
+  }, []);
+
   const onScan = useCallback(async () => {
     const message = await addScannedCode();
     setState((current) => (current.kind === "ready" ? { ...current, toast: message } : current));
@@ -150,6 +175,7 @@ export function Popup() {
       onFill={(item) => void onFill(item)}
       onCode={() => void onCode()}
       onScan={() => void onScan()}
+      onCopyField={(item, field) => void onCopyField(item, field)}
     />
   );
 }
