@@ -82,6 +82,7 @@ final class AppServices {
     let backups = BackupSchedule()
     let shared: SharedVaults
     private let syncBox: SyncBox
+    private var daemonBridge: DaemonBridge?
 
     init() {
         AutofillHelperItem.register()
@@ -142,6 +143,31 @@ final class AppServices {
         Self.scheduleBackups(backups, session: session)
         DaemonAgent.register()
         updater.start()
+        let bridge = Self.makeBridge(session: session, box: syncBox, items: model)
+        daemonBridge = bridge
+        Task { await bridge.watch() }
+    }
+
+    // 터미널과 에이전트의 잠금 해제 요청은 앱이 Touch ID로 받아 데몬에 키를 넘긴다(developer-secrets.md 3절).
+    private static func makeBridge(session: VaultSession, box: SyncBox, items: ItemsModel) -> DaemonBridge {
+        DaemonBridge(
+            handoff: {
+                let engine = session.engine
+                if !engine.isUnlocked { try await session.unlock(reason: "터미널에서 Vault 열기") }
+                let records = await box.sync?.daemonRecords() ?? []
+                let copy = try engine.deviceCopy()
+                let vault = try engine.vaultName()
+                return .object([
+                    "device_copy": .string(copy.base64EncodedString()),
+                    "vault": .string(vault),
+                    "records": .array(records),
+                ])
+            },
+            receive: { changes in
+                await box.sync?.receiveFromDaemon(changes)
+                items.reload()
+            }
+        )
     }
 
     private static func scheduleBackups(_ backups: BackupSchedule, session: VaultSession) {
