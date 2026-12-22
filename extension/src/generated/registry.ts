@@ -159,6 +159,12 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "item.adopt",
+    "kind": "action",
+    "summary": "Take in an item moved from another vault"
+  },
+  {
+    "access": "write",
     "id": "item.archive",
     "kind": "action",
     "summary": "Archive an item, or take it out of the archive"
@@ -234,6 +240,12 @@ export const OPS = [
     "id": "item.env-unset",
     "kind": "action",
     "summary": "Remove a variable, or one profile's value, from an environment variable bundle"
+  },
+  {
+    "access": "reveal",
+    "id": "item.export",
+    "kind": "query",
+    "summary": "Hand over a whole item, history included, to move it to another vault"
   },
   {
     "access": "read",
