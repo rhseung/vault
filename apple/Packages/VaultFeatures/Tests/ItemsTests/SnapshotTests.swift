@@ -188,7 +188,6 @@ private func prefetchedIcons(_ hosts: [String]) async -> SiteIconLoader {
     let icons = found
     return SiteIconLoader(cached: { icons[$0] }, load: { icons[$0] })
 }
-#endif
 
 @MainActor
 @Test func writesImportReviewSnapshot() throws {
@@ -209,3 +208,4 @@ private func prefetchedIcons(_ hosts: [String]) async -> SiteIconLoader {
         ImportReviewSheet(model: model, review: review, staticRendering: true) {}
     }
 }
+#endif
