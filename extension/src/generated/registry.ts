@@ -14,6 +14,12 @@ export const OPS = [
     "summary": "Never fill a box on a site"
   },
   {
+    "access": "reveal",
+    "id": "autofill.item-copy",
+    "kind": "query",
+    "summary": "Hand the browser popup one field's value to copy, after Touch ID"
+  },
+  {
     "access": "write",
     "id": "autofill.learn",
     "kind": "action",
