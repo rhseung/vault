@@ -100,7 +100,7 @@ public struct ItemIcon: View {
     // 꽉 찬 아이콘은 모양에 맞춰 자르고, 투명한 파비콘은 같은 모양의 바탕 위에 줄여 얹는다.
     @ViewBuilder
     private func siteFace(_ art: SiteIconArt, shape: RoundedRectangle) -> some View {
-        let image = Image(decorative: art.image, scale: 1).resizable().interpolation(.high)
+        let image = Image(decorative: art.image, scale: 1).resizable().interpolation(.high).accessibilityHidden(true)
         if art.fullBleed {
             image.frame(width: size.side, height: size.side).clipShape(shape)
         } else {
