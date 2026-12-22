@@ -50,6 +50,48 @@ private var team: SharedVaults.Vault {
     )
 }
 
+private var emergency: some View {
+    EmergencyView(
+        contacts: [
+            EmergencyAccess.Contact(
+                id: "emergency-a",
+                fingerprint: "10394 66820 41157 90283 27718 55409",
+                keys: keys(3),
+                waitHours: 48,
+                state: .waiting(releaseAtMs: 1_798_700_400_000),
+                released: false
+            ),
+            EmergencyAccess.Contact(
+                id: "emergency-b",
+                fingerprint: "73356 02481 98810 46623 11957 80342",
+                keys: keys(5),
+                waitHours: 168,
+                state: .idle,
+                released: false
+            ),
+        ],
+        grantors: [
+            EmergencyAccess.Grantor(
+                id: "emergency-c",
+                fingerprint: "29910 38472 66105 00938 51274 88316",
+                keys: keys(7),
+                waitHours: 72,
+                state: .idle,
+                shareURL: nil
+            )
+        ]
+    )
+    .padding(Tokens.Space.sectionGap)
+    .background(.token(Tokens.Colors.background))
+    .environment(\.locale, Locale(identifier: "ko_KR"))
+    .environment(\.timeZone, TimeZone(identifier: "Asia/Seoul") ?? .current)
+}
+
+@Test func waitLabelsReadAsDaysFromThreeDays() {
+    #expect(ContactRow.label(48) == "48시간 대기")
+    #expect(ContactRow.label(168) == "7일 대기")
+}
+
 @Test func ownersRowsOfferCheckingOnlyToMembersWithoutAKey() {
     let waiting = family.members.filter { !$0.isMe && !$0.hasKey }
     #expect(waiting.map(\.id) == ["member-c"])
@@ -65,6 +107,7 @@ private var team: SharedVaults.Vault {
     let number = "10394 29910 38472 41157 48213 55302 66820 90127 90283 18846 27718 55409"
     let scenes: [(String, AnyView)] = [
         ("sharing", AnyView(SharingView(preview: [family, team]).frame(width: 520))),
+        ("emergency", AnyView(emergency.frame(width: 520))),
         ("sharing-number", AnyView(SafetyNumberSheet(number: number, confirm: "같음, 금고 키 보내기", onConfirm: {}, cancel: {}))),
     ]
     for (scene, view) in scenes {

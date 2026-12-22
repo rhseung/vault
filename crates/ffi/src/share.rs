@@ -242,7 +242,7 @@ fn identity(keys: &AccountPublicKeys) -> MemberIdentity {
     }
 }
 
-fn public_keys(keys: &PublicKeys) -> Result<AccountPublicKeys, CoreError> {
+pub(crate) fn public_keys(keys: &PublicKeys) -> Result<AccountPublicKeys, CoreError> {
     let bad = || CoreError::Op("public key must be 32 bytes".into());
     Ok(AccountPublicKeys {
         exchange: keys.exchange.as_slice().try_into().map_err(|_| bad())?,

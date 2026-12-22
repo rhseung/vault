@@ -1,4 +1,5 @@
 mod aad;
+mod emergency;
 mod envelope;
 mod error;
 mod kdf;
@@ -10,6 +11,10 @@ mod recovery;
 mod share;
 
 pub use aad::{Context, RecordKind};
+pub use emergency::{
+    EmergencyRequest, EmergencyStatus, sign_emergency_denial, sign_emergency_request,
+    verify_emergency_denial, verify_emergency_request,
+};
 pub use envelope::{FORMAT_VERSION, NONCE_LEN, TAG_LEN, open, seal};
 pub use error::CryptoError;
 pub use kdf::{ATTACHMENT_INFO, KEYBUNDLE_INFO, RECOVERY_INFO, derive};
