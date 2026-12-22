@@ -87,8 +87,8 @@ public final class SharedVaults {
         self.directory = directory
         pins = SenderPins(file: directory.appending(path: "shared-senders.plist"))
         emergency = EmergencyAccess(personal: personal, container: container, directory: directory)
-        emergency.shared = self
         links = ShareLinks(container: container, directory: directory)
+        emergency.shared = self
     }
 
     public func engine(for vault: String) -> VaultEngine? {
