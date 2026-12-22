@@ -22,6 +22,37 @@ private let ed25519 = "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okW
 
 private let scratchZshrc = FileManager.default.temporaryDirectory.appendingPathComponent("vault-test-zshrc-\(UUID().uuidString)")
 
+private func source(_ ref: String, title: String, type: String = "api-token", expires: Double? = nil) -> JSONValue {
+    var item: [String: JSONValue] = ["kind": .string("ref"), "ref": .string(ref)]
+    item["item"] = .object(["id": .string(title), "title": .string(title), "type": .string(type)])
+    if let expires { item["expires_in_days"] = .number(expires) }
+    return .object(item)
+}
+
+private let projectJSON: JSONValue = .object([
+    "path": .string("/Users/test/Developer/shop"),
+    "name": .string("shop"),
+    "profiles": .array([.string("prod")]),
+    "keys": .array([
+        .object([
+            "name": .string("DATABASE_URL"),
+            "base": source("vault://Personal/Shop DB/url", title: "Shop DB", type: "database"),
+            "profiles": .object(["prod": source("vault://Personal/Shop DB Prod/url", title: "Shop DB Prod", type: "database")]),
+        ]),
+        .object([
+            "name": .string("GITHUB_TOKEN"),
+            "base": source("vault://Personal/GitHub/token", title: "GitHub", expires: 9),
+            "profiles": .object([:]),
+        ]),
+        .object(["name": .string("PORT"), "base": .object(["kind": .string("value")]), "profiles": .object([:])]),
+        .object([
+            "name": .string("STRIPE_KEY"),
+            "base": source("vault://Personal/Stripe Test/key", title: "Stripe Test"),
+            "profiles": .object(["prod": .object(["kind": .string("sealed")])]),
+        ]),
+    ]),
+])
+
 @MainActor
 private func model(
     locked: Bool = false,
@@ -44,6 +75,8 @@ private func model(
                         agentJSON("codex", secondsAgo: 3 * 60 * 60, op: "daemon.grant.list"),
                     ])
                 ])
+            case "daemon.projects":
+                return .object(["projects": .array([projectJSON])])
             case "daemon.status":
                 return .object(["locked": .bool(locked)])
             case "daemon.ssh.keys":
@@ -116,19 +149,42 @@ private func model(
 }
 
 @MainActor
+@Test func comparesProfilesByWhereValuesComeFrom() throws {
+    let developer = model()
+    developer.refresh()
+    let shop = try #require(developer.projects.first)
+    #expect(shop.profiles == ["prod"])
+    #expect(shop.keys.filter { $0.differs(in: "prod") }.map(\.name) == ["DATABASE_URL", "STRIPE_KEY"])
+    #expect(shop.keys.allSatisfy { !$0.differs(in: nil) })
+    #expect(shop.keys[1].source(in: "prod")?.label == "GitHub")
+    #expect(shop.keys[3].source(in: "prod")?.label == "봉인된 값")
+    #expect(shop.expiring.map(\.name) == ["GITHUB_TOKEN"])
+    #expect(shop.keys[1].base?.expiry == "9일 남음")
+}
+
+@MainActor
 @Test func writesDeveloperSnapshots() throws {
     guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let developer = model()
     developer.refresh()
+    try writeSnapshots("developer", to: folder) { DeveloperView(model: developer, staticRendering: true) }
+    developer.selectedProject = developer.projects.first?.id
+    try writeSnapshots("developer-project", to: folder) {
+        DeveloperView(model: developer, staticRendering: true, profile: "prod")
+    }
+}
+
+@MainActor
+private func writeSnapshots(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
         var data: Data?
         NSAppearance(named: appearance)?
             .performAsCurrentDrawingAppearance {
-                let view = DeveloperView(model: developer, staticRendering: true)
+                let view = content()
                     .frame(width: 520)
                     .environment(\.colorScheme, scheme)
                 let renderer = ImageRenderer(content: view)
@@ -138,7 +194,7 @@ private func model(
                     .representation(using: .png, properties: [:])
             }
         let png = try #require(data)
-        try png.write(to: folder.appendingPathComponent("developer-\(name).png"))
+        try png.write(to: folder.appendingPathComponent("\(scene)-\(name).png"))
     }
 }
 #endif

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use zeroize::Zeroizing;
 
-use crate::model::stamp::{self, ARCHIVED, COLOR, DRAFT, FAVORITE, TAGS, TITLE, TRASHED, TYPE};
+use crate::model::stamp::{self, ARCHIVED, COLOR, DRAFT, FAVORITE, ICON, TAGS, TITLE, TRASHED, TYPE};
 use crate::model::{Field, Hlc, Item, RecoveryCode, Revision, Secret, Section, Stamp};
 use crate::registry::{self, FieldKind, ItemTypeSpec, MergeRule};
 
@@ -31,6 +31,7 @@ pub fn merge(a: &Item, b: &Item) -> Item {
     out.draft = m.lww(DRAFT, a.draft, b.draft).0;
     out.favorite = m.lww(FAVORITE, a.favorite, b.favorite).0;
     out.color = m.lww(COLOR, a.color.clone(), b.color.clone()).0;
+    out.icon = m.lww(ICON, a.icon.clone(), b.icon.clone()).0;
     out.removed = tombstones(a, b);
     let spec = registry::item_type(&out.item_type);
     let mut fields = BTreeMap::new();

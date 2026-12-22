@@ -219,6 +219,15 @@ fn supports_two_factor(host: &str) -> bool {
         .any(|site| host == site || host.ends_with(&format!(".{site}")))
 }
 
+// 만료일 칸이 여럿이면 가장 이른 날. 1970-01-01부터 센 날 수.
+pub fn expires(item: &Item) -> Option<i64> {
+    fields(item)
+        .into_iter()
+        .filter(|(field, kind, _)| matches!(kind, FieldKind::Date | FieldKind::MonthYear) && is_expiry(field))
+        .filter_map(|(_, _, value)| expiry_day(value))
+        .min()
+}
+
 fn is_expiry(field: &str) -> bool {
     field.contains("expir")
 }
@@ -238,7 +247,7 @@ fn breached(hash: &str, ranges: &BTreeMap<String, String>) -> bool {
     })
 }
 
-fn days(ms: u64) -> i64 {
+pub fn days(ms: u64) -> i64 {
     i64::try_from(ms / 86_400_000).unwrap_or(i64::MAX)
 }
 

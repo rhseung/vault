@@ -14,6 +14,12 @@ export const OPS = [
     "summary": "Never fill a box on a site"
   },
   {
+    "access": "reveal",
+    "id": "autofill.item-copy",
+    "kind": "query",
+    "summary": "Hand the browser popup one field's value to copy, after Touch ID"
+  },
+  {
     "access": "write",
     "id": "autofill.learn",
     "kind": "action",
@@ -191,7 +197,7 @@ export const OPS = [
     "access": "write",
     "id": "item.edit",
     "kind": "action",
-    "summary": "Change an item's title, tags, favorite, icon color and field values"
+    "summary": "Change an item's title, tags, favorite, icon, icon color and field values"
   },
   {
     "access": "write",
@@ -252,6 +258,12 @@ export const OPS = [
     "id": "item.health",
     "kind": "query",
     "summary": "Find weak, reused and breached passwords, missing 2FA, low recovery codes and expiring items"
+  },
+  {
+    "access": "read",
+    "id": "item.icon-choices",
+    "kind": "query",
+    "summary": "List the websites and apps an item's icon can come from"
   },
   {
     "access": "read",

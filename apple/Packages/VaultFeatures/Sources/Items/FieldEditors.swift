@@ -1,0 +1,260 @@
+import SwiftUI
+import VaultKit
+import VaultUI
+
+struct EditableFieldRow: View {
+    @Binding var field: FieldDraft
+    let sections: [SectionDraft]
+    let actions: FieldRowActions
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Tokens.Space.grid * 2) {
+            TextField("이름", text: $field.label)
+                .frame(width: 120)
+            FieldValueEditor(field: $field)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            FieldRowMenu(field: $field, sections: sections, actions: actions)
+        }
+        .textFieldStyle(.roundedBorder)
+        .tokenFont(Tokens.Fonts.body)
+        .padding(.leading, Tokens.Space.rowLeading)
+        .padding(.trailing, Tokens.Space.rowTrailing)
+        .padding(.vertical, Tokens.Space.rowVertical)
+    }
+}
+
+struct FieldRowActions {
+    let move: (Int) -> Void
+    let moveTo: (String?) -> Void
+    let remove: () -> Void
+}
+
+private struct FieldRowMenu: View {
+    @Binding var field: FieldDraft
+    let sections: [SectionDraft]
+    let actions: FieldRowActions
+
+    var body: some View {
+        Menu {
+            Button("위로") { actions.move(-1) }
+            Button("아래로") { actions.move(1) }
+            Menu("섹션") {
+                Button("섹션 밖") { actions.moveTo(nil) }
+                    .disabled(field.section == nil)
+                ForEach(sections) { section in
+                    Button(section.label.isEmpty ? "이름 없는 섹션" : section.label) { actions.moveTo(section.id) }
+                        .disabled(field.section == section.id)
+                }
+            }
+            if field.custom && field.editor != .readOnly && field.editor != .paste {
+                Menu("종류") {
+                    ForEach(NewFieldKind.allCases) { kind in
+                        Button(kind.title) {
+                            field.kind = kind.rawValue
+                            field.concealed = kind.concealed
+                        }
+                        .disabled(field.kind == kind.rawValue)
+                    }
+                }
+            }
+            Divider()
+            Button("칸 지우기", role: .destructive, action: actions.remove)
+        } label: {
+            Image(systemName: "ellipsis")
+                .accessibilityLabel("칸 메뉴")
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.icon)
+        .fixedSize()
+    }
+}
+
+struct FieldValueEditor: View {
+    @Binding var field: FieldDraft
+
+    var body: some View {
+        switch field.editor {
+        case .line:
+            TextField(placeholder, text: $field.value)
+        case .concealed:
+            SecureField("값", text: $field.value)
+        case .website:
+            TextField("https://", text: $field.value)
+        case .multiline:
+            TextField("값", text: $field.value, axis: .vertical)
+                .lineLimit(3...12)
+        case .name:
+            NameEditor(value: $field.value)
+        case .address:
+            AddressEditor(value: $field.value)
+        case .paste:
+            TextField(field.kind == "recovery-codes" ? "새 복구 코드 붙여넣기" : "KEY=값 붙여넣기", text: $field.value, axis: .vertical)
+                .lineLimit(2...10)
+        case .readOnly:
+            Text(field.value)
+                .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                .lineLimit(1)
+        }
+    }
+
+    private var placeholder: String {
+        switch field.kind {
+        case "date": "2027-03-31"
+        case "month-year": "03/27"
+        case "email": "name@example.com"
+        case "phone": "010-0000-0000"
+        case "totp": "otpauth:// 또는 비밀 키"
+        default: "값"
+        }
+    }
+}
+
+// 이름과 주소 값은 코어가 JSON 객체로 둔다. 모르는 키도 그대로 돌려보내려고 사전으로 고친다.
+enum JSONFields {
+    static func decode(_ value: String) -> [String: String] {
+        (try? JSONDecoder().decode([String: String].self, from: Data(value.utf8))) ?? [:]
+    }
+
+    static func encode(_ fields: [String: String]) -> String {
+        let kept = fields.filter { !$0.value.isEmpty }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(kept)).flatMap { String(bytes: $0, encoding: .utf8) } ?? ""
+    }
+
+    static func binding(_ value: Binding<String>, _ key: String) -> Binding<String> {
+        Binding(
+            get: { decode(value.wrappedValue)[key] ?? "" },
+            set: { new in
+                var fields = decode(value.wrappedValue)
+                fields[key] = new
+                value.wrappedValue = encode(fields)
+            }
+        )
+    }
+}
+
+struct NameEditor: View {
+    @Binding var value: String
+
+    var body: some View {
+        Grid(horizontalSpacing: Tokens.Space.grid * 2, verticalSpacing: Tokens.Space.grid * 2) {
+            GridRow {
+                TextField("성", text: JSONFields.binding($value, "family"))
+                TextField("이름", text: JSONFields.binding($value, "given"))
+            }
+            GridRow {
+                TextField("영문 성", text: JSONFields.binding($value, "familyLatin"))
+                TextField("영문 이름", text: JSONFields.binding($value, "givenLatin"))
+            }
+        }
+    }
+}
+
+struct AddressEditor: View {
+    @Binding var value: String
+    @State private var searching = false
+
+    private var korean: Bool {
+        let country = JSONFields.decode(value)["country"] ?? "KR"
+        return country.isEmpty || country.uppercased() == "KR"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.grid * 2) {
+            HStack(spacing: Tokens.Space.grid * 2) {
+                TextField("나라", text: country)
+                    .frame(width: 56)
+                TextField("우편번호", text: JSONFields.binding($value, "postalCode"))
+                    .frame(width: 96)
+                if korean {
+                    Button("주소 검색") { searching = true }
+                        .buttonStyle(.capsule(.plain))
+                        .popover(isPresented: $searching, arrowEdge: .bottom) {
+                            AddressSearchPanel(detail: JSONFields.decode(value)["detail"] ?? "") { picked in
+                                searching = false
+                                value = picked
+                            }
+                        }
+                }
+            }
+            if korean {
+                TextField("도로명 주소", text: JSONFields.binding($value, "road"))
+                TextField("상세 주소", text: JSONFields.binding($value, "detail"))
+            } else {
+                TextField("주소 1", text: JSONFields.binding($value, "line1"))
+                TextField("주소 2", text: JSONFields.binding($value, "line2"))
+                HStack(spacing: Tokens.Space.grid * 2) {
+                    TextField("도시", text: JSONFields.binding($value, "city"))
+                    TextField("지역", text: JSONFields.binding($value, "region"))
+                }
+            }
+        }
+    }
+
+    private var country: Binding<String> {
+        Binding(
+            get: { JSONFields.decode(value)["country"] ?? "KR" },
+            set: { JSONFields.binding($value, "country").wrappedValue = $0.uppercased() }
+        )
+    }
+}
+
+// 도로명주소 API는 승인키가 있어야 한다. 키는 시크릿이 아닌 공개 서비스 키라 이 기기 설정에 둔다.
+struct AddressSearchPanel: View {
+    let detail: String
+    let pick: (String) -> Void
+    @AppStorage("AddressSearchKey") private var key = ""
+    @State private var keyword = ""
+    @State private var matches: [AddressSearch.Match] = []
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.grid * 2) {
+            if key.isEmpty {
+                TextField("도로명주소 API 승인키", text: $key)
+            }
+            TextField("도로명, 건물 이름, 지번", text: $keyword)
+                .onSubmit { Task { await search() } }
+            if failed {
+                Text("찾지 못함").foregroundStyle(.token(Tokens.Colors.danger))
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(matches, id: \.road) { match in
+                        Button {
+                            if let value = try? match.value(detail: detail) { pick(value) }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(match.road).tokenFont(Tokens.Fonts.bodyStrong)
+                                Text(match.postalCode + "  " + match.jibun)
+                                    .tokenFont(Tokens.Fonts.label)
+                                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, Tokens.Space.grid)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxHeight: 260)
+        }
+        .textFieldStyle(.roundedBorder)
+        .padding(Tokens.Space.grid * 3)
+        .frame(width: 360)
+    }
+
+    private func search() async {
+        guard !key.isEmpty, !keyword.isEmpty else { return }
+        do {
+            matches = try await AddressSearch(key: key).search(keyword)
+            failed = matches.isEmpty
+        } catch {
+            matches = []
+            failed = true
+        }
+    }
+}

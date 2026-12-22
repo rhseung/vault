@@ -13,6 +13,7 @@ pub enum RecordKind {
     Approval = 7,
     ShareKey = 8,
     VaultInfo = 9,
+    GrantCache = 10,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
