@@ -17,8 +17,8 @@ public enum TrashSweeper {
         // 엔진이 아직 시작되지 않았으면 syncNow가 아무것도 받지 않고 성공한다.
         await sync.start()
         guard (try? await sync.syncNow()) != nil else { return false }
-        await sync.loadCache()
-        guard engine.isUnlocked else { return false }
+        // 새 키로 봉인돼 아직 열지 못한 레코드가 있으면 그 안에 복원본이 있을 수 있어 비우지 않는다.
+        guard await sync.loadCache() == 0, engine.isUnlocked else { return false }
         let effects = oldTrash(in: engine)
         guard !effects.isEmpty else { return false }
         await sync.record(effects: effects)
