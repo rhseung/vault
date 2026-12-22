@@ -252,6 +252,9 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
 - 창은 전체 화면이 아니라 적당한 크기(기본 960×620, 최소 720×480). 사이드바(금고·태그·타입), 목록, 상세 구조. 즉시 검색.
 - 메뉴 막대 아이콘은 켜고 끄는 보조 입구다(사용자는 1Password에서도 거의 안 씀). 에이전트 승인, 시크릿 입력, 화면 QR은 창·메뉴 막대와 무관한 떠 있는 패널로 띄운다.
 - 입력 팔레트(⌘⇧Space): 검색창을 띄워 아무 앱의 입력창에 값을 넣는다.
+  - 헬퍼(AutofillHelper)가 띄우는 떠 있는 패널이다. 검색 결과에서 로그인은 ↩로 아이디, 비밀번호를 넣고, 2FA가 있으면 바로 아래 "인증 코드" 줄이 따로 붙는다(⌥↩로도 코드). ⌘C는 비밀번호 복사.
+  - 로그인이 아닌 항목은 ↩(또는 →)로 열어 필드를 고른다. 필드 줄에서 ↩는 그 필드 하나만 넣고(`autofill.universal-values`의 `fill: "field"`), ⌘L은 가상 키패드용으로 값을 크게 띄운다. ←로 돌아간다.
+  - 넣는 방법은 유니버설 자동완성과 같다(AX, 키 입력, 붙여넣기 순서로 시도하고 확인). 입력란을 못 읽으면 복사만 한다.
 - **Apple 암호 앱 대체**: 시스템 설정의 자동 완성 및 암호에서 Vault를 켜고 Apple 암호를 끄면 Safari와 모든 앱의 비밀번호·패스키·인증 코드 제안이 Vault로 온다. 첫 실행 때 단계별로 안내하고(`ASSettingsHelper`로 켜기 요청), 상태가 잘못되면 경고한다.
 - **유니버설 자동완성**: 4.2 참고.
 - Touch ID·Apple Watch로 잠금 해제.
@@ -284,7 +287,7 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
 | 앱 업데이트 후 갑자기 안 됨                     | 권한이 앱 서명에 묶여 있음      | 권한 상태를 표시하고 다시 켜는 버튼. 우리 헬퍼는 항상 같은 인증서로 서명 |
 | 터미널 `sudo`                                   | 일반 입력란이 아님              | 터미널 Automation 권한으로 입력, 또는 `vault` CLI의 sudo 도우미          |
 
-구현은 판단과 실행으로 나눈다. 판단은 코어 `autofill.universal-plan`이 한다(무엇을 채울지, 후보, 바로 채울지, 시도할 방법 순서). 앱별 기억(연결한 항목, 통한 방법, 실패한 방법)은 설정 레코드에 앱 하나당 필드 하나로 두어 기기 사이에 필드 단위로 합친다. 값은 `autofill.universal-values`(값 보기 권한, 승인 필요)로 받고, 결과는 `autofill.universal-result`로 남긴다. 실행(AX 읽기, 세 방법, 확인)은 헬퍼가 한다. 고르는 목록은 팔레트가 생기기 전까지 마우스 위치 메뉴로 띄우고, ⌥를 누른 채 고르면 그 앱에 기억한다. 터미널 `sudo`는 `vault sudo [--item <로그인>] -- <명령>`이 `sudo -A`와 `SUDO_ASKPASS`로 sudo에 연결된 로그인의 비밀번호를 넘긴다.
+구현은 판단과 실행으로 나눈다. 판단은 코어 `autofill.universal-plan`이 한다(무엇을 채울지, 후보, 바로 채울지, 시도할 방법 순서). 앱별 기억(연결한 항목, 통한 방법, 실패한 방법)은 설정 레코드에 앱 하나당 필드 하나로 두어 기기 사이에 필드 단위로 합친다. 값은 `autofill.universal-values`(값 보기 권한, 승인 필요)로 받고, 결과는 `autofill.universal-result`로 남긴다. 실행(AX 읽기, 세 방법, 확인)은 헬퍼가 한다. 고르는 목록은 입력 팔레트로 띄우고, ⌘↩로 고르면 그 앱에 기억한다. 터미널 `sudo`는 `vault sudo [--item <로그인>] -- <명령>`이 `sudo -A`와 `SUDO_ASKPASS`로 sudo에 연결된 로그인의 비밀번호를 넘긴다.
 
 1Password가 자주 실패하는 이유: 2026년 커뮤니티에 업데이트 후 빠른 검색창은 뜨는데 채워지지 않는다는 보고([스레드](https://www.1password.community/1password-at-home-31/universal-autofill-not-working-on-mac-apps-after-update-to-version-8-12-21-24622))와 Chromium 브라우저에서 못 채우는 버그([스레드](https://www.1password.community/discussions/1password/universal-autofill-and-quick-access-arent-working-in-chromium-browsers-like-chro/154560))가 있다. 근본 원인은 공개되지 않았다. (추측) 한 가지 방법에 의존하고 실패를 감지해 넘어가지 않는 것이 체감 실패의 큰 부분이다. 위 "확인 → 다음 방법 → 기억" 구조가 그 대책이다.
 
