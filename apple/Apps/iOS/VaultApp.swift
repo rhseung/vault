@@ -62,6 +62,7 @@ final class PhoneServices {
         let sharedBox = PhoneSharedBox()
         let session = VaultSession(
             engine: engine,
+            lock: VaultLock(store: .standard),
             account: "default",
             bundles: KeyBundleFile(directory: directory),
             cloud: KeyBundleCloud(container: container),

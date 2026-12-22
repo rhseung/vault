@@ -10,32 +10,119 @@ struct ItemEditor: View {
         if let current = model.draft {
             let draft = Binding(get: { model.draft ?? current }, set: { model.draft = $0 })
             VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
-                let shape = RoundedRectangle(cornerRadius: Tokens.Radius.field, style: .continuous)
-                TextField("제목", text: draft.title)
-                    .textFieldStyle(.plain)
-                    .tokenFont(Tokens.Fonts.itemTitle)
-                    .padding(.horizontal, Tokens.Space.grid * 3)
-                    .frame(height: 40)
-                    .background(.token(Tokens.Colors.card), in: shape)
-                    .overlay(shape.strokeBorder(.token(Tokens.Colors.separator)))
-                FieldGroup {
-                    ForEach(draft.wrappedValue.fields) { field in
-                        EditableFieldRow(field: draft.fields.element(id: field.id, fallback: field)) { model.removeField(field.id) }
+                EditorTextBox("제목", text: draft.title, font: Tokens.Fonts.itemTitle)
+                fields(draft, section: nil)
+                ForEach(draft.wrappedValue.sections) { section in
+                    VStack(alignment: .leading, spacing: Tokens.Space.groupGap) {
+                        SectionHeader(
+                            section: draft.sections.element(id: section.id, fallback: section),
+                            move: { model.moveSection(section.id, by: $0) },
+                            remove: { model.removeSection(section.id) },
+                            add: { model.addField($0, section: section.id) }
+                        )
+                        fields(draft, section: section.id)
                     }
                 }
-                Menu {
-                    Button("텍스트") { model.addField(.text) }
-                    Button("숨긴 값") { model.addField(.concealed) }
-                    Button("웹사이트") { model.addField(.website) }
-                } label: {
-                    Label("칸 추가", systemImage: "plus")
+                HStack(spacing: Tokens.Space.grid * 2) {
+                    AddFieldMenu { model.addField($0) }
+                    Button("섹션 추가") { model.addSection() }
+                        .buttonStyle(.capsule())
                 }
-                .menuStyle(.button)
-                .menuIndicator(.hidden)
-                .buttonStyle(.capsule(.plain))
-                .fixedSize()
+                EditorTextBox("태그", text: draft.tags, font: Tokens.Fonts.body)
             }
         }
+    }
+
+    @ViewBuilder
+    private func fields(_ draft: Binding<ItemDraft>, section: String?) -> some View {
+        let rows = draft.wrappedValue.fields(in: section)
+        if !rows.isEmpty {
+            FieldGroup {
+                ForEach(rows) { field in
+                    EditableFieldRow(
+                        field: draft.fields.element(id: field.id, fallback: field),
+                        sections: draft.wrappedValue.sections,
+                        actions: FieldRowActions(
+                            move: { model.moveField(field.id, by: $0) },
+                            moveTo: { model.moveField(field.id, toSection: $0) },
+                            remove: { model.removeField(field.id) }
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+private struct EditorTextBox: View {
+    let placeholder: String
+    @Binding var text: String
+    let font: Token.Font
+
+    init(_ placeholder: String, text: Binding<String>, font: Token.Font) {
+        self.placeholder = placeholder
+        _text = text
+        self.font = font
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.field, style: .continuous)
+        TextField(placeholder, text: $text)
+            .textFieldStyle(.plain)
+            .tokenFont(font)
+            .padding(.horizontal, Tokens.Space.grid * 3)
+            .frame(height: 40)
+            .background(.token(Tokens.Colors.card), in: shape)
+            .overlay(shape.strokeBorder(.token(Tokens.Colors.separator)))
+    }
+}
+
+private struct SectionHeader: View {
+    @Binding var section: SectionDraft
+    let move: (Int) -> Void
+    let remove: () -> Void
+    let add: (NewFieldKind) -> Void
+
+    var body: some View {
+        HStack(spacing: Tokens.Space.grid * 2) {
+            TextField("섹션 이름", text: $section.label)
+                .textFieldStyle(.plain)
+                .tokenFont(Tokens.Fonts.group)
+                .foregroundStyle(.token(Tokens.Colors.textSecondary))
+            AddFieldMenu(add: add)
+            Menu {
+                Button("위로") { move(-1) }
+                Button("아래로") { move(1) }
+                Divider()
+                Button("섹션 지우기", role: .destructive, action: remove)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .accessibilityLabel("섹션 메뉴")
+            }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.icon)
+            .fixedSize()
+        }
+        .padding(.horizontal, Tokens.Space.grid)
+    }
+}
+
+private struct AddFieldMenu: View {
+    let add: (NewFieldKind) -> Void
+
+    var body: some View {
+        Menu {
+            ForEach(NewFieldKind.allCases) { kind in
+                Button(kind.title) { add(kind) }
+            }
+        } label: {
+            Label("칸 추가", systemImage: "plus")
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.capsule(.plain))
+        .fixedSize()
     }
 }
 
@@ -48,41 +135,5 @@ extension Binding {
                 if let index = wrappedValue.firstIndex(where: { $0.id == id }) { wrappedValue[index] = new }
             }
         )
-    }
-}
-
-struct EditableFieldRow: View {
-    @Binding var field: FieldDraft
-    let remove: @MainActor () -> Void
-
-    var body: some View {
-        HStack(spacing: Tokens.Space.grid * 2) {
-            TextField("이름", text: $field.label)
-                .frame(width: 120)
-            Group {
-                if field.structured {
-                    Text(field.value)
-                        .foregroundStyle(.token(Tokens.Colors.textSecondary))
-                        .lineLimit(1)
-                } else if field.concealed {
-                    SecureField("값", text: $field.value)
-                } else if field.website {
-                    TextField("https://", text: $field.value)
-                } else {
-                    TextField("값", text: $field.value)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: remove) {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(.icon)
-            .accessibilityLabel("칸 지우기")
-        }
-        .textFieldStyle(.roundedBorder)
-        .tokenFont(Tokens.Fonts.body)
-        .padding(.leading, Tokens.Space.rowLeading)
-        .padding(.trailing, Tokens.Space.rowTrailing)
-        .padding(.vertical, Tokens.Space.rowVertical)
     }
 }

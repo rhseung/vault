@@ -10,6 +10,7 @@ pub const ARCHIVED: &str = "archived";
 pub const DRAFT: &str = "draft";
 pub const FAVORITE: &str = "favorite";
 pub const COLOR: &str = "color";
+pub const ICON: &str = "icon";
 
 pub fn field(id: &str, attr: &str) -> String {
     format!("f/{id}/{attr}")
@@ -48,6 +49,7 @@ impl Item {
         out.insert(DRAFT.to_owned(), Register::Flag(self.draft));
         out.insert(FAVORITE.to_owned(), Register::Flag(self.favorite));
         out.insert(COLOR.to_owned(), Register::MaybeText(self.color.as_deref()));
+        out.insert(ICON.to_owned(), Register::MaybeText(self.icon.as_deref()));
         for (id, f) in &self.fields {
             out.insert(field(id, "value"), Register::Text(f.value.expose()));
             out.insert(field(id, "kind"), Register::MaybeText(f.kind.as_deref()));
