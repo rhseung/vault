@@ -14,6 +14,9 @@ public struct TerminalRow: Identifiable, Equatable, Sendable {
 @Observable
 public final class AutofillSetupModel {
     public private(set) var status: HelperStatus?
+    public private(set) var shortcuts: [HelperShortcut.Name: HelperShortcut] = [
+        .fill: .standard(.fill), .palette: .standard(.palette),
+    ]
     public private(set) var permissionName = "손쉬운 사용"
     public private(set) var settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
     private let call: @MainActor (String, JSONValue) throws -> JSONValue
@@ -50,6 +53,13 @@ public final class AutofillSetupModel {
             permissionName = permission["name"]?.string ?? permissionName
             settingsURL = permission["settings_url"]?.string.flatMap(URL.init(string:)) ?? settingsURL
         }
+        if let saved = try? call("daemon.shortcuts", .object([:])) {
+            var read: [HelperShortcut.Name: HelperShortcut] = [:]
+            for name in HelperShortcut.Name.allCases {
+                read[name] = HelperShortcut.read(saved, name)
+            }
+            shortcuts = read
+        }
         guard let report = try? call("daemon.helper", .object([:])) else {
             status = nil
             return
@@ -75,6 +85,12 @@ public final class AutofillSetupModel {
 
     static func terminalName(_ bundle: String) -> String {
         bundle == "com.googlecode.iterm2" ? "iTerm" : "터미널"
+    }
+
+    func setShortcut(_ name: HelperShortcut.Name, to shortcut: HelperShortcut?) {
+        guard (try? call("daemon.shortcuts.set", .object([name.rawValue: shortcut?.json ?? .null]))) != nil else { return }
+        shortcuts[name] = shortcut
+        send(.shortcuts)
     }
 
     func turnOnAccessibility() {

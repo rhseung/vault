@@ -34,12 +34,14 @@ struct EmergencyView: View {
     private var grantors: [EmergencyAccess.Grantor] { model?.grantors ?? previewGrantors }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.groupGap) {
-            mine
-            if let problem {
-                Text(problem)
-                    .tokenFont(Tokens.Fonts.secondary)
-                    .foregroundStyle(.token(Tokens.Colors.warning))
+        VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
+            VStack(alignment: .leading, spacing: Tokens.Space.groupGap) {
+                mine
+                if let problem {
+                    Text(problem)
+                        .tokenFont(Tokens.Fonts.secondary)
+                        .foregroundStyle(.token(Tokens.Colors.warning))
+                }
             }
             if !grantors.isEmpty {
                 FieldGroup("나를 연락인으로 둔 사람") {

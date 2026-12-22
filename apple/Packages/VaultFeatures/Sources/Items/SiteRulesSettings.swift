@@ -102,7 +102,7 @@ struct SiteRulesList: View {
 
     var body: some View {
         let hosts = Dictionary(grouping: rules, by: \.host).sorted { $0.key < $1.key }
-        ScrollView {
+        PaneScroll {
             VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
                 if !neverSave.isEmpty {
                     FieldGroup("저장 안 하는 사이트") {

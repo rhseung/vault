@@ -44,6 +44,8 @@ UI를 만들 때는 [product.md 9절](docs/product.md#9-디자인)과 [디자인
 - Menlo, SF Mono. 숫자는 SF Pro 고정 폭 숫자, 고정폭 글꼴은 env 키·명령어에만
 - 강조색은 제이드(`#1F7A63`, 다크 `#3FC49A`)
 
+화면을 만들거나 고치면 빈 상태, 아주 긴 값, 최소 창 크기에서도 확인한다. 맥 항목 화면은 `StressTests`가 이 상태들을 실제 뷰로 찍고 여백을 검사한다. 세로 스크롤은 `ScrollView` 대신 VaultUI의 `PaneScroll`을 쓴다(SwiftLint가 막는다).
+
 ## 저장소 규칙
 
 ### 폴더 구조

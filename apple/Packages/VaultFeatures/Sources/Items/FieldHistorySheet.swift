@@ -41,7 +41,7 @@ struct FieldHistorySheet: View {
             } else if staticRendering {
                 rows
             } else {
-                ScrollView { rows }
+                PaneScroll { rows }
             }
             HStack {
                 Spacer()
@@ -65,6 +65,7 @@ struct FieldHistorySheet: View {
                 FieldRow(Self.when(entry.date)) {
                     Text(shown.contains(entry.id) ? entry.value : String(repeating: "•", count: 10))
                         .monospacedDigit()
+                        .lineLimit(shown.contains(entry.id) ? nil : 1)
                 } actions: {
                     actions(for: entry)
                 }
