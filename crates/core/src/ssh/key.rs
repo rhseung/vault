@@ -36,6 +36,25 @@ fn parse(text: &str) -> Result<PrivateKey, KeyError> {
     Ok(key)
 }
 
+#[derive(Debug)]
+pub struct Described {
+    pub public_key: String,
+    pub key_type: String,
+    pub fingerprint: String,
+    pub comment: String,
+}
+
+pub fn describe(text: &str) -> Result<Described, KeyError> {
+    let key = parse(text)?;
+    let public = key.public_key();
+    Ok(Described {
+        public_key: public.to_openssh().map_err(|_| KeyError::Format)?,
+        key_type: public.algorithm().as_str().to_owned(),
+        fingerprint: key.fingerprint(HashAlg::Sha256).to_string(),
+        comment: key.comment().as_str_lossy().to_owned(),
+    })
+}
+
 fn private_text(item: &Item) -> Option<&str> {
     (item.item_type == ITEM_TYPE)
         .then(|| item.fields.get(PRIVATE_FIELD))

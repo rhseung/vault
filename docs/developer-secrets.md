@@ -411,7 +411,12 @@ paths = ["/v1/*"] # 비우면 전부
 ### 5.9 그 밖의 에이전트 기능
 
 - 웹 로그인 대행(3순위): 브라우저 에이전트가 로그인 화면에 오면 Vault가 직접 채우고 에이전트는 값을 받지 않는다([1Password for Agents](https://1password.com/press/2026/october/1password-for-agents-trust-layer-personal-ai-agents)).
-- 평문 시크릿 탐지(3순위): 홈 폴더의 `.env`, `~/.ssh`의 암호 없는 키를 찾아 Vault로 옮기라고 안내한다.
+- 평문 시크릿 탐지(3순위): `vault scan`. 값은 어디에도 찍지 않고 파일, 줄, 칸, 길이, 규칙만 알린다.
+  - `vault scan [경로...]`: Git 저장소면 추적 파일과 무시되지 않은 새 파일, 아니면 폴더 전체를 읽는다. 잠금 파일, 1MB 넘는 파일, 바이너리는 건너뛴다. `.env`, 키 파일 같은 시크릿 파일은 내용과 상관없이 알린다.
+  - `vault scan --staged`: 다음 커밋에 들어갈 인덱스 내용을 본다. `--install-hook`이 `.git/hooks/pre-commit`에 이 검사를 한 줄 더한다(있던 훅은 그대로). Claude Code 훅도 `git commit` 전에 같은 검사를 하고, 걸리면 위치만 알려 주며 막는다.
+  - `vault scan --home`: 홈 폴더(6단계, `Library`, 캐시, 도구 폴더 제외)에서 값이 든 `.env`와 `~/.ssh`의 암호 없는 개인키를 찾고, 옮길 명령(`vault env import`, `vault ssh import`)을 함께 준다. `vault ssh import <파일>`은 키를 SSH 키 항목(`item.ssh-import`, 같은 지문이면 새로 만들지 않음)으로 옮기고 파일을 지운다(`--keep`으로 남김).
+  - 탐지 규칙은 `catalog/secret-rules/<규칙>.toml` 하나에 하나다. `pattern`(첫 묶음이 값), `keywords`(줄에 하나라도 있어야 정규식을 돈다), `entropy`(최소 섀넌 엔트로피), `mixed`(글자와 숫자가 섞여야 함), `generic`(모양이 정해진 규칙 뒤에 돈다). `vault://` 참조, `${...}` 같은 자리표시, `example`·`changeme` 같은 낱말은 넘어간다. 줄 끝에 `# vault-scan: allow`를 달면 그 줄은 보지 않는다.
+  - 찾은 것이 있으면 종료 코드 1과 `secrets_found` 오류를 낸다.
 
 ## 6. 플러그인
 

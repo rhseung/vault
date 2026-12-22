@@ -1,0 +1,3 @@
+title = "Google API key"
+pattern = '\b(AIza[0-9A-Za-z_-]{35})\b'
+keywords = ["aiza"]
