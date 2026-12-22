@@ -27,9 +27,28 @@ public final class ReminderScheduler {
     // 시스템이 앱마다 쌓아 두는 예약 알림 수에 한도가 있다.
     static let limit = 60
 
-    private var scheduled: (reminders: [ItemReminder], lead: Int)?
+    private var scheduled: [Planned]?
+    private var latest: [ItemReminder]?
+    private var lead = ReminderScheduler.currentLead
+    private var running: Task<Void, Never>?
+    private var observer: NSObjectProtocol?
+    private static let foreground = ForegroundPresenter()
 
-    public init() {}
+    public init() {
+        UNUserNotificationCenter.current().delegate = Self.foreground
+        observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) {
+            [weak self] _ in
+            MainActor.assumeIsolated { self?.leadChanged() }
+        }
+    }
+
+    static var currentLead: Int { UserDefaults.standard.object(forKey: leadDaysKey) as? Int ?? 30 }
+
+    // 설정에서 며칠 전에 알릴지 바꾸면 목록을 다시 읽지 않아도 바로 다시 건다.
+    private func leadChanged() {
+        guard Self.currentLead != lead, let latest else { return }
+        Task { await schedule(latest) }
+    }
 
     public struct Planned: Equatable, Sendable {
         public let id: String
@@ -48,12 +67,14 @@ public final class ReminderScheduler {
             case .expires: lead = leadDays > 0 ? [leadDays, 0] : [0]
             case .remind: lead = [0]
             }
+            var gregorian = Calendar(identifier: .gregorian)
+            gregorian.timeZone = calendar.timeZone
             let parts = Calendar(identifier: .gregorian).dateComponents(in: utc, from: reminder.date)
-            guard let base = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day, hour: 9)) else {
+            guard let base = gregorian.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day, hour: 9)) else {
                 continue
             }
             for before in lead {
-                guard let fire = calendar.date(byAdding: .day, value: -before, to: base), fire > now else { continue }
+                guard let fire = gregorian.date(byAdding: .day, value: -before, to: base), fire > now else { continue }
                 let body =
                     switch (reminder.reason, before) {
                     case (.expires, 0): "\(reminder.label) 오늘 만료"
@@ -67,15 +88,35 @@ public final class ReminderScheduler {
         return Array(out.sorted { $0.fire < $1.fire }.prefix(limit))
     }
 
+    // 호출이 겹치면 옛 목록이 나중에 등록될 수 있어 차례로 처리한다.
     public func schedule(_ reminders: [ItemReminder]) async {
-        let lead = UserDefaults.standard.object(forKey: Self.leadDaysKey) as? Int ?? 30
-        if let scheduled, scheduled.reminders == reminders, scheduled.lead == lead { return }
-        scheduled = (reminders, lead)
-        let center = UNUserNotificationCenter.current()
+        latest = reminders
+        let previous = running
+        let task = Task { @MainActor in
+            await previous?.value
+            await self.apply(reminders)
+        }
+        running = task
+        await task.value
+    }
+
+    private func apply(_ reminders: [ItemReminder]) async {
+        lead = Self.currentLead
         let planned = Self.plan(reminders, leadDays: lead, now: .now, calendar: .current)
+        if scheduled == planned { return }
+        let center = UNUserNotificationCenter.current()
         let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.prefix) }
         center.removePendingNotificationRequests(withIdentifiers: pending)
-        guard !planned.isEmpty, (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+        if planned.isEmpty {
+            scheduled = planned
+            return
+        }
+        // 권한이 없으면 기록하지 않아, 나중에 허용하면 다음 확인 때 다시 건다.
+        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else {
+            scheduled = nil
+            return
+        }
+        var failed = false
         for entry in planned {
             let content = UNMutableNotificationContent()
             content.title = entry.title
@@ -83,7 +124,22 @@ public final class ReminderScheduler {
             content.threadIdentifier = "reminders"
             let at = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: entry.fire)
             let trigger = UNCalendarNotificationTrigger(dateMatching: at, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: entry.id, content: content, trigger: trigger))
+            do {
+                try await center.add(UNNotificationRequest(identifier: entry.id, content: content, trigger: trigger))
+            } catch {
+                failed = true
+            }
         }
+        scheduled = failed ? nil : planned
+    }
+}
+
+// 앱이 앞에 떠 있어도 알림을 보이게 한다. 한 번만 울리는 알림이라 넘기면 그날 놓친다.
+private final class ForegroundPresenter: NSObject, UNUserNotificationCenterDelegate {
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
     }
 }

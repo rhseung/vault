@@ -47,7 +47,11 @@ pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> 
                 continue;
             }
             let label = field.label.to_lowercase();
-            let reason = if field.id.contains("expir") || label.contains("만료") || label.contains("expir")
+            let expiry_fill = matches!(field.fill, Some(f) if f == "id-expiry" || f.starts_with("cc-exp"));
+            let reason = if expiry_fill
+                || field.id.contains("expir")
+                || label.contains("만료")
+                || label.contains("expir")
             {
                 Reason::Expires
             } else if label.contains("알림") || label.contains("remind") {
@@ -108,6 +112,11 @@ mod tests {
             &crate::items::add_field::SPEC,
             json!({ "item": id, "kind": "date", "label": "비밀 알림", "value": "2027-03-01", "concealed": true }),
         );
+        apply(
+            &mut state,
+            &crate::items::create::SPEC,
+            json!({ "type": "drivers-license", "title": "면허", "fields": { "renewal-date": "2030-06-30" } }),
+        );
         let archived = apply(
             &mut state,
             &crate::items::create::SPEC,
@@ -120,7 +129,11 @@ mod tests {
         );
         let out = apply(&mut state, &super::SPEC, json!({})).map_or_default(|o| o["reminders"].clone());
         let list = out.as_array().cloned().unwrap_or_default();
-        assert_eq!(list.len(), 2);
+        assert_eq!(list.len(), 3);
+        assert!(
+            list.iter()
+                .any(|r| r["title"] == "면허" && r["reason"] == "expires")
+        );
         assert_eq!(list[0]["title"], "도메인");
         assert_eq!(list[0]["reason"], "remind");
         assert_eq!(list[1]["reason"], "expires");
