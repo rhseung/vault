@@ -11,7 +11,7 @@ struct PickedItemsView: View {
         VStack(spacing: Tokens.Space.sectionGap) {
             HStack(spacing: -Tokens.Space.grid * 2) {
                 ForEach(picked.prefix(5)) { item in
-                    ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site, size: .header)
+                    ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site, icon: item.icon, size: .header)
                 }
             }
             Text("\(picked.count)개 항목")
