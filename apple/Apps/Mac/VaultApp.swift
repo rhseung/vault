@@ -24,6 +24,7 @@ struct VaultApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             VaultCopyCommands()
+            ItemCommands(model: services.model)
             ScreenCodeCommands(model: services.model)
             LockCommands(lock: services.session.lock)
             ActivityCommands()

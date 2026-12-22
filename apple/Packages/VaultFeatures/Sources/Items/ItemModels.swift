@@ -14,6 +14,8 @@ public struct ItemSummary: Decodable, Identifiable, Equatable, Sendable {
     public let twoFactor: Bool
     public let atRisk: Bool
     public let trashedMs: UInt64?
+    public var archivedMs: UInt64?
+    public var updatedMs: UInt64?
 }
 
 public struct ItemDetail: Decodable, Equatable, Sendable {
@@ -62,6 +64,7 @@ public struct ItemDetail: Decodable, Equatable, Sendable {
     public let icon: String?
     public let tags: [String]
     public let trashedMs: UInt64?
+    public var archivedMs: UInt64?
     public let sections: [Section]
     public let fields: [Field]
 
@@ -119,7 +122,20 @@ public enum ItemFilter: Hashable, Sendable {
     case atRisk
     case category(ItemCategory)
     case tag(String)
+    case archive
     case trash
+}
+
+public enum ItemSort: String, CaseIterable, Sendable {
+    case title
+    case updated
+
+    var title: String {
+        switch self {
+        case .title: "이름"
+        case .updated: "최근 수정"
+        }
+    }
 }
 
 struct FieldDraft: Identifiable, Equatable {

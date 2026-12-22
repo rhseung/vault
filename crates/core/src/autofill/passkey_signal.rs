@@ -50,7 +50,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         renamed: Vec::new(),
     };
     let mut effects = Vec::new();
-    let live = passkey::passkeys(state, &input.rp_id).filter(|(item, _)| item.trashed_ms.is_none());
+    let live = passkey::passkeys(state, &input.rp_id).filter(|(item, _)| item.in_use());
     match &input.signal {
         Signal::Unknown { credential_id } => {
             for (item, _) in live.filter(|(_, s)| s.credential_id == *credential_id) {

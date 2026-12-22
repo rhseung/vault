@@ -138,7 +138,7 @@ func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some
 }
 
 @MainActor
-private func write(_ model: ItemsModel, scene: String, icons: SiteIconLoader, to folder: URL) throws {
+func write(_ model: ItemsModel, scene: String, icons: SiteIconLoader, to folder: URL) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua

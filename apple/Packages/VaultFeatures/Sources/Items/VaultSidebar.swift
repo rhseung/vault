@@ -12,6 +12,9 @@ struct VaultSidebar: View {
                 PaneScroll { sections }
             }
             .frame(maxHeight: .infinity, alignment: .top)
+            if model.archiveCount > 0 || model.filter == .archive {
+                row("보관함", systemImage: "archivebox.fill", count: model.archiveCount, filter: .archive)
+            }
             row("휴지통", systemImage: "trash.fill", count: model.trashCount == 0 ? nil : model.trashCount, filter: .trash)
                 .padding(.bottom, Tokens.Space.listPadding)
         }
