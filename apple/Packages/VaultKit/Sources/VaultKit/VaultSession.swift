@@ -166,6 +166,14 @@ public final class VaultSession {
         try await saveRotatedBundle(try change(root, account))
     }
 
+    // 기기를 목록에서 빼도 그 기기는 받은 금고 키를 갖고 있다. 새 키로 바꿔야 앞으로의 변경을 못 연다.
+    public func rotateVaultKey(with sync: VaultSync) async throws {
+        let (root, account) = try rootKeyAndAccount()
+        try await sync.rotateVaultKey(rootKey: root, account: account) { sealed in
+            try await self.saveRotatedBundle(sealed)
+        }
+    }
+
     func rootKeyAndAccount() throws -> (Data, String) {
         guard let root = try rootKeys.load() else { throw VaultSessionError.noRootKey }
         return (root, account)

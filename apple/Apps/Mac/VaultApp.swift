@@ -56,6 +56,12 @@ struct VaultApp: App {
                 Tab("자동완성", systemImage: "keyboard") {
                     AutofillSetupView(model: services.autofillSetup)
                 }
+                Tab("기기", systemImage: "laptopcomputer.and.iphone") {
+                    DevicesSettings(model: services.model, rotate: services.rotateVaultKey)
+                }
+                Tab("사이트 규칙", systemImage: "rectangle.and.pencil.and.ellipsis") {
+                    SiteRulesSettings(model: services.model)
+                }
                 Tab("백업", systemImage: "externaldrive") {
                     BackupSettings(schedule: services.backups, session: services.session)
                 }
@@ -133,6 +139,11 @@ final class AppServices {
         setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
         updater = AppUpdater(lock: session.lock)
         startBackground()
+    }
+
+    func rotateVaultKey() async throws {
+        guard let sync = syncBox.sync else { return }
+        try await session.rotateVaultKey(with: sync)
     }
 
     // 창을 닫아도 에이전트 승인 요청과 예약 백업은 계속 돌아야 하므로 창이 아니라 앱 수명에 묶는다.
