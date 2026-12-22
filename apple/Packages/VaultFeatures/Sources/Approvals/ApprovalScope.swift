@@ -35,27 +35,6 @@ struct ScopeBar: View {
     @Binding var selection: ApprovalScope
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(ApprovalScope.allCases, id: \.self) { scope in
-                Button {
-                    selection = scope
-                } label: {
-                    Text(scope.title)
-                        .tokenFont(selection == scope ? Tokens.Fonts.bodyStrong : Tokens.Fonts.body)
-                        .foregroundStyle(.token(selection == scope ? Tokens.Colors.text : Tokens.Colors.textSecondary))
-                        .padding(.horizontal, Tokens.Space.grid * 2.5)
-                        .frame(height: 22)
-                        .background(
-                            selection == scope ? AnyShapeStyle(.token(Tokens.Colors.card)) : AnyShapeStyle(.clear),
-                            in: Capsule()
-                        )
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selection == scope ? .isSelected : [])
-            }
-        }
-        .padding(2)
-        .background(.token(Tokens.Colors.fill), in: Capsule())
+        SegmentBar(selection: $selection, options: ApprovalScope.allCases.map { ($0, $0.title) })
     }
 }
