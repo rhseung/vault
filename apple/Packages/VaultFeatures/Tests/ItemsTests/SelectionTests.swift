@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import VaultKit
+import VaultUI
 
 @testable import Items
 
@@ -38,3 +39,16 @@ import VaultKit
     model.open(vault: "team")
     #expect(model.items.map(\.id) == [github.id])
 }
+
+#if os(macOS)
+@MainActor
+@Test func writesPickedSnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let model = try seededModel()
+    model.sort = .title
+    let ids = model.items.map(\.id)
+    model.selection = ids[0]
+    model.pick(ids[2], mode: .range)
+    try write(model, scene: "mac-picked", icons: .none, to: URL(fileURLWithPath: directory, isDirectory: true))
+}
+#endif
