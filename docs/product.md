@@ -263,7 +263,7 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
   - 진행 고리는 위 단계 수(깔린 앱에 따라 달라짐) 중 끝낸 것.
 - **유니버설 자동완성**: 4.2 참고.
 - Touch ID·Apple Watch로 잠금 해제.
-- 개발자 창(윈도 메뉴, ⌥⌘D): SSH 키 목록(공개키 복사, `vault ssh git-setup` 복사), SSH 에이전트 소켓(`SSH_AUTH_SOCK` 줄 복사), 데몬을 부른 에이전트(`daemon.agents`: 이름, 마지막 동작, 5분 안이면 연결됨, 데몬이 켜진 동안만 기억), CLI·Claude Code·MCP·셸 훅 명령. 활성 grant와 감사 기록은 활동 기록 창(⇧⌘Y)에 있다.
+- 개발자 창(윈도 메뉴, ⌥⌘D): SSH 키 목록(공개키 복사, `vault ssh git-setup` 복사), SSH 에이전트(로그인할 때 시작 스위치: 앱 번들의 LaunchAgent로 `vault ssh agent`를 launchd가 띄운다, `SSH_AUTH_SOCK` 줄 복사), 데몬을 부른 에이전트(`daemon.agents`: 이름, 마지막 동작, 5분 안이면 연결됨, 데몬이 켜진 동안만 기억), CLI·Claude Code·MCP·셸 훅 명령. 활성 grant와 감사 기록은 활동 기록 창(⇧⌘Y)에 있다.
 - 보안 점검: 재사용·약한·유출된 비밀번호, 2FA를 켤 수 있는데 안 켠 사이트, 남은 복구 코드 2개 이하, 곧 만료되는 신분증·카드·토큰.
   - 코어 `item.health`가 판정하고, 맥 앱은 사이드바 보안 점검 카드를 누르면 목록과 상세 대신 한 판에 요약 카드 넷(유출, 재사용, 약함, 2FA 가능)과 항목 목록을 띄운다. 항목마다 가장 심한 문제 하나와 바꾸기·켜기·고치기 버튼을 둔다.
   - 유출 확인은 Have I Been Pwned Pwned Passwords 범위 조회다. 앱이 SHA-1 앞 다섯 글자만 보내고(`Add-Padding` 켬) 받은 목록을 코어에 넘겨 대조한다. 접두사는 사람 호출자에게만 내보낸다.
@@ -349,7 +349,7 @@ watchOS에는 자격 증명 제공자 확장이 없어 다른 앱에 값을 채�
 - CLI `vault`: `read`, `run`, `inject`, `item`, `set`, `env`, `grant`, `mcp`, `proxy`, `generate`, `ssh`, `plugin`.
 - 프로젝트 시크릿: `vault.toml`을 커밋하고 `.env`는 디스크에서 없앤다.
 - 에이전트: 미리 준 grant 안에서는 Touch ID 없이 쓰되 값은 보지 못한다. 없는 키는 `request_secret`으로 사람 기기에 입력 창을 띄운다.
-- SSH 에이전트와 Git 서명: `vault ssh agent`가 저장된 SSH 키로 에이전트 소켓을 열고, 서명마다 Vault 승인(Touch ID)을 받는다. 승인 창에서 "한동안 묻지 않기"를 고르면 그 키는 정한 시간(기본 1시간) 동안 묻지 않고, 잠그면 다시 묻는다. 개인키는 vaultd 밖으로 나가지 않는다. `vault ssh git-setup`은 Git의 `gpg.format = ssh`와 `user.signingkey = key::<공개키>`를 설정해 커밋 서명도 이 에이전트로 한다. 개인키는 암호를 푼 OpenSSH 형식으로 저장한다. RSA는 `rsa-sha2-256`·`rsa-sha2-512`로만 서명한다.
+- SSH 에이전트와 Git 서명: `vault ssh agent`가 저장된 SSH 키로 에이전트 소켓을 열고, 서명마다 Vault 승인(Touch ID)을 받는다. 승인 창에서 "한동안 묻지 않기"를 고르면 그 키는 정한 시간(기본 1시간) 동안 묻지 않고, 잠그면 다시 묻는다. 개인키는 vaultd 밖으로 나가지 않는다. `vault ssh git-setup`은 Git의 `gpg.format = ssh`와 `user.signingkey = key::<공개키>`를 설정해 커밋 서명도 이 에이전트로 한다. 개인키는 암호를 푼 OpenSSH 형식으로 저장한다. 새 SSH 키는 새 항목 메뉴의 "새 SSH 키 만들기"(`item.ssh-generate`)로 Ed25519 키를 Vault 안에서 만들고, 개인키는 Vault 밖 파일로 쓰지 않는다. RSA는 `rsa-sha2-256`·`rsa-sha2-512`로만 서명한다.
 - SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제공한다.
 - 웹 로그인 대행: 브라우저 에이전트가 로그인 화면에 오면 Vault가 직접 채우고, 에이전트는 값을 받지 않는다(1Password for Claude, 2026-08과 같은 기능).
 - 평문 시크릿 탐지: 홈 폴더의 `.env`, `~/.ssh`의 암호 없는 키를 찾아 Vault로 옮기라고 안내한다.

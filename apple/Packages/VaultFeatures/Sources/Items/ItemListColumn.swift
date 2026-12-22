@@ -113,6 +113,7 @@ struct NewItemMenu: View {
                 }
             }
             Divider()
+            Button("새 SSH 키 만들기") { model.generateSSHKey() }
             Button("Mac에 저장된 Wi-Fi 가져오기…") { importingWiFi = true }
         } label: {
             Image(systemName: "plus")

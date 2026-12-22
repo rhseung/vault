@@ -41,6 +41,12 @@ public struct DeveloperView: View {
                 agents
             }
             FieldGroup("SSH 에이전트") {
+                FieldRow("로그인할 때 시작") {
+                    Toggle("로그인할 때 시작", isOn: Binding(get: { model.agentAtLogin }, set: { model.setAgentAtLogin($0) }))
+                        .labelsHidden()
+                        .toggleStyle(.vaultSwitch)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
                 CopyFieldRow("SSH_AUTH_SOCK", value: model.socketDisplay, copy: { model.copy(model.shellLine) })
             }
             FieldGroup("명령") {
