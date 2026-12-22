@@ -38,4 +38,14 @@ struct SenderPins {
         try? PropertyListEncoder().encode(all).write(to: file, options: .atomic)
     }
 }
+
+extension SharedVaults {
+    static func newVaultID() -> String {
+        UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+    }
+
+    static func shareKeyName(memberRecord: String) -> String {
+        "sharekey-" + memberRecord.dropFirst("member-".count)
+    }
+}
 #endif

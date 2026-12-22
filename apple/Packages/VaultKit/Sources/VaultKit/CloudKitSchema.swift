@@ -16,6 +16,10 @@ public enum CloudKitSchema {
         case shareKey = "ShareKey"
         case member = "Member"
         case vaultInfo = "VaultInfo"
+        case emergencyGrant = "EmergencyGrant"
+        case emergencyRequest = "EmergencyRequest"
+        case emergencyDenial = "EmergencyDenial"
+        case emergencyRelease = "EmergencyRelease"
 
         public var fields: [String] {
             switch self {
@@ -26,11 +30,16 @@ public enum CloudKitSchema {
             case .item: ["schema", "key", "content"]
             case .attachment: ["item", "content"]
             case .tombstone: ["deletedAt"]
+            case .emergencyGrant: ["ownerExchangeKey", "ownerSigningKey", "contactExchangeKey", "contactSigningKey", "waitHours"]
+            case .emergencyRequest: ["requestedAt", "signature"]
+            case .emergencyDenial: ["deniedAt", "signature"]
+            case .emergencyRelease: ["releasedAt", "shareURL"]
             }
         }
     }
 
     public static var zonePrefix: String { zoneName(vault: "") }
+    public static let emergencyZonePrefix = "emergency-"
 
     public static func zoneName(vault: String) -> String {
         VaultCore.zoneName(vault: vault)

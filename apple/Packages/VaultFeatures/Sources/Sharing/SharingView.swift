@@ -109,6 +109,9 @@ public struct SharingView: View {
                 }
                 .buttonStyle(.capsule(.primary))
             }
+            if let model {
+                EmergencyView(model: model.emergency)
+            }
         }
         .padding(Tokens.Space.sectionGap)
     }

@@ -76,6 +76,7 @@ public final class SharedVaults {
     private var engines: [String: VaultEngine] = [:]
     private var syncs: [String: VaultSync] = [:]
     private let pins: SenderPins
+    public let emergency: EmergencyAccess
 
     public init(personal: VaultEngine, session: VaultSession, container: CKContainer, device: String, directory: URL) {
         self.personal = personal
@@ -84,6 +85,8 @@ public final class SharedVaults {
         self.device = device
         self.directory = directory
         pins = SenderPins(file: directory.appending(path: "shared-senders.plist"))
+        emergency = EmergencyAccess(personal: personal, container: container, directory: directory)
+        emergency.shared = self
     }
 
     public func engine(for vault: String) -> VaultEngine? {
@@ -112,6 +115,7 @@ public final class SharedVaults {
             try await announceMyself()
             try await acceptKnownSenders()
             await refresh()
+            await emergency.refresh()
             failure = nil
         } catch {
             log.error("discover failed: \(String(describing: error), privacy: .public)")
@@ -148,8 +152,12 @@ public final class SharedVaults {
     }
 
     // 초대 링크를 연 사람의 앱이 부른다. 받은 뒤 내 공개키를 구성원 레코드로 올려 주인이 번호를 맞춰 볼 수 있게 한다.
-    public func accept(_ metadata: CKShare.Metadata) async throws {
+    // 비상 접근으로 넘겨받은 금고는 이미 번호를 맞춰 본 주인 키(trusting)를 발신자로 고정해 묻지 않고 연다.
+    public func accept(_ metadata: CKShare.Metadata, trusting sender: PublicKeys? = nil) async throws {
         _ = try await container.accept([metadata])
+        if let sender {
+            pins.pin(sender, for: String(metadata.share.recordID.zoneID.zoneName.dropFirst(CloudKitSchema.zonePrefix.count)))
+        }
         await discover()
     }
 
@@ -223,6 +231,7 @@ public final class SharedVaults {
     }
 
     public func lockDown() {
+        emergency.lockDown()
         vaults = []
     }
 }
@@ -230,14 +239,6 @@ public final class SharedVaults {
 // MARK: Records
 
 extension SharedVaults {
-    static func newVaultID() -> String {
-        UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-    }
-
-    static func shareKeyName(memberRecord: String) -> String {
-        "sharekey-" + memberRecord.dropFirst("member-".count)
-    }
-
     @discardableResult
     private func attach(_ zoneID: CKRecordZone.ID, scope: VaultScope, engine existing: VaultEngine? = nil) throws -> VaultSync {
         let vault = String(zoneID.zoneName.dropFirst(CloudKitSchema.zonePrefix.count))
@@ -294,12 +295,13 @@ extension SharedVaults {
     }
 
     // 받은 공유마다 내 구성원 레코드가 있어야 주인이 번호를 맞춰 볼 수 있다.
+    // 비상 접근으로 받은 금고는 읽기 전용이라 쓰기가 실패하는데, 그 금고는 주인이 이미 나를 알고 있다.
     private func announceMyself() async throws {
         let me = try myIdentity()
         for (_, sync) in syncs {
             let names = Set(await sync.sharing().map(\.recordID.recordName))
             guard !names.contains(me.record) else { continue }
-            try await sync.save(sharing: [try memberRecord(zoneID: await sync.zone)])
+            try? await sync.save(sharing: [try memberRecord(zoneID: await sync.zone)])
         }
     }
 
