@@ -68,6 +68,11 @@ struct CodeComplicationView: View {
     let entry: CodeEntry
     @Environment(\.widgetFamily) private var family
 
+    private var period: ClosedRange<Date> {
+        let end = entry.date.addingTimeInterval(TimeInterval(entry.remaining))
+        return end.addingTimeInterval(TimeInterval(-entry.period))...end
+    }
+
     var body: some View {
         if let code = entry.code {
             switch family {
@@ -76,8 +81,7 @@ struct CodeComplicationView: View {
                     .monospacedDigit()
             case .accessoryCircular:
                 ProgressView(
-                    timerInterval: entry.date.addingTimeInterval(TimeInterval(entry.remaining - entry.period))...entry.date
-                        .addingTimeInterval(TimeInterval(entry.remaining)),
+                    timerInterval: period,
                     countsDown: true
                 ) {
                     EmptyView()
@@ -97,8 +101,7 @@ struct CodeComplicationView: View {
                         .font(.title2)
                         .monospacedDigit()
                     ProgressView(
-                        timerInterval: entry.date.addingTimeInterval(TimeInterval(entry.remaining - entry.period))...entry.date
-                            .addingTimeInterval(TimeInterval(entry.remaining)),
+                        timerInterval: period,
                         countsDown: true
                     ) {
                         EmptyView()
