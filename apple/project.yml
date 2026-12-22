@@ -27,6 +27,8 @@ packages:
     path: Packages/VaultUI
   VaultFeatures:
     path: Packages/VaultFeatures
+  WatchLink:
+    path: Packages/WatchLink
 
 targets:
   Vault:
@@ -116,6 +118,7 @@ targets:
         product: Approvals
       - package: VaultUI
       - package: VaultKit
+      - package: WatchLink
       - target: CredentialProvider_iOS
       - target: Widgets
       - target: Vault-watchOS
@@ -132,9 +135,41 @@ targets:
         CFBundleIdentifier: me.rhseung.vault.watchkitapp
         WKApplication: true
         WKCompanionAppBundleIdentifier: me.rhseung.vault
+    entitlements:
+      path: Apps/Watch/Watch.entitlements
+      properties:
+        com.apple.developer.networking.HotspotConfiguration: true
+        keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault.watch]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.watchkitapp
+    dependencies:
+      - package: WatchLink
+      - package: VaultUI
+      - target: WatchWidgets
+
+  # 워치 앱과 같은 키체인 그룹에서 즐겨찾기 묶음을 읽는다.
+  WatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources: [Extensions/WatchWidgets]
+    info:
+      path: Extensions/WatchWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Vault
+        CFBundleIdentifier: me.rhseung.vault.watchkitapp.widgets
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Extensions/WatchWidgets/WatchWidgets.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault.watch]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.watchkitapp.widgets
+    dependencies:
+      - package: WatchLink
+      - package: VaultUI
 
   Widgets:
     type: app-extension

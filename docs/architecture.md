@@ -451,7 +451,7 @@ macOS 27.3([9to5Mac](https://9to5mac.com/2026/11/16/macos-27-3-includes-new-priv
 
 ### 7.8 watchOS
 
-Credential Provider가 없고, `ASAuthorizationPlatformPublicKeyCredentialProvider`도 watchOS를 지원하지 않는다([문서](https://developer.apple.com/documentation/authenticationservices/asauthorizationplatformpublickeycredentialprovider)). 워치 로그인 칸은 iPhone의 Continuity Keyboard가 처리하는데, iPhone에 켠 서드파티 제공자가 제안되는지는 문서에 없다(추측: 실기기 확인, [문서](https://developer.apple.com/documentation/watchos-apps/authenticating-users-on-apple-watch)). 워치 앱은 TOTP 계산, 즐겨찾기 보기, Wi-Fi 접속, 승인만 한다.
+Credential Provider가 없고, `ASAuthorizationPlatformPublicKeyCredentialProvider`도 watchOS를 지원하지 않는다([문서](https://developer.apple.com/documentation/authenticationservices/asauthorizationplatformpublickeycredentialprovider)). 워치 로그인 칸은 iPhone의 Continuity Keyboard가 처리하는데, iPhone에 켠 서드파티 제공자가 제안되는지는 문서에 없다(추측: 실기기 확인, [문서](https://developer.apple.com/documentation/watchos-apps/authenticating-users-on-apple-watch)). 워치 앱은 TOTP 계산, 즐겨찾기 보기, Wi-Fi 접속, 승인만 한다. 워치는 VaultCore를 링크하지 않고 `apple/Packages/WatchLink`(묶음 형식, CryptoKit HMAC으로 TOTP, 키체인 저장, WatchConnectivity)만 쓴다. 묶음은 `updateApplicationContext`로 보내 마지막 것만 남고, 워치의 답은 `sendMessage`로 간다.
 
 ### 7.9 OS 변경 이력
 
