@@ -96,6 +96,23 @@ fn website_and_title_find_candidates_but_ask_before_filling() -> Result<(), OpEr
 }
 
 #[test]
+fn every_website_on_the_login_matches_the_page() -> Result<(), OpError> {
+    let (mut state, id) = login();
+    with_website(&mut state, &id.0, "https://github.com");
+    apply(
+        &mut state,
+        &crate::items::add_field::SPEC,
+        json!({ "item": id, "kind": "url", "label": "웹사이트", "value": "https://ghe.example.com" }),
+    );
+    let out = plan(
+        &state,
+        json!({ "app": "com.google.Chrome", "url": "https://login.ghe.example.com/session", "focus": { "secure": true } }),
+    )?;
+    assert_eq!(out["candidates"][0]["reason"], "website");
+    Ok(())
+}
+
+#[test]
 fn a_linked_item_fills_directly_and_the_working_method_goes_first() -> Result<(), OpError> {
     let (mut state, id) = login();
     let app = "com.tinyspeck.slackmacgap";
@@ -212,4 +229,25 @@ fn permission_names_follow_the_macos_version() -> Result<(), OpError> {
 fn bad_app_ids_are_refused() {
     let (state, _) = login();
     assert!(plan(&state, json!({ "app": "", "focus": {} })).is_err());
+}
+
+#[test]
+fn the_palette_types_one_field_at_a_time() -> Result<(), OpError> {
+    let (mut state, id) = login();
+    let out = values(
+        &state,
+        json!({ "item": id, "fill": "field", "field": "password" }),
+    )?;
+    assert_eq!(out["steps"][0]["value"], "hunter2");
+    assert_eq!(out["steps"][0]["then"], "nothing");
+    apply(
+        &mut state,
+        &crate::items::edit::SPEC,
+        json!({ "id": id, "fields": { "otp": OTP } }),
+    );
+    let code = values(&state, json!({ "item": id, "fill": "field", "field": "otp" }))?;
+    assert_eq!(code["steps"][0]["value"].as_str().map(str::len), Some(6));
+    let missing = values(&state, json!({ "item": id, "fill": "field", "field": "notes" }));
+    assert!(matches!(missing, Err(OpError::Invalid(_))));
+    Ok(())
 }

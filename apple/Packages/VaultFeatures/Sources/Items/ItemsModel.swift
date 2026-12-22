@@ -150,8 +150,17 @@ public final class ItemsModel {
         draft = nil
     }
 
-    func addField() {
-        let field = FieldDraft(id: UUID().uuidString, label: "", value: "", original: "", section: nil, concealed: false, isNew: true)
+    func addField(_ kind: NewFieldKind = .text) {
+        var field = FieldDraft(
+            id: UUID().uuidString,
+            label: kind == .website ? "웹사이트" : "",
+            value: "",
+            original: "",
+            section: nil,
+            concealed: kind == .concealed,
+            isNew: true
+        )
+        field.website = kind == .website
         draft?.fields.append(field)
     }
 
@@ -326,7 +335,7 @@ enum ItemEditing {
                 guard !field.label.isEmpty || !field.value.isEmpty else { continue }
                 let input = AddField(
                     item: detail.id,
-                    kind: field.concealed ? "concealed" : "text",
+                    kind: field.website ? "url" : field.concealed ? "concealed" : "text",
                     label: field.label,
                     value: field.value,
                     concealed: field.concealed

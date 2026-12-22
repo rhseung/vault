@@ -20,6 +20,18 @@ export const OPS = [
     "summary": "Remember which field fills a box on a site"
   },
   {
+    "access": "write",
+    "id": "autofill.passkey-create",
+    "kind": "action",
+    "summary": "Make a passkey for a site after the person confirms"
+  },
+  {
+    "access": "write",
+    "id": "autofill.passkey-get",
+    "kind": "action",
+    "summary": "Sign in to a site with a passkey after the person confirms"
+  },
+  {
     "access": "read",
     "id": "autofill.rules",
     "kind": "query",

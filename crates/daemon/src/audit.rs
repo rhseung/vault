@@ -137,7 +137,8 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
         | "daemon.dry-run"
         | "daemon.grant.list"
         | "daemon.proxy.stop"
-        | "daemon.remote-records" => return None,
+        | "daemon.remote-records"
+        | "daemon.agents" => return None,
         "daemon.use" | "daemon.proxy.start" => {
             copy(&mut detail, input, &["project", "command", "mode"]);
             if op == "daemon.proxy.start" {
@@ -163,6 +164,12 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
         }
         "daemon.request" => copy(&mut detail, input, &["kind", "name", "secrets", "project"]),
         "daemon.unlock" | "daemon.lock" | "daemon.age.identity" => {}
+        "daemon.fill" => {
+            copy(&mut detail, input, &["item"]);
+            if let Some(page) = input.get("page").and_then(Value::as_str) {
+                detail.insert("site".into(), json!(vault_core::import::draft::host(page)));
+            }
+        }
         _ if op.starts_with("daemon.") => return None,
         _ => copy(
             &mut detail,

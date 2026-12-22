@@ -64,6 +64,8 @@ targets:
         product: Approvals
       - package: VaultFeatures
         product: Activity
+      - package: VaultFeatures
+        product: Developer
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_macOS
@@ -197,3 +199,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.autofill-helper
     dependencies:
       - package: VaultKit
+      - package: VaultUI
+      - package: VaultFeatures
+        product: Palette

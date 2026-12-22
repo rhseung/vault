@@ -18,8 +18,10 @@ use vault_core::sync::record::{DeviceRecord, ItemRecord};
 use vault_core::wire::{ErrorCode, Request, Response};
 use zeroize::{Zeroize as _, Zeroizing};
 
+mod agents;
 mod approvals;
 mod audit;
+mod fill;
 mod grants;
 mod peer;
 mod proxy;
@@ -56,6 +58,7 @@ pub struct Daemon {
     proxy: Option<proxy::Server>,
     // 사람이 "한동안 묻지 않기"로 허락한 SSH 키 항목과 그 끝 시각.
     ssh_allowed: BTreeMap<String, u64>,
+    agents: agents::Agents,
 }
 
 impl Daemon {
@@ -81,6 +84,7 @@ impl Daemon {
             idle_lock_ms: IDLE_LOCK_MS,
             proxy: None,
             ssh_allowed: BTreeMap::new(),
+            agents: agents::Agents::default(),
         }
     }
 
@@ -111,6 +115,7 @@ impl Daemon {
         let detail = audit::describe(&request.op, &request.input);
         let op = request.op.clone();
         let agent = audit::agent(&request.caller);
+        self.agents.note(&request.caller, &op, now_ms);
         let response = self.dispatch(request, now_ms, seed);
         if let Some(mut detail) = detail {
             if let (Response::Ok(out), None) = (&response, detail.get("id"))
@@ -157,6 +162,7 @@ impl Daemon {
             device: self.clock.device().to_owned(),
             hlc: self.clock.tick(now_ms),
             seed,
+            entropy: entropy(),
             caller: request.caller,
             approved: false,
         };
@@ -196,6 +202,7 @@ impl Daemon {
             device: self.clock.device().to_owned(),
             hlc: self.clock.tick(now_ms),
             seed,
+            entropy: entropy(),
             caller: request.caller,
             approved: false,
         };
@@ -238,6 +245,9 @@ impl Daemon {
         if let Some(response) = self.ssh_control(op, &input, caller, now_ms, seed) {
             return response;
         }
+        if let Some(response) = self.fill_control(op, input.clone(), caller, now_ms) {
+            return response;
+        }
         if matches!(caller, Caller::Agent { .. }) && matches!(op, "unlock" | "lock" | "changes") {
             return error(ErrorCode::Denied, "only the Vault app and people can do this");
         }
@@ -252,6 +262,10 @@ impl Daemon {
                     ErrorCode::Denied,
                     "only people and the Vault app read the audit log",
                 ),
+            },
+            "agents" => match caller {
+                Caller::Human => Response::Ok(json!({ "agents": self.agents.list() })),
+                Caller::Agent { .. } => error(ErrorCode::Denied, "only the Vault app lists agents"),
             },
             "status" => Response::Ok(json!({
                 "locked": !self.is_unlocked(),
@@ -509,6 +523,15 @@ fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+// 실패하면 0을 넘기고, 키를 만드는 동작은 0을 보고 거절한다.
+pub(crate) fn entropy() -> registry::Entropy {
+    let mut bytes = Zeroizing::new([0u8; 32]);
+    if getrandom::fill(bytes.as_mut()).is_err() {
+        return registry::Entropy::default();
+    }
+    registry::Entropy::new(*bytes)
 }
 
 fn seed() -> io::Result<[u8; 16]> {

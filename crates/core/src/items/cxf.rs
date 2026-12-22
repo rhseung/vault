@@ -32,6 +32,8 @@ pub struct Imported {
     pub item: Item,
     // 템플릿에 자리가 없는 값. 가져오기 화면이 사용자 정의 필드로 붙인다.
     pub leftovers: Vec<Leftover>,
+    // 웹사이트 칸이 이미 찬 뒤의 주소. 가져오기가 URL 종류의 칸으로 더한다.
+    pub urls: Vec<String>,
 }
 
 // 내보낸 값은 평문 JSON이다. 이 값은 내보내기 파일이나 CXP로만 흘려보낸다.
@@ -44,9 +46,14 @@ pub fn export(item: &Item) -> Result<Value, CxfError> {
 
     for field in layout::ordered(item, spec) {
         let value = field.field.value.expose();
-        let exported = field
-            .template
-            .is_some_and(|template| export_field(template, value, &mut credentials, &mut urls));
+        let exported = if field.template.is_none() && field.kind == FieldKind::Url {
+            urls.push(value.to_owned());
+            true
+        } else {
+            field
+                .template
+                .is_some_and(|template| export_field(template, value, &mut credentials, &mut urls))
+        };
         if !exported {
             custom.push(json!({ "id": field.id, "fieldType": field.kind.cxf_field_type(), "value": value, "label": field.label }));
         }
@@ -204,6 +211,7 @@ pub fn import(cxf: &Value, id: ItemId, now_ms: u64) -> Result<Imported, CxfError
     let mut imported = Imported {
         item: Item::new(id, spec.id, title, now_ms),
         leftovers: Vec::new(),
+        urls: Vec::new(),
     };
 
     let urls = cxf
@@ -211,8 +219,12 @@ pub fn import(cxf: &Value, id: ItemId, now_ms: u64) -> Result<Imported, CxfError
         .and_then(Value::as_array)
         .into_iter()
         .flatten();
+    let website = find(spec, |f| f.cxf == Some(URLS));
     for url in urls.filter_map(Value::as_str) {
-        imported.place(spec, find(spec, |f| f.cxf == Some(URLS)), "URL", url);
+        match website {
+            Some(field) if imported.item.fields.contains_key(field.id) => imported.urls.push(url.to_owned()),
+            _ => imported.place(spec, website, "URL", url),
+        }
     }
 
     for credential in credentials {
@@ -679,14 +691,32 @@ mod tests {
     }
 
     #[test]
-    fn extra_urls_are_kept_as_leftovers() -> Result<(), CxfError> {
+    fn every_website_goes_into_the_scope() -> Result<(), CxfError> {
+        let mut item = Item::new(ItemId("w".into()), "login", "Two sites", 0);
+        item.fields
+            .insert("website".into(), Field::new("https://a.example"));
+        let mut extra = Field::new("https://b.example");
+        extra.kind = Some("url".into());
+        extra.label = Some("웹사이트".into());
+        item.fields.insert("c1".into(), extra);
+        let cxf = export(&item)?;
+        assert_eq!(
+            cxf["scope"]["urls"],
+            json!(["https://a.example", "https://b.example"])
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn extra_urls_stay_websites() -> Result<(), CxfError> {
         let cxf = json!({
             "id": "AAAA", "title": "Two sites",
             "scope": { "urls": ["https://a.example", "https://b.example"], "androidApps": [] },
             "credentials": [{ "type": "basic-auth", "username": { "fieldType": "string", "value": "me" } }],
         });
         let imported = import(&cxf, ItemId("new".into()), 0)?;
-        assert_eq!(imported.leftovers.len(), 1);
+        assert_eq!(imported.leftovers, []);
+        assert_eq!(imported.urls, ["https://b.example"]);
         Ok(())
     }
 
