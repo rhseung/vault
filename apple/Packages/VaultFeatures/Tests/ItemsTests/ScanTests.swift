@@ -41,3 +41,33 @@ import VaultKit
     #expect(codes.map(\.title) == ["GitHub"])
     #expect(codes.first?.uri.hasPrefix("otpauth://totp/") == true)
 }
+
+#if os(macOS)
+@MainActor
+@Test func attachesAScreenQrToTheMatchingLoginAndCopiesTheCode() throws {
+    var copied: [(String, Bool)] = []
+    let model = try seededModel { copied.append(($0, $1)) }
+    let screen = ScreenCodeModel(items: model)
+    var findings = ScreenFindings()
+    findings.otpLinks = ["otpauth://totp/AWS:root?secret=JBSWY3DPEHPK3PXP&issuer=AWS"]
+    findings.recoveryCodes = ["fake1-aaaa", "fake2-bbbb"]
+    findings.website = "console.aws.amazon.com"
+    screen.load(findings)
+    #expect(screen.phase == .choosing)
+    #expect(screen.targetTitle == "AWS")
+    screen.save()
+    #expect(screen.phase == .saved("AWS"))
+    #expect(model.detail?.title == "AWS")
+    #expect(model.detail?.fields.contains { $0.kind == "totp" } == true)
+    #expect(model.detail?.fields.contains { $0.kind == "recovery-codes" } == true)
+    #expect(copied.last?.1 == true)
+    #expect(copied.last?.0.count == 6)
+}
+
+@MainActor
+@Test func screenWithoutCodesSaysSo() throws {
+    let screen = ScreenCodeModel(items: try seededModel())
+    screen.load(ScreenFindings())
+    #expect(screen.phase == .empty)
+}
+#endif

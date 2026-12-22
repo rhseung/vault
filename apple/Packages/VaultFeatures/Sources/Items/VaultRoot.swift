@@ -247,6 +247,13 @@ public struct VaultMenuBarContent: View {
                     TextField("검색", text: $model.query)
                         .textFieldStyle(.roundedBorder)
                     Button {
+                        model.findCodesOnScreen()
+                    } label: {
+                        Image(systemName: "qrcode.viewfinder")
+                            .accessibilityLabel("화면에서 QR 찾기")
+                    }
+                    .buttonStyle(.icon)
+                    Button {
                         lock.lock()
                     } label: {
                         Image(systemName: "lock")
