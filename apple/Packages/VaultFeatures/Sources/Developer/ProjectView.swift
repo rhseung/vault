@@ -48,6 +48,7 @@ struct ProjectRow: View {
                 .foregroundStyle(.token(Tokens.Colors.textSecondary))
             Image(systemName: "chevron.right")
                 .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
