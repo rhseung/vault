@@ -90,8 +90,8 @@ function looseButton(password: HTMLInputElement): HTMLElement | undefined {
     .find((b) => LOGIN.test(label(b)));
 }
 
-// 사이트가 버튼 클릭에 로그인을 걸어 두는 일이 많아 버튼을 누른다. 버튼이 비활성이면 캡차나 검증을 기다리는 것이라
-// 건드리지 않고, 버튼이 아예 없을 때는 비밀번호가 URL에 실리지 않는 POST 폼만 제출한다.
+// 사이트가 버튼 클릭에 로그인을 걸어 두는 일이 많아 로그인 버튼(라벨이 맞거나 하나뿐인 제출 버튼)을 누른다.
+// 그 버튼이 비활성이면 캡차나 검증을 기다리는 것이라 건드리지 않고, 버튼이 아예 없을 때는 비밀번호가 URL에 실리지 않는 POST 폼만 제출한다.
 // 프레임워크가 넣은 값을 상태에 반영할 틈을 준다.
 export function submitAfterFill(password: HTMLInputElement) {
   window.setTimeout(() => {
@@ -101,9 +101,13 @@ export function submitAfterFill(password: HTMLInputElement) {
       return;
     }
     const buttons = [...form.querySelectorAll<HTMLElement>(SUBMIT)].filter(shown);
-    if (buttons.length > 0) {
-      buttons.find((b) => (b as HTMLButtonElement).disabled !== true)?.click();
-    } else if (form.method === "post") {
+    const chosen =
+      buttons.find((b) => LOGIN.test(label(b))) ?? (buttons.length === 1 ? buttons[0] : undefined);
+    if (chosen !== undefined) {
+      if ((chosen as HTMLButtonElement).disabled !== true) {
+        chosen.click();
+      }
+    } else if (buttons.length === 0 && form.method === "post") {
       form.requestSubmit();
     }
   }, 150);
