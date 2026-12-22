@@ -43,6 +43,12 @@ public struct ItemWindow: View {
                 own.reload()
             }
         }
+        .onChange(of: lock.isLocked) { _, locked in
+            if !locked, own == nil { own = model.window(for: key) }
+        }
+        .onChange(of: model.vaults.count) {
+            if own == nil, !lock.isLocked { own = model.window(for: key) }
+        }
     }
 }
 #endif

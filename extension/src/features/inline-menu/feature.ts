@@ -1,4 +1,5 @@
 import { ask, type PageField, type Reply } from "../../platform/bridge";
+import { readSettings } from "../../platform/settings";
 import { defineFeature } from "../feature";
 
 import { apply, type Value } from "./apply";
@@ -169,6 +170,9 @@ async function code(controls: Control[], fields: PageField[], index: number): Pr
 }
 
 async function focus(target: Control) {
+  if (!(await readSettings()).inlineMenu) {
+    return;
+  }
   const controls = form(target);
   const fields = controls.map(describe);
   const index = controls.indexOf(target);

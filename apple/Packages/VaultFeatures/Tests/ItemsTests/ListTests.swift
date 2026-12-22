@@ -58,7 +58,7 @@ import Testing
     let model = try seededModel()
     let ids = model.items.map(\.id)
     model.selection = ids[0]
-    let window = model.window(for: model.windowKey(ids[1]))
+    let window = try #require(model.window(for: model.windowKey(ids[1])))
     #expect(window.detail?.id == ids[1])
     #expect(model.selection == ids[0])
     window.selection = ids[1]

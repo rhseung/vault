@@ -48,8 +48,15 @@ extension ItemsModel {
     // 같은 금고를 쓰되 고른 항목만 따로 갖는 모델. 항목을 새 창에 띄울 때 쓴다.
     // 창에서 기록하면 메인도 다시 읽고, 메인이 다시 읽으면 창도 따라 읽는다.
     // 창은 연 금고의 엔진을 쥔다. 메인 창이 다른 금고로 바뀌어도, 항목이 다른 금고로 옮겨져도 창이 가리키는 곳은 그대로다.
-    func window(for key: ItemWindowKey) -> ItemsModel {
-        let binding = key.vault.flatMap(resolve) ?? VaultBinding(engine: personal.engine, files: personalFiles, record: personal.record)
+    // 공유 금고를 아직 못 찾으면(창 복원이 첫 잠금 해제보다 먼저 올 때) 만들지 않는다. 창이 금고 목록이 채워지면 다시 부른다.
+    func window(for key: ItemWindowKey) -> ItemsModel? {
+        let binding: VaultBinding? =
+            if let vault = key.vault {
+                resolve(vault)
+            } else {
+                VaultBinding(engine: personal.engine, files: personalFiles, record: personal.record)
+            }
+        guard let binding else { return nil }
         let record = binding.record
         let model = ItemsModel(
             engine: binding.engine,

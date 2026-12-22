@@ -14,8 +14,12 @@ public struct AutofillSetupView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
+            FieldGroup("단축키") {
+                shortcutRow("자동완성", .fill)
+                shortcutRow("입력 팔레트", .palette)
+            }
             if let status = model.status {
-                FieldGroup("⌘\\ 자동완성") {
+                FieldGroup("자동완성 권한") {
                     accessibility(status)
                     if status.team == nil {
                         FieldRow("서명", text: "임시 서명") {}
@@ -49,6 +53,14 @@ public struct AutofillSetupView: View {
             while !Task.isCancelled {
                 await model.poll()
                 try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private func shortcutRow(_ label: String, _ name: HelperShortcut.Name) -> some View {
+        FieldRow(label, text: model.shortcuts[name]?.title ?? "없음") {
+            if !staticRendering {
+                ShortcutRecorder { model.setShortcut(name, to: $0) }
             }
         }
     }

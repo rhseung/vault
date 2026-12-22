@@ -38,6 +38,8 @@ struct VaultApp: App {
             }
         }
         .defaultSize(width: 520, height: 560)
+        // 값 없이 여는 파일 > 새 윈도우(⌘N)는 빈 항목 창만 띄운다.
+        .commandsRemoved()
 
         Window(SetupView.title, id: "setup") {
             SetupView(model: services.setup)
