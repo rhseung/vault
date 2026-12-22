@@ -10,7 +10,6 @@ use crate::items::structured::text;
 use crate::items::{create, edit};
 use crate::model::{ItemId, Secret, State};
 use crate::registry::{Change, Env, OpError};
-use crate::urls::{self, Strength};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
@@ -48,17 +47,10 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         return update(state, &id, input, env);
     }
     // 같은 아이디의 항목이 있으면 비밀번호만 바꾼다. 옛 비밀번호는 필드 기록에 남는다.
-    // 도메인만 같은 항목(portal.univ.ac.kr과 lms.univ.ac.kr)은 비밀번호가 다를 수 있어 덮지 않고 새로 만든다.
-    let existing = site::logins(state, &input.url)
-        .filter(|i| text(i, "username") == input.username)
-        .max_by_key(|i| site::on_page(i, &input.url))
-        .filter(|i| {
-            site::on_page(i, &input.url) > Some(Strength::Domain)
-                || site::website_matches(i)
-                    .iter()
-                    .any(|(saved, _)| urls::same_host_ignoring_www(saved, &input.url))
-                || text(i, "password") == input.password.expose()
-        });
+    let existing = site::save_candidates(state, &input.url, input.password.expose())
+        .into_iter()
+        .filter(|i| !i.draft)
+        .find(|i| text(i, "username") == input.username);
     if let Some(item) = existing {
         if text(item, "password") == input.password.expose() {
             return Ok(Change {
@@ -121,7 +113,8 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
 fn update(state: &State, id: &ItemId, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
     let item = state
         .item(id)
-        .filter(|i| i.in_use() && i.item_type == "login" && site::on_page(i, &input.url).is_some())
+        .filter(|i| i.in_use() && i.item_type == "login")
+        .filter(|i| site::on_page(i, &input.url).is_some() || site::same_host(i, &input.url))
         .ok_or_else(|| OpError::NotFound(id.clone()))?;
     let mut fields = BTreeMap::from([("password".to_owned(), input.password)]);
     if text(item, "username").is_empty() && !input.username.is_empty() {
@@ -252,5 +245,56 @@ mod tests {
         );
         assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
         assert_eq!(state.items().count(), 1);
+    }
+
+    #[test]
+    fn the_same_host_wins_over_a_shared_credentials_site() {
+        let mut state = State::default();
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://instagram.com", "username": "octo", "password": "not-real-1" }),
+        );
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://threads.net", "username": "octo", "password": "not-real-9" }),
+        );
+        let changed = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://www.instagram.com", "username": "octo", "password": "not-real-2" }),
+        );
+        assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
+        assert_eq!(state.items().count(), 2);
+    }
+
+    #[test]
+    fn exact_and_never_logins_still_get_their_password_updated() {
+        for mode in ["exact", "never"] {
+            let mut state = State::default();
+            let first = apply(
+                &mut state,
+                &super::SPEC,
+                json!({ "url": "https://example.com/login", "username": "octo", "password": "not-real-1" }),
+            );
+            let id = first.map_or_default(|o| o["item"].clone());
+            apply(
+                &mut state,
+                &crate::items::edit_field::SPEC,
+                json!({ "item": id, "field": "website", "value": "https://example.com/login", "url_match": mode }),
+            );
+            let changed = apply(
+                &mut state,
+                &super::SPEC,
+                json!({ "url": "https://example.com/home", "username": "octo", "password": "not-real-2" }),
+            );
+            assert_eq!(
+                changed.map(|o| o["created"].clone()),
+                Some(json!(false)),
+                "{mode}"
+            );
+            assert_eq!(state.items().count(), 1, "{mode}");
+        }
     }
 }

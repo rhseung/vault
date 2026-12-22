@@ -19,6 +19,7 @@ import {
   type LastFilled,
   type LoginRequest,
   type Offer,
+  type ShownOffer,
 } from "./wire";
 
 const LAST_FOR_MS = 10 * 60_000;
@@ -119,12 +120,18 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
     }
     case "pending": {
       const offer = await sessionGet<Offer>(offerKey(tab));
-      await browser.storage.session.remove(offerKey(tab));
+      // 새 페이지에서는 앞서 띄운 제안을 버린다. 배너를 그냥 두고 넘어간 비밀번호가 남지 않게 한다.
+      await browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
       if (offer === undefined) {
         return undefined;
       }
       await browser.storage.session.set({ [shownKey(tab)]: offer });
-      return { ...offer, password: "" };
+      const { password: _hidden, ...shown } = offer;
+      return shown;
+    }
+    case "dismiss": {
+      await browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
+      return true;
     }
     case "last": {
       const last = await sessionGet<LastFilled>(lastKey(tab));
@@ -210,6 +217,8 @@ function capture() {
     filledWith.user === username &&
     filledWith.password === field.value
   ) {
+    // 앞서 틀린 비밀번호로 남긴 제안이 Vault 값으로 로그인한 다음 페이지에 뜨지 않게 지운다.
+    void browser.runtime.sendMessage({ kind: LOGIN, request: { action: "dismiss" } });
     return;
   }
   void browser.runtime.sendMessage({
@@ -305,7 +314,7 @@ async function content() {
   if (window === window.top) {
     const offer = await ask({ action: "pending" });
     if (offer !== undefined && offer !== null) {
-      show.save(offer as Offer);
+      show.save(offer as ShownOffer);
       return;
     }
   }
@@ -326,6 +335,9 @@ export const feature = defineFeature({
         return Promise.resolve(undefined);
       }
       return background(data.request, sender.url, sender.tab.id);
+    });
+    browser.tabs.onRemoved.addListener((tab) => {
+      void browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
     });
   },
   content() {

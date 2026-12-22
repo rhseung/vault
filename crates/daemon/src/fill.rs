@@ -493,6 +493,6 @@ fn split_groups(
 fn has_values(response: &Response) -> bool {
     match response {
         Response::Ok(out) => out["values"].as_array().is_some_and(|v| !v.is_empty()),
-        _ => true,
+        _ => false,
     }
 }

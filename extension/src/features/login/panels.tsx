@@ -4,7 +4,7 @@ import { mountPanel } from "../../ui/mount";
 import { SavePanel } from "../../ui/SavePanel";
 
 import { setValue } from "./form";
-import { type Filled, LOGIN, type LastFilled, type Offer } from "./wire";
+import { type Filled, LOGIN, type LastFilled, type ShownOffer } from "./wire";
 
 function accounts(site: string, list: SiteAccount[], fill: (item: string) => Promise<boolean>) {
   const panel = mountPanel();
@@ -21,7 +21,7 @@ function accounts(site: string, list: SiteAccount[], fill: (item: string) => Pro
   );
 }
 
-function save(offer: Offer) {
+function save(offer: ShownOffer) {
   const panel = mountPanel();
   let name = offer.title;
   const send = (request: object) =>
@@ -32,7 +32,6 @@ function save(offer: Offer) {
         site={offer.host}
         kind="login"
         user={offer.username}
-        password={offer.password}
         saving={saving}
         update={offer.kind !== "new"}
         {...(offer.kind === "new"
@@ -48,9 +47,9 @@ function save(offer: Offer) {
           render(true);
           void send({ action: "save", title: name });
         }}
-        onDismiss={() => panel.close()}
+        onDismiss={() => void send({ action: "dismiss" })}
         onNever={() => void send({ action: "never" })}
-        onClose={() => panel.close()}
+        onClose={() => void send({ action: "dismiss" })}
       />,
     );
   render(false);

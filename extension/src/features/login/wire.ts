@@ -9,6 +9,7 @@ export type LoginRequest =
   | { action: "save"; title: string }
   | { action: "offer"; username: string; password: string; newPassword?: string }
   | { action: "never" }
+  | { action: "dismiss" }
   | { action: "pending" }
   | { action: "last" }
   | { action: "identifier"; username: string }
@@ -32,6 +33,8 @@ export type Offer = {
   item?: string;
   title: string;
 };
+// 배너로 넘기는 제안. 비밀번호는 백그라운드에만 두고 페이지로 보내지 않는다.
+export type ShownOffer = Omit<Offer, "password">;
 export type LastFilled = { item: string; title: string; host: string; at: number };
 export type Identifier = { host: string; username: string; at: number };
 
