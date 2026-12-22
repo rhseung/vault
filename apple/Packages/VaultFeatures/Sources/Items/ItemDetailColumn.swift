@@ -124,6 +124,9 @@ struct ItemDetailView: View {
                     }
                 }
             }
+            if detail.type == "wifi" && detail.trashedMs == nil {
+                WiFiPanel(model: model, staticRendering: staticRendering)
+            }
             if !detail.tags.isEmpty {
                 HStack(spacing: Tokens.Space.groupGap) {
                     ForEach(detail.tags, id: \.self) { Tag($0) }
@@ -325,11 +328,26 @@ struct ConcealedFieldRow: View {
     let copy: @MainActor () -> Void
     let toggle: @MainActor () -> Void
     @State private var copied = false
+    @State private var large = false
 
     var body: some View {
         FieldRow(copied ? "복사됨" : label, highlighted: copied) {
             Text(value ?? String(repeating: "•", count: 10))
         } actions: {
+            if let value {
+                Button {
+                    large = true
+                } label: {
+                    Image(systemName: "textformat.size")
+                }
+                .buttonStyle(.icon)
+                .accessibilityLabel("크게 보기")
+                .popover(isPresented: $large) {
+                    LargeType(value)
+                        .padding(Tokens.Space.sectionGap)
+                        .presentationCompactAdaptation(.sheet)
+                }
+            }
             Button(action: toggle) {
                 Image(systemName: value == nil ? "eye" : "eye.slash")
             }
