@@ -3482,6 +3482,7 @@ dependencies = [
  "ed25519-dalek",
  "hkdf",
  "hmac",
+ "hpke",
  "p256",
  "percent-encoding",
  "proptest",

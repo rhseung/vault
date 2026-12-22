@@ -11,6 +11,8 @@ pub enum RecordKind {
     Attachment = 5,
     Device = 6,
     Approval = 7,
+    ShareKey = 8,
+    VaultInfo = 9,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
