@@ -240,6 +240,21 @@ actor Asked {
     #expect(model.detail?.fields.contains { $0.label == "담당자" } == false)
 }
 
+@Test func generatesPasswordsOfTheChosenLengthAndStyle() throws {
+    var options = PasswordGeneratorOptions()
+    options.length = 32
+    let strong = try #require(options.generate())
+    #expect(strong.count == 32)
+    #expect(strong.contains { !$0.isLetter && !$0.isNumber })
+    options.style = .alphanumeric
+    options.length = 12
+    let plain = try #require(options.generate())
+    #expect(plain.count == 12)
+    #expect(plain.allSatisfy { $0.isLetter || $0.isNumber })
+    options.style = .words
+    #expect(options.generate()?.isEmpty == false)
+}
+
 @Test @MainActor func trashesAndRestores() throws {
     let model = try seededModel()
     model.query = "카카오"
