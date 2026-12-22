@@ -46,13 +46,7 @@ struct MacWiFiImport: View {
                     .toggleStyle(.vaultCheckbox)
                 }
             }
-            // ImageRenderer는 ScrollView 안을 그리지 않으므로 미리 받은 목록(스냅숏)은 그대로 놓는다.
-            if preset {
-                networks
-                Spacer(minLength: 0)
-            } else {
-                ScrollView { networks }
-            }
+            PaneScroll(scrolls: !preset) { networks }
             HStack(spacing: Tokens.Space.grid * 2) {
                 if let problem {
                     Text(problem)
@@ -79,6 +73,11 @@ struct MacWiFiImport: View {
 
     private var networks: some View {
         FieldGroup {
+            if saved.isEmpty {
+                FieldRow("네트워크") {
+                    Text("없음").foregroundStyle(.token(Tokens.Colors.textSecondary))
+                }
+            }
             ForEach(saved) { network in
                 Toggle(isOn: binding(network.ssid)) {
                     FieldRow(network.ssid) {

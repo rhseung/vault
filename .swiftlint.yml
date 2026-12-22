@@ -39,3 +39,11 @@ identifier_name:
 type_name:
   min_length: 1
   max_length: 60
+
+custom_rules:
+  pane_scroll:
+    name: "PaneScroll"
+    included: "VaultFeatures/Sources/.*\\.swift"
+    regex: "\\bScrollView\\s*\\{"
+    message: "ScrollView는 좁은 내용을 가운데로 민다. 세로 스크롤은 VaultUI의 PaneScroll을 쓴다."
+    severity: error
