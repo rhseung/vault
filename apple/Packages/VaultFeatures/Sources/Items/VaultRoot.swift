@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import VaultKit
 import VaultUI
 
@@ -10,6 +11,8 @@ public struct VaultRoot: View {
     private let session: VaultSession
     @State private var password = ""
     @State private var failure: String?
+    @State private var recovery: RecoveryRequest?
+    @State private var choosingBackup = false
 
     public init(model: ItemsModel, session: VaultSession) {
         self.model = model
@@ -24,6 +27,9 @@ public struct VaultRoot: View {
                 LockedView(password: $password, unlock: unlock) {
                     if session.needsAccount {
                         Button("새 금고 만들기") { createAccount() }
+                        Button("백업에서 복원") { choosingBackup = true }
+                    } else if session.needsRecovery {
+                        Button("복구 키로 열기") { recovery = .slot }
                     } else {
                         Button {
                             unlockWithWatch()
@@ -48,6 +54,15 @@ public struct VaultRoot: View {
         }
         .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("확인", role: .cancel) {}
+        }
+        .fileImporter(isPresented: $choosingBackup, allowedContentTypes: [Self.backupType]) { result in
+            guard case .success(let url) = result else { return }
+            openBackup(url)
+        }
+        .sheet(item: $recovery) { request in
+            RecoveryKeySheet(title: request.title) { key in
+                try await recover(request, key: key)
+            }
         }
         .task {
             session.prepare()
@@ -76,6 +91,36 @@ public struct VaultRoot: View {
         unlock()
     }
 
+    private static let backupType = UTType(filenameExtension: BackupWriter.fileExtension) ?? .data
+
+    private func openBackup(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let bytes = try Data(contentsOf: url)
+            if try Recovery.backupHasSlot(bytes) {
+                recovery = .backup(bytes)
+            } else {
+                Task { @MainActor in
+                    do {
+                        try await session.restore(backup: bytes, recoveryKey: nil)
+                    } catch {
+                        failure = Self.message(error)
+                    }
+                }
+            }
+        } catch {
+            failure = Self.message(error)
+        }
+    }
+
+    private func recover(_ request: RecoveryRequest, key: String) async throws {
+        switch request {
+        case .slot: try await session.recover(key: key)
+        case .backup(let bytes): try await session.restore(backup: bytes, recoveryKey: key)
+        }
+    }
+
     private func createAccount() {
         Task { @MainActor in
             do {
@@ -92,8 +137,92 @@ public struct VaultRoot: View {
         case VaultSessionError.cancelled, VaultSessionError.noAccount: nil
         case VaultSessionError.noRootKey: "이 기기에 열쇠가 없어요. 복구 키트로 여세요."
         case VaultSessionError.noKeyBundle: "iCloud에서 금고를 찾지 못했어요."
+        case VaultSessionError.noRecoverySlot: "iCloud에 복구 키트 기록이 없어요. 백업 파일로 복원하세요."
         case KeychainError.status(let code): "키체인 오류 \(code)"
         default: error.localizedDescription
+        }
+    }
+}
+
+enum RecoveryRequest: Identifiable {
+    case slot
+    case backup(Data)
+
+    var id: String {
+        switch self {
+        case .slot: "slot"
+        case .backup: "backup"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .slot: "복구 키로 열기"
+        case .backup: "백업에서 복원"
+        }
+    }
+}
+
+struct RecoveryKeySheet: View {
+    let title: String
+    let submit: (String) async throws -> Void
+    var staticKey: String?
+    @State private var key = ""
+    @State private var working = false
+    @State private var failed = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.grid * 4) {
+            Text(title)
+                .tokenFont(Tokens.Fonts.bodyStrong)
+                .foregroundStyle(.token(Tokens.Colors.text))
+            if let staticKey {
+                Text(staticKey)
+                    .tokenFont(Tokens.Fonts.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Tokens.Space.grid * 2)
+                    .padding(.vertical, Tokens.Space.grid)
+                    .background(.token(Tokens.Colors.card), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.token(Tokens.Colors.outline)))
+            } else {
+                TextField("복구 키", text: $key)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .onSubmit(open)
+            }
+            if failed {
+                Text("복구 키가 맞지 않아요")
+                    .tokenFont(Tokens.Fonts.secondary)
+                    .foregroundStyle(.token(Tokens.Colors.danger))
+            }
+            HStack {
+                Spacer()
+                Button("취소") { dismiss() }
+                    .buttonStyle(.capsule(.plain))
+                    .keyboardShortcut(.cancelAction)
+                Button("열기", action: open)
+                    .buttonStyle(.capsule(.primary))
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!Recovery.isValid(staticKey ?? key) || working)
+            }
+        }
+        .padding(Tokens.Space.grid * 5)
+        .frame(width: 420)
+    }
+
+    private func open() {
+        guard Recovery.isValid(key), !working else { return }
+        Task { @MainActor in
+            working = true
+            defer { working = false }
+            do {
+                try await submit(key)
+                key = ""
+                dismiss()
+            } catch {
+                failed = true
+            }
         }
     }
 }

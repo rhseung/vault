@@ -29,21 +29,47 @@ import VaultUI
         SavedWiFi(ssid: "Home", security: "wpa2"),
         SavedWiFi(ssid: "Starbucks", security: "none"),
     ]
+    try writeView("mac-wifi-import", to: folder) {
+        MacWiFiImport(model: model, initial: saved, initialPicks: ["Home"]) {}
+    }
+    let last = Date(timeIntervalSince1970: 1_797_552_000)
+    try writeView("mac-backup", to: folder) {
+        BackupSettingsForm(
+            hasKit: true,
+            folder: URL(fileURLWithPath: "/Volumes/Backup/Vault", isDirectory: true),
+            interval: .constant(.daily),
+            lastBackup: last,
+            failed: false,
+            working: false,
+            makeKit: {},
+            chooseFolder: {},
+            backUpNow: {},
+            staticRendering: true
+        )
+        .environment(\.locale, Locale(identifier: "ko_KR"))
+    }
+    let key = try Recovery.makeKit(rootKey: Data(repeating: 1, count: 32), account: "snapshot").text
+    try writeView("mac-recovery-key", to: folder) {
+        RecoveryKeySheet(title: "백업에서 복원", submit: { _ in }, staticKey: key)
+            .background(.token(Tokens.Colors.background))
+    }
+}
+
+@MainActor
+private func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
         var data: Data?
         NSAppearance(named: appearance)?
             .performAsCurrentDrawingAppearance {
-                let view = MacWiFiImport(model: model, initial: saved, initialPicks: ["Home"]) {}
-                    .environment(\.colorScheme, scheme)
-                let renderer = ImageRenderer(content: view)
+                let renderer = ImageRenderer(content: content().environment(\.colorScheme, scheme))
                 renderer.scale = 2
                 data = renderer.nsImage?.tiffRepresentation
                     .flatMap(NSBitmapImageRep.init(data:))?
                     .representation(using: .png, properties: [:])
             }
-        try #require(data).write(to: folder.appendingPathComponent("mac-wifi-import-\(name).png"))
+        try #require(data).write(to: folder.appendingPathComponent("\(scene)-\(name).png"))
     }
 }
 

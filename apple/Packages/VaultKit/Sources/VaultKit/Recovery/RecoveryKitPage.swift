@@ -160,6 +160,15 @@ public enum Recovery {
         checkRecoveryKey(text: text)
     }
 
+    public static func isValid(_ text: String) -> Bool {
+        check(text) == .valid
+    }
+
+    // 복구 슬롯이 없는 백업은 iCloud 키체인의 루트 키로만 열린다.
+    public static func backupHasSlot(_ bytes: Data) throws -> Bool {
+        try inspectBackup(bytes: bytes).hasRecoverySlot
+    }
+
     public static func makeKit(rootKey: Data, account: String) throws -> RecoveryKit {
         try newRecoveryKit(rootKey: rootKey, account: account)
     }

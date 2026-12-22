@@ -192,7 +192,7 @@ public actor VaultSync: CKSyncEngineDelegate {
     private static let tombstonePrefix = "tomb-"
     private static let devicePrefix = "device-"
 
-    private func recordID(_ name: String) -> CKRecord.ID {
+    func recordID(_ name: String) -> CKRecord.ID {
         CKRecord.ID(recordName: name, zoneID: zoneID)
     }
 

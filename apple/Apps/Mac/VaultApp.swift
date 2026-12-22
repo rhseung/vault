@@ -55,6 +55,9 @@ struct VaultApp: App {
                 Tab("자동완성", systemImage: "keyboard") {
                     AutofillSetupView(model: services.autofillSetup)
                 }
+                Tab("백업", systemImage: "externaldrive") {
+                    BackupSettings(schedule: services.backups, session: services.session)
+                }
                 Tab("공유", systemImage: "person.2") {
                     SharingView(model: services.shared)
                 }
@@ -74,6 +77,7 @@ final class AppServices {
     let setup: SetupModel
     let autofillSetup = AutofillSetupModel { url in NSWorkspace.shared.open(url) }
     let developer = DeveloperModel { text in Clipboard.shared.copy(text, concealed: false) }
+    let backups = BackupSchedule()
     let shared: SharedVaults
     private let syncBox: SyncBox
 
@@ -101,6 +105,8 @@ final class AppServices {
             deviceCopy: DeviceKeyCache(methods: UnlockMethods.load(appGroup: Self.appGroup)),
             bundles: KeyBundleFile(directory: directory),
             cloud: KeyBundleCloud(container: container),
+            slots: RecoverySlotFile(directory: directory),
+            slotCloud: RecoverySlotCloud(container: container),
             onUnlock: { engine in
                 guard box.sync == nil else { return }
                 let started = try? VaultSync(
@@ -115,17 +121,32 @@ final class AppServices {
                 await CredentialIdentities.refresh(from: engine)
                 box.startRelay(engine: engine)
                 await sharedBox.shared?.discover()
-            }
+            },
+            onRestore: { ids in await box.sync?.upload(ids: ids) }
         )
         self.session = session
         shared = Self.makeShared(engine: engine, session: session, container: container, directory: directory, items: model)
         sharedBox.shared = shared
         VaultAppDelegate.shared = shared
         setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
-        // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
-        let watcher = self.approvals
+        startBackground()
+    }
+
+    // 창을 닫아도 에이전트 승인 요청과 예약 백업은 계속 돌아야 하므로 창이 아니라 앱 수명에 묶는다.
+    private func startBackground() {
+        let watcher = approvals
         Task { await watcher.watch() }
+        Self.scheduleBackups(backups, session: session)
         DaemonAgent.register()
+    }
+
+    private static func scheduleBackups(_ backups: BackupSchedule, session: VaultSession) {
+        Task { @MainActor in
+            while !Task.isCancelled {
+                await backups.runIfDue(session: session)
+                try? await Task.sleep(for: .seconds(15 * 60))
+            }
+        }
     }
 
     private static func makeShared(
