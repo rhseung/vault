@@ -27,12 +27,15 @@ private func square(_ side: Int, opaque: Bool) -> CGImage? {
 }
 
 @Test func fullSquareIconsFillTheTileAndSmallFaviconsDoNot() throws {
-    let touch = try #require(SiteIcons.normalize(try #require(square(180, opaque: true))))
+    let touchSource = try #require(square(180, opaque: true))
+    let touch = try #require(SiteIcons.normalize(touchSource))
     #expect(touch.fullBleed)
     #expect(touch.image.width == SiteIcons.side)
-    let round = try #require(SiteIcons.normalize(try #require(square(180, opaque: false))))
+    let roundSource = try #require(square(180, opaque: false))
+    let round = try #require(SiteIcons.normalize(roundSource))
     #expect(!round.fullBleed)
-    let tiny = try #require(SiteIcons.normalize(try #require(square(16, opaque: true))))
+    let tinySource = try #require(square(16, opaque: true))
+    let tiny = try #require(SiteIcons.normalize(tinySource))
     #expect(!tiny.fullBleed)
     #expect(tiny.image.width == 16)
 }
