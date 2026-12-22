@@ -13,12 +13,15 @@ import {
   type LastFilled,
   type LoginRequest,
   type Offer,
+  type ShownOffer,
 } from "./wire";
 
 const LAST_FOR_MS = 10 * 60_000;
 
 const lastKey = (tab: number) => `login:last:${tab}`;
 const offerKey = (tab: number) => `login:offer:${tab}`;
+// 배너에 띄운 제안. 저장할 때 페이지가 보낸 값이 아니라 이것을 쓴다.
+const shownKey = (tab: number) => `login:shown:${tab}`;
 const identifierKey = (tab: number) => `login:identifier:${tab}`;
 
 async function sessionGet<T>(key: string): Promise<T | undefined> {
@@ -56,30 +59,76 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
       return reply.ok;
     }
     case "save": {
-      await browser.storage.session.remove(offerKey(tab));
+      const offer = await sessionGet<Offer>(shownKey(tab));
+      await browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
+      if (offer === undefined) {
+        return undefined;
+      }
+      // 배너는 로그인 뒤 넘어간 페이지에 뜨므로 로그인한 페이지 주소로 저장한다.
       const reply = await call("autofill.save-login", {
-        url,
-        username: request.username,
-        password: request.password,
+        url: offer.url,
+        username: offer.username,
+        password: offer.password,
+        title: request.title.trim() === "" ? offer.title : request.title.trim(),
+        ...(offer.item === undefined ? {} : { item: offer.item }),
       });
       return "ok" in reply ? reply.ok : undefined;
+    }
+    case "never": {
+      const offer = await sessionGet<Offer>(shownKey(tab));
+      await browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
+      const reply = await call("autofill.never-save", {
+        host: offer?.host ?? new URL(url).hostname,
+      });
+      return "ok" in reply;
     }
     case "offer": {
       if (!(await readSettings()).saveOffer) {
         return false;
       }
-      const offer: Offer = {
-        host: new URL(url).hostname,
+      // 이미 저장된 값인지는 맥 앱이 맞춰 보고, 물어볼 것만 다음 페이지로 넘긴다.
+      const password = request.newPassword ?? request.password;
+      const reply = await call("autofill.save-offer", {
+        url,
         username: request.username,
         password: request.password,
+        ...(request.newPassword === undefined ? {} : { new_password: request.newPassword }),
+      }).catch(() => undefined);
+      const decided =
+        reply !== undefined && "ok" in reply
+          ? (reply.ok as { offer: string; item?: string; title: string })
+          : undefined;
+      if (decided === undefined || decided.offer === "nothing") {
+        // 앞서 틀린 비밀번호로 남긴 제안이 다음 페이지에 뜨지 않게 지운다.
+        await browser.storage.session.remove(offerKey(tab));
+        return false;
+      }
+      const offer: Offer = {
+        host: new URL(url).hostname,
+        url,
+        username: request.username,
+        password,
+        kind: decided.offer as Offer["kind"],
+        title: decided.title,
+        ...(decided.item === undefined ? {} : { item: decided.item }),
       };
       await browser.storage.session.set({ [offerKey(tab)]: offer });
       return true;
     }
     case "pending": {
       const offer = await sessionGet<Offer>(offerKey(tab));
-      await browser.storage.session.remove(offerKey(tab));
-      return offer;
+      // 새 페이지에서는 앞서 띄운 제안을 버린다. 배너를 그냥 두고 넘어간 비밀번호가 남지 않게 한다.
+      await browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
+      if (offer === undefined) {
+        return undefined;
+      }
+      await browser.storage.session.set({ [shownKey(tab)]: offer });
+      const { password: _hidden, ...shown } = offer;
+      return shown;
+    }
+    case "dismiss": {
+      await browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
+      return true;
     }
     case "last": {
       const last = await sessionGet<LastFilled>(lastKey(tab));
@@ -130,8 +179,15 @@ let filledWith: { user: string; password?: string } | undefined;
 let remembered: string | undefined;
 
 function capture() {
-  const field = passwordInputs()[0];
-  if (field === undefined) {
+  const inputs = passwordInputs();
+  const code = codeInput();
+  const first = inputs.find((input) => input !== code && input.value !== "");
+  // 같은 폼의 칸만 본다. 일회용 코드나 PIN을 password 칸으로 받는 폼이 있어 코드 칸은 뺀다.
+  const fields = inputs.filter(
+    (input) => input !== code && input.value !== "" && input.form === first?.form,
+  );
+  const field = fields[0];
+  if (inputs.length === 0) {
     const identifier = identifierInput();
     if (identifier !== undefined && identifier.value !== "") {
       void browser.runtime.sendMessage({
@@ -141,20 +197,38 @@ function capture() {
     }
     return;
   }
-  if (field.value === "") {
+  if (field === undefined) {
     return;
   }
   const username = usernameInput(field)?.value || remembered || "";
+  // 칸이 셋이면 현재, 새, 확인 칸이고 새 값과 확인이 같을 때만 새 비밀번호로 본다.
+  // 칸이 둘뿐이면 변경 폼이라는 표시(new-password, 이름에 new)가 있을 때만 둘째를 새 비밀번호로 본다.
+  const [current, next, confirm] = fields.map((f) => f.value);
+  const marked =
+    fields[1] !== undefined &&
+    /new/i.test(`${fields[1].autocomplete} ${fields[1].name} ${fields[1].id}`);
+  const newPassword =
+    next !== undefined && next !== current && (confirm === undefined ? marked : confirm === next)
+      ? next
+      : undefined;
   if (
+    newPassword === undefined &&
     filledWith !== undefined &&
     filledWith.user === username &&
     filledWith.password === field.value
   ) {
+    // 앞서 틀린 비밀번호로 남긴 제안이 Vault 값으로 로그인한 다음 페이지에 뜨지 않게 지운다.
+    void browser.runtime.sendMessage({ kind: LOGIN, request: { action: "dismiss" } });
     return;
   }
   void browser.runtime.sendMessage({
     kind: LOGIN,
-    request: { action: "offer", username, password: field.value },
+    request: {
+      action: "offer",
+      username,
+      password: field.value,
+      ...(newPassword === undefined ? {} : { newPassword }),
+    },
   });
 }
 
@@ -241,7 +315,7 @@ async function content() {
   if (window === window.top) {
     const offer = await ask({ action: "pending" });
     if (offer !== undefined && offer !== null) {
-      show.save(offer as Offer);
+      show.save(offer as ShownOffer);
       return;
     }
   }
@@ -262,6 +336,9 @@ export const feature = defineFeature({
         return Promise.resolve(undefined);
       }
       return background(data.request, sender.url, sender.tab.id);
+    });
+    browser.tabs.onRemoved.addListener((tab) => {
+      void browser.storage.session.remove([offerKey(tab), shownKey(tab)]);
     });
   },
   content() {

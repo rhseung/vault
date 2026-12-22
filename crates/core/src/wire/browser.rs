@@ -23,6 +23,8 @@ pub const ALLOWED: &[&str] = &[
     "autofill.site-accounts",
     "autofill.site-fill",
     "autofill.save-login",
+    "autofill.save-offer",
+    "autofill.never-save",
     // 화면 QR: 탭에서 읽은 otpauth 주소를 항목에 붙인다. 코드는 돌려주지 않는다.
     "item.otp-match",
     "item.otp-set",

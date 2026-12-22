@@ -4,7 +4,7 @@ import { mountPanel } from "../../ui/mount";
 import { SavePanel } from "../../ui/SavePanel";
 
 import { setValue } from "./form";
-import { type Filled, LOGIN, type LastFilled, type Offer } from "./wire";
+import { type Filled, LOGIN, type LastFilled, type ShownOffer } from "./wire";
 
 function accounts(site: string, list: SiteAccount[], fill: (item: string) => Promise<boolean>) {
   const panel = mountPanel();
@@ -21,27 +21,35 @@ function accounts(site: string, list: SiteAccount[], fill: (item: string) => Pro
   );
 }
 
-function save(offer: Offer) {
+function save(offer: ShownOffer) {
   const panel = mountPanel();
+  let name = offer.title;
+  const send = (request: object) =>
+    browser.runtime.sendMessage({ kind: LOGIN, request }).finally(() => panel.close());
   const render = (saving: boolean) =>
     panel.render(
       <SavePanel
         site={offer.host}
         kind="login"
         user={offer.username}
-        password={offer.password}
         saving={saving}
+        update={offer.kind !== "new"}
+        {...(offer.kind === "new"
+          ? {
+              name,
+              onName: (value: string) => {
+                name = value;
+                render(saving);
+              },
+            }
+          : { itemTitle: offer.title })}
         onSave={() => {
           render(true);
-          void browser.runtime
-            .sendMessage({
-              kind: LOGIN,
-              request: { action: "save", username: offer.username, password: offer.password },
-            })
-            .finally(() => panel.close());
+          void send({ action: "save", title: name });
         }}
-        onDismiss={() => panel.close()}
-        onClose={() => panel.close()}
+        onDismiss={() => void send({ action: "dismiss" })}
+        onNever={() => void send({ action: "never" })}
+        onClose={() => void send({ action: "dismiss" })}
       />,
     );
   render(false);

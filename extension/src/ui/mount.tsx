@@ -18,6 +18,10 @@ export function mountPanel(): Mounted {
   style.textContent = styles;
   const mount = document.createElement("div");
   shadow.append(style, mount);
+  // 페이지에는 키 이벤트의 target이 이 host로 보여 "입력란이면 무시"하는 한 글자 단축키가 패널 입력을 가로챈다.
+  for (const type of ["keydown", "keypress", "keyup"]) {
+    host.addEventListener(type, (event) => event.stopPropagation());
+  }
   document.documentElement.append(host);
   const root = createRoot(mount);
   const mounted: Mounted = {

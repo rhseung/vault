@@ -27,6 +27,12 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "autofill.never-save",
+    "kind": "action",
+    "summary": "Stop or resume offering to save logins on a site"
+  },
+  {
+    "access": "write",
     "id": "autofill.passkey-create",
     "kind": "action",
     "summary": "Make a passkey for a site after the person confirms"
@@ -78,6 +84,12 @@ export const OPS = [
     "id": "autofill.save-login",
     "kind": "action",
     "summary": "Save the user name and password a page was signed in with"
+  },
+  {
+    "access": "reveal",
+    "id": "autofill.save-offer",
+    "kind": "query",
+    "summary": "Decide whether to offer saving what a page was signed in with"
   },
   {
     "access": "read",

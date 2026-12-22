@@ -1,4 +1,5 @@
 use crate::items::layout;
+use crate::items::structured::text;
 use crate::model::{Item, State};
 use crate::registry::FieldKind;
 use crate::urls::{self, Strength, UrlMatch};
@@ -28,6 +29,39 @@ pub fn on_page(item: &Item, url: &str) -> Option<Strength> {
         .into_iter()
         .filter_map(|(saved, mode)| urls::strength(saved, mode, url))
         .max()
+}
+
+pub fn same_host(item: &Item, url: &str) -> bool {
+    website_matches(item)
+        .iter()
+        .any(|(saved, _)| urls::same_host_ignoring_www(saved, url))
+}
+
+pub fn under_host(item: &Item, url: &str) -> bool {
+    website_matches(item)
+        .iter()
+        .any(|(saved, mode)| *mode == UrlMatch::Domain && urls::page_under_saved_host(saved, url))
+}
+
+// 저장한 호스트의 하위 도메인 페이지(naver.com 항목, nid.naver.com 로그인)도 같은 사이트로 보되 같은 호스트보다 뒤에 고른다.
+// 저장할 때 고칠 로그인 후보, 잘 맞는 것부터. 저장은 로그인 다음 페이지에서 오므로 일치 방식과 상관없이
+// 호스트가 같으면 넣는다. 도메인만 같은 항목(portal.univ.ac.kr과 lms.univ.ac.kr)은 비밀번호가 다를 수 있어
+// 이 페이지에서 쓴 비밀번호가 같을 때만 넣는다.
+pub fn save_candidates<'a>(state: &'a State, url: &str, password: &str) -> Vec<&'a Item> {
+    let mut items: Vec<&Item> = state
+        .items()
+        .filter(|i| i.in_use() && i.item_type == "login")
+        .filter(|i| {
+            let strength = on_page(i, url);
+            strength > Some(Strength::Domain)
+                || same_host(i, url)
+                || under_host(i, url)
+                || (strength.is_some() && text(i, "password") == password)
+        })
+        .collect();
+    // 같은 호스트를 맨 먼저 본다. 주소 전체 항목은 강도가 없어도 상위 도메인 항목보다 앞선다.
+    items.sort_by_key(|i| std::cmp::Reverse((same_host(i, url), on_page(i, url), under_host(i, url))));
+    items
 }
 
 pub fn logins<'a>(state: &'a State, url: &str) -> impl Iterator<Item = &'a Item> + 'a {
