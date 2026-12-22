@@ -29,13 +29,18 @@ public final class ItemsModel {
     public private(set) var trashCount = 0
     public private(set) var categoryCounts: [ItemCategory: Int] = [:]
     public private(set) var failure: String?
+    public internal(set) var health = HealthReport.empty
+    public internal(set) var checkingBreaches = false
     private(set) var revealed: [String: String] = [:]
     var draft: ItemDraft?
+    var breachRanges: [String: String] = [:]
+    var summaries: [String: ItemSummary] = [:]
 
-    private let engine: VaultEngine
+    let engine: VaultEngine
     private let record: @MainActor ([Data]) -> Void
     private let copier: @MainActor (String, Bool) -> Void
-    private let decoder: JSONDecoder = {
+    let breaches: BreachRanges?
+    let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
@@ -44,11 +49,13 @@ public final class ItemsModel {
     public init(
         engine: VaultEngine,
         record: @escaping @MainActor ([Data]) -> Void = { _ in },
-        copier: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
+        copier: @escaping @MainActor (String, Bool) -> Void = { _, _ in },
+        breaches: BreachRanges? = nil
     ) {
         self.engine = engine
         self.record = record
         self.copier = copier
+        self.breaches = breaches
     }
 
     public var isEditing: Bool { draft != nil }
@@ -57,10 +64,12 @@ public final class ItemsModel {
         do {
             let active = try list(trashed: false)
             let trashed = try list(trashed: true)
+            health = try checkHealth()
+            summaries = Dictionary(active.map { ($0.id, $0) }) { first, _ in first }
             allCount = active.count
             favoriteCount = active.count(where: \.favorite)
             twoFactorCount = active.count(where: \.twoFactor)
-            atRiskCount = active.count(where: \.atRisk)
+            atRiskCount = health.findings.count
             trashCount = trashed.count
             tags = Array(Set(active.flatMap(\.tags))).sorted()
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
@@ -80,6 +89,8 @@ public final class ItemsModel {
 
     public func lockDown() {
         revealed = [:]
+        breachRanges = [:]
+        health = .empty
         draft = nil
         detail = nil
         items = []
@@ -224,7 +235,7 @@ public final class ItemsModel {
         case .all, .trash: items
         case .favorites: items.filter(\.favorite)
         case .twoFactor: items.filter(\.twoFactor)
-        case .atRisk: items.filter(\.atRisk)
+        case .atRisk: items.filter { health.items.contains($0.id) }
         case .category(let category): items.filter { category.types.contains($0.type) }
         case .tag(let tag): items.filter { $0.tags.contains(tag) }
         }
@@ -250,6 +261,27 @@ public final class ItemsModel {
         guard let selection else { return [:] }
         let result = try engine.run("item.reveal", input: RevealInput(id: selection, field: field))
         return try decoder.decode(RevealOutput.self, from: result.output).values
+    }
+}
+
+// 일회용 코드와 복구 코드. 클래스 본문 길이 제한 때문에 나눈다.
+extension ItemsModel {
+    func oneTimeCode() -> OneTimeCode? {
+        guard let selection else { return nil }
+        return try? decoder.decode(OneTimeCode.self, from: engine.run("item.otp-code", input: IdInput(id: selection)).output)
+    }
+
+    func copyOneTimeCode() {
+        if let code = oneTimeCode() { copier(code.code, true) }
+    }
+
+    func recoveryCodes(_ field: ItemDetail.Field) -> [RecoveryCode] {
+        guard let raw = revealed[field.id], let data = raw.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([RecoveryCode].self, from: data)) ?? []
+    }
+
+    func copyRaw(_ value: String) {
+        copier(value, true)
     }
 }
 

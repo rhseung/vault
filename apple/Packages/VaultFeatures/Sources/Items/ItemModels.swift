@@ -126,3 +126,83 @@ struct ItemDraft: Equatable {
     var fields: [FieldDraft]
     var removed: [String] = []
 }
+
+public struct HealthReport: Decodable, Equatable, Sendable {
+    // 선언 순서가 심한 순서다. 한 항목에 문제가 여럿이면 앞의 것을 보인다.
+    public enum Problem: String, Decodable, CaseIterable, Sendable {
+        case breached
+        case reused
+        case weak
+        case expired
+        case recoveryCodes = "recovery-codes"
+        case expiring
+        case twoFactor = "two-factor"
+    }
+
+    public struct Issue: Decodable, Equatable, Sendable {
+        public let item: String
+        public let title: String
+        public let type: String
+        public let problem: Problem
+        public let field: String?
+        public let detail: String?
+    }
+
+    public struct Finding: Identifiable, Equatable, Sendable {
+        public let issue: Issue
+        public var id: String { issue.item }
+    }
+
+    public let issues: [Issue]
+    public let breachPrefixes: [String]
+
+    public static let empty = HealthReport(issues: [], breachPrefixes: [])
+
+    public init(issues: [Issue], breachPrefixes: [String]) {
+        self.issues = issues
+        self.breachPrefixes = breachPrefixes
+    }
+
+    private enum CodingKeys: String, CodingKey { case issues, breachPrefixes }
+
+    public var items: Set<String> { Set(issues.map(\.item)) }
+
+    public func count(_ problem: Problem) -> Int {
+        Set(issues.filter { $0.problem == problem }.map(\.item)).count
+    }
+
+    public var findings: [Finding] {
+        let order = Dictionary(uniqueKeysWithValues: Problem.allCases.enumerated().map { ($1, $0) })
+        var worst: [String: Issue] = [:]
+        for issue in issues {
+            if let current = worst[issue.item], order[current.problem, default: 0] <= order[issue.problem, default: 0] { continue }
+            worst[issue.item] = issue
+        }
+        return worst.values
+            .sorted {
+                let left = order[$0.problem, default: 0]
+                let right = order[$1.problem, default: 0]
+                return left == right ? $0.title.localizedStandardCompare($1.title) == .orderedAscending : left < right
+            }
+            .map(Finding.init)
+    }
+}
+
+struct OneTimeCode: Decodable, Equatable {
+    let code: String
+    let remainingSeconds: Double
+    let period: Double
+}
+
+struct RecoveryCode: Decodable, Equatable {
+    let code: String
+    let used: Bool
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        code = try container.decode(String.self, forKey: .code)
+        used = try container.decodeIfPresent(Bool.self, forKey: .used) ?? false
+    }
+
+    private enum CodingKeys: String, CodingKey { case code, used }
+}

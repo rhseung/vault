@@ -195,6 +195,12 @@ export const OPS = [
   },
   {
     "access": "read",
+    "id": "item.health",
+    "kind": "query",
+    "summary": "Find weak, reused and breached passwords, missing 2FA, low recovery codes and expiring items"
+  },
+  {
+    "access": "read",
     "id": "item.list",
     "kind": "query",
     "summary": "List items by type or text, without values"

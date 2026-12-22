@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { Button } from "./Button";
 import { Glyph } from "./Glyph";
-import { ListRow, Monogram } from "./List";
+import { ItemIcon, ListRow } from "./List";
 
 export type PasskeyChoice = { credential: string; title: string; username: string };
 
@@ -36,13 +36,7 @@ export function PasskeyPicker({ site, choices, onPick, onClose }: PasskeyPickerP
             key={choice.credential}
             title={choice.username === "" ? choice.title : choice.username}
             {...(choice.username === "" ? {} : { subtitle: choice.title })}
-            icon={
-              <Monogram
-                text={choice.title}
-                background="var(--color-fill)"
-                foreground="var(--color-text-secondary)"
-              />
-            }
+            icon={<ItemIcon title={choice.title} />}
             onSelect={() => onPick(choice.credential)}
           />
         ))}
