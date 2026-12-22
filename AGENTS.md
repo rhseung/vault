@@ -99,7 +99,7 @@ assets/                         로고 원본
 
 의존성은 안쪽으로만 간다. 거꾸로 쓰면 빌드가 깨지도록 Cargo·SPM 타깃 의존성으로 막는다.
 
-- Rust: cli, daemon, native-host → core. wasm, cli → autofill → core(비밀번호 생성기는 autofill에 있다). cli → import → core. core 안에서는 영역 → registry → model, crypto.
+- Rust: cli, daemon, native-host → core. wasm, cli → autofill → core(비밀번호 생성기는 autofill에 있다). cli, ffi → import → core(맥 앱이 다른 관리자의 내보내기 파일을 읽는다). core 안에서는 영역 → registry → model, crypto.
 - Swift: Apps → VaultFeatures → VaultUI, VaultKit → ffi → core. 기능 폴더끼리는 서로 import하지 않는다.
 - 확장: entrypoints → features → platform, ui, generated. 기능 폴더끼리는 서로 import하지 않는다.
 

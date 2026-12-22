@@ -34,6 +34,7 @@ public struct PhoneRoot: View {
                 try? session.engine.lock()
             } else {
                 model.reload()
+                PhoneWidgetCodes.update(from: model)
             }
         }
         .onChange(of: phase) { _, phase in
@@ -143,7 +144,7 @@ struct PhoneTabs: View {
                 NavigationStack { PhoneCodes(model: model) }
             }
             Tab("설정", systemImage: "gearshape", value: PhoneTab.settings) {
-                NavigationStack { PhoneSettings(lock: session.lock) }
+                NavigationStack { PhoneSettings(model: model, lock: session.lock) }
             }
             Tab(value: PhoneTab.search, role: .search) {
                 NavigationStack { PhoneSearch(model: model) }
