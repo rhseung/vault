@@ -62,16 +62,14 @@ struct ItemListColumn: View {
     let staticRendering: Bool
 
     var body: some View {
-        Group {
-            if staticRendering {
-                VStack(spacing: 0) {
-                    rows
-                    Spacer(minLength: 0)
-                }
-            } else {
-                ScrollView {
-                    rows.padding(.bottom, Tokens.Space.listPadding)
-                }
+        PaneScroll(scrolls: !staticRendering) {
+            rows.padding(.bottom, Tokens.Space.listPadding)
+        }
+        .overlay {
+            if model.items.isEmpty {
+                Text(model.query.isEmpty ? "항목 없음" : "결과 없음")
+                    .tokenFont(Tokens.Fonts.body)
+                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
             }
         }
         .padding(.horizontal, Tokens.Space.listPadding)

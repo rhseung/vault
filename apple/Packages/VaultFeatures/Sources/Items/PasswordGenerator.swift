@@ -2,52 +2,113 @@ import SwiftUI
 import VaultKit
 import VaultUI
 
-struct PasswordGeneratorOptions: Equatable {
-    enum Style: String, CaseIterable, Identifiable {
-        case strong, alphanumeric, words
+struct PasswordGeneratorOptions: Equatable, Codable {
+    enum Style: String, CaseIterable, Identifiable, Codable {
+        case random, words, pin
 
         var id: String { rawValue }
 
         var title: String {
             switch self {
-            case .strong: "강력"
-            case .alphanumeric: "영문과 숫자"
+            case .random: "무작위"
             case .words: "단어"
+            case .pin: "PIN"
+            }
+        }
+
+        var range: ClosedRange<Double> {
+            switch self {
+            case .random: 8...64
+            case .words: 3...10
+            case .pin: 4...12
             }
         }
     }
 
-    var style = Style.strong
-    var length = 20.0
+    static let storageKey = "passwordGenerator"
 
-    // 길이와 문자 종류는 passwordrules 문법으로 넘겨 가입 폼과 같은 생성기를 쓴다.
-    var rules: String? {
-        let length = Int(length)
+    var style = Style.random
+    var length = 20.0
+    var words = 4.0
+    var pinLength = 6.0
+    var digits = true
+    var symbols = true
+    var avoidAmbiguous = false
+
+    static func stored(_ defaults: UserDefaults = .standard) -> Self {
+        defaults.data(forKey: storageKey).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
+    }
+
+    func store(_ defaults: UserDefaults = .standard) {
+        defaults.set(try? JSONEncoder().encode(self), forKey: Self.storageKey)
+    }
+
+    var count: Double {
+        get {
+            switch style {
+            case .random: length
+            case .words: words
+            case .pin: pinLength
+            }
+        }
+        set {
+            switch style {
+            case .random: length = newValue
+            case .words: words = newValue
+            case .pin: pinLength = newValue
+            }
+        }
+    }
+
+    var unit: String {
         switch style {
-        case .strong:
-            return "minlength: \(length); maxlength: \(length); required: lower; required: upper; required: digit; required: special;"
-        case .alphanumeric:
-            return "minlength: \(length); maxlength: \(length); required: lower; required: upper; required: digit;"
-        case .words:
-            return nil
+        case .random: "\(Int(length))자"
+        case .words: "\(Int(words))단어"
+        case .pin: "\(Int(pinLength))자리"
+        }
+    }
+
+    var passwordStyle: PasswordStyle {
+        switch style {
+        case .random: .random(length: Int(length), digits: digits, symbols: symbols, avoidAmbiguous: avoidAmbiguous)
+        case .words: .words(Int(words))
+        case .pin: .pin(Int(pinLength))
         }
     }
 
     func generate() -> String? {
-        let made = try? PasswordSuggestions.make(host: nil, rules: rules, confirmRules: nil, quirks: nil)
-        let wanted: SuggestedPassword.Kind = style == .words ? .passphrase : .strong
-        return made?.first { $0.kind == wanted }?.value
+        try? PasswordSuggestions.generate(passwordStyle)
+    }
+}
+
+// 만든 값은 메모리에만 두고 잠글 때 지운다.
+@MainActor
+enum GeneratedHistory {
+    static let limit = 10
+    private(set) static var values: [String] = []
+
+    static func add(_ value: String) {
+        guard !value.isEmpty else { return }
+        values.removeAll { $0 == value }
+        values.insert(value, at: 0)
+        values = Array(values.prefix(limit))
+    }
+
+    static func clear() {
+        values = []
     }
 }
 
 struct PasswordGeneratorPanel: View {
     let use: (String) -> Void
-    @State private var options = PasswordGeneratorOptions()
+    @State private var options: PasswordGeneratorOptions
     @State private var value: String
 
     init(initial: String? = nil, use: @escaping (String) -> Void) {
         self.use = use
-        _value = State(initialValue: initial ?? PasswordGeneratorOptions().generate() ?? "")
+        let options = PasswordGeneratorOptions.stored()
+        _options = State(initialValue: options)
+        _value = State(initialValue: initial ?? options.generate() ?? "")
     }
 
     var body: some View {
@@ -56,7 +117,7 @@ struct PasswordGeneratorPanel: View {
                 .tokenFont(Tokens.Fonts.bodyStrong)
                 .monospacedDigit()
                 .textSelection(.enabled)
-                .lineLimit(2)
+                .lineLimit(3)
                 .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
             HStack(spacing: Tokens.Space.grid) {
                 ForEach(PasswordGeneratorOptions.Style.allCases) { style in
@@ -64,26 +125,55 @@ struct PasswordGeneratorPanel: View {
                         .buttonStyle(.capsule(options.style == style ? .plain : .secondary))
                 }
             }
-            if options.style != .words {
-                HStack(spacing: Tokens.Space.grid * 2) {
-                    Slider(value: $options.length, in: 8...64, step: 1)
-                    Text("\(Int(options.length))자")
-                        .monospacedDigit()
-                        .frame(width: 36, alignment: .trailing)
+            HStack(spacing: Tokens.Space.grid * 2) {
+                Slider(value: $options.count, in: options.style.range, step: 1)
+                Text(options.unit)
+                    .monospacedDigit()
+                    .frame(width: 48, alignment: .trailing)
+            }
+            if options.style == .random {
+                VStack(alignment: .leading, spacing: Tokens.Space.grid * 2) {
+                    Toggle("숫자", isOn: $options.digits)
+                    Toggle("기호", isOn: $options.symbols)
+                    Toggle("헷갈리는 문자 빼기", isOn: $options.avoidAmbiguous)
                 }
+                .toggleStyle(.vaultCheckbox)
             }
             HStack(spacing: Tokens.Space.grid * 2) {
                 Button("다시 만들기", action: regenerate)
                     .buttonStyle(.capsule())
+                historyMenu
                 Spacer()
-                Button("넣기") { use(value) }
-                    .buttonStyle(.capsule(.primary))
-                    .disabled(value.isEmpty)
+                Button("넣기") {
+                    GeneratedHistory.add(value)
+                    use(value)
+                }
+                .buttonStyle(.capsule(.primary))
+                .disabled(value.isEmpty)
             }
         }
         .padding(Tokens.Space.grid * 3)
         .frame(width: 320)
-        .onChange(of: options) { regenerate() }
+        .onChange(of: options) {
+            options.store()
+            regenerate()
+        }
+    }
+
+    @ViewBuilder private var historyMenu: some View {
+        if !GeneratedHistory.values.isEmpty {
+            Menu {
+                ForEach(GeneratedHistory.values, id: \.self) { old in
+                    Button(old) { value = old }
+                }
+            } label: {
+                Image(systemName: "clock.arrow.circlepath")
+                    .accessibilityLabel("최근 만든 비밀번호")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.icon)
+            .fixedSize()
+        }
     }
 
     private func regenerate() {

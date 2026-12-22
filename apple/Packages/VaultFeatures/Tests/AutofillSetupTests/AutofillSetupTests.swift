@@ -53,6 +53,40 @@ private let workingHelper = HelperStatus(
 }
 
 @MainActor
+@Test func changesHelperShortcutsThroughTheDaemon() throws {
+    let recorder = Recorder()
+    var stored: JSONValue = .object([:])
+    let setup = AutofillSetupModel(
+        os: "27.3",
+        send: { recorder.sent.append($0) },
+        open: { _ in },
+        call: { op, input in
+            switch op {
+            case "daemon.shortcuts": return stored
+            case "daemon.shortcuts.set":
+                if case .object(let new) = input, case .object(var old) = stored {
+                    old.merge(new) { $1 }
+                    stored = .object(old)
+                }
+                return stored
+            default: return .object([:])
+            }
+        }
+    )
+    setup.refresh()
+    #expect(setup.shortcuts[.fill]?.title == "⌘\\")
+    #expect(setup.shortcuts[.palette]?.title == "⌥⌘\\")
+    let space = HelperShortcut(key: 49, modifiers: HelperShortcut.command | HelperShortcut.shift, label: " ")
+    setup.setShortcut(.palette, to: space)
+    setup.setShortcut(.fill, to: nil)
+    #expect(recorder.sent == [.shortcuts, .shortcuts])
+    setup.refresh()
+    #expect(setup.shortcuts[.palette] == space)
+    #expect(setup.shortcuts[.fill] == nil)
+    #expect(!HelperShortcut(key: 0, modifiers: HelperShortcut.shift, label: "a").usable)
+}
+
+@MainActor
 @Test func aStoppedHelperShowsNothingToFix() {
     let setup = model(.object(["running": .bool(false)]))
     setup.refresh()

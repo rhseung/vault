@@ -24,3 +24,22 @@ public enum PasswordSuggestions {
         }
     }
 }
+
+public enum PasswordStyle: Equatable, Sendable {
+    case random(length: Int, digits: Bool, symbols: Bool, avoidAmbiguous: Bool)
+    case words(Int)
+    case pin(Int)
+}
+
+extension PasswordSuggestions {
+    public static func generate(_ style: PasswordStyle) throws -> String {
+        let core: GeneratorStyle =
+            switch style {
+            case .random(let length, let digits, let symbols, let avoidAmbiguous):
+                .random(length: UInt32(clamping: length), digits: digits, symbols: symbols, avoidAmbiguous: avoidAmbiguous)
+            case .words(let count): .words(count: UInt32(clamping: count))
+            case .pin(let length): .pin(length: UInt32(clamping: length))
+            }
+        return try generatePassword(style: core)
+    }
+}

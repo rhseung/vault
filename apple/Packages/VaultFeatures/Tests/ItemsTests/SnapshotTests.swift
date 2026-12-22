@@ -215,4 +215,14 @@ private func prefetchedIcons(_ hosts: [String]) async -> SiteIconLoader {
         ImportReviewSheet(model: model, review: review, staticRendering: true) {}
     }
 }
+
+@MainActor
+@Test func writesGeneratorSnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try writeView("mac-generator", to: folder) {
+        PasswordGeneratorPanel(initial: "Fake-Pass-Word-0000") { _ in }
+    }
+}
 #endif

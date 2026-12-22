@@ -57,28 +57,33 @@ public struct TextPickerView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
             header
-            if let opened {
-                fields(of: opened)
-            } else if !shown.isEmpty {
-                ListSurface {
-                    ForEach(shown) { item in
-                        Button {
-                            opened = item
-                        } label: {
-                            ListRow(item.title) {
-                                ItemIcon(type: item.type, title: item.title, color: item.color)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+            PaneScroll(scrolls: !staticRendering) {
+                if let opened {
+                    fields(of: opened)
+                } else {
+                    list
                 }
             }
-            Spacer(minLength: 0)
         }
         .padding(Tokens.Space.sectionGap)
         .frame(minWidth: 320, minHeight: 280)
         .background(.token(Tokens.Colors.background))
+    }
+
+    private var list: some View {
+        ListSurface {
+            ForEach(shown) { item in
+                Button {
+                    opened = item
+                } label: {
+                    ListRow(item.title) {
+                        ItemIcon(type: item.type, title: item.title, color: item.color)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private var header: some View {
@@ -93,6 +98,7 @@ public struct TextPickerView: View {
                 Text(opened.title)
                     .tokenFont(Tokens.Fonts.bodyStrong)
                     .foregroundStyle(.token(Tokens.Colors.text))
+                    .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 VaultGlyph()

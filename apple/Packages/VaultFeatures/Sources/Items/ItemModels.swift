@@ -42,6 +42,18 @@ public struct ItemDetail: Decodable, Equatable, Sendable {
         public var text: String {
             display.isEmpty ? value ?? "" : display.joined(separator: ", ")
         }
+
+        var shown: String {
+            guard id == "security" else { return text }
+            return switch text {
+            case "unsecured": "열림"
+            case "wep": "WEP"
+            case "wpa-personal": "WPA"
+            case "wpa2-personal": "WPA2"
+            case "wpa3-personal": "WPA3"
+            default: text
+            }
+        }
     }
 
     public let id: String
