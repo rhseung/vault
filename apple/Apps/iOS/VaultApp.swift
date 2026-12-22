@@ -49,14 +49,7 @@ final class PhoneServices {
             ?? URL.applicationSupportDirectory.appendingPathComponent("Vault", isDirectory: true)
         let container = CKContainer(identifier: CloudKitSchema.container)
         let box = syncBox
-        let items = ItemsModel(
-            engine: engine,
-            record: { effects in
-                Task { @MainActor in await box.sync?.record(effects: effects) }
-            },
-            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
-            breaches: BreachRanges()
-        )
+        let items = Self.makeItems(engine: engine, box: box)
         model = items
         approvals = RemoteApprovalsModel(responder: PhoneApprovalResponder(engine: engine))
         let sharedBox = PhoneSharedBox()
@@ -67,7 +60,7 @@ final class PhoneServices {
             bundles: KeyBundleFile(directory: directory),
             cloud: KeyBundleCloud(container: container),
             onUnlock: { engine in
-                guard box.sync == nil else { return }
+                guard box.sync == nil else { return await Self.resume(box.sync, items: items, shared: sharedBox.shared) }
                 let started = try? VaultSync(
                     engine: engine,
                     cache: RecordCache(directory: directory.appendingPathComponent("Records", isDirectory: true)),
@@ -78,6 +71,7 @@ final class PhoneServices {
                 items.personalFiles = started
                 await started?.start()
                 await started?.loadCache()
+                items.sweepTrash(syncing: started)
                 await PhoneDevice.register(engine: engine, sync: started)
                 await sharedBox.shared?.discover()
             }
@@ -93,6 +87,25 @@ final class PhoneServices {
         sharedBox.shared = shared
         PhoneSceneDelegate.shared = shared
         Self.bindVaults(shared: shared, items: model)
+    }
+
+    // 잠그면 코어의 항목이 비므로 다시 풀 때마다 캐시를 넣고, 금고마다 동기화한 뒤 휴지통을 비운다.
+    private static func resume(_ sync: VaultSync?, items: ItemsModel, shared: SharedVaults?) async {
+        await sync?.loadCache()
+        items.sweepTrash(syncing: sync)
+        // 잠금 해제는 여기서 끝나야 잠금 화면이 걷힌다. 공유 금고 동기화는 기다리지 않는다.
+        Task { await shared?.sweepTrash() }
+    }
+
+    private static func makeItems(engine: VaultEngine, box: PhoneSyncBox) -> ItemsModel {
+        ItemsModel(
+            engine: engine,
+            record: { effects in
+                Task { @MainActor in await box.sync?.record(effects: effects) }
+            },
+            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
+            breaches: BreachRanges()
+        )
     }
 
     // 열린 공유 금고를 목록 화면의 금고 고르기에 넣는다.

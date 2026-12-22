@@ -44,6 +44,18 @@ public struct ItemDetail: Decodable, Equatable, Sendable {
         public var text: String {
             display.isEmpty ? value ?? "" : display.joined(separator: ", ")
         }
+
+        var shown: String {
+            guard id == "security" else { return text }
+            return switch text {
+            case "unsecured": "열림"
+            case "wep": "WEP"
+            case "wpa-personal": "WPA"
+            case "wpa2-personal": "WPA2"
+            case "wpa3-personal": "WPA3"
+            default: text
+            }
+        }
     }
 
     public let id: String
@@ -236,6 +248,7 @@ struct ItemDraft: Equatable {
     var removed: [String] = []
     var removedSections: [String] = []
     var originalLayout: [String] = []
+    var isNew = false
 
     // 섹션 순서와 섹션마다의 칸 순서. 바뀌었을 때만 저장에서 다시 늘어놓는다.
     var layout: [String] {

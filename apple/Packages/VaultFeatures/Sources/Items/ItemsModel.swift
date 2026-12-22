@@ -99,9 +99,15 @@ public final class ItemsModel {
             atRiskCount = health.findings.count
             trashCount = trashed.count
             archiveCount = archived.count
-            tags = Array(Set(active.flatMap(\.tags))).sorted()
+            tags = Set(active.flatMap(\.tags)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
-            items = sorted(filtered(filter == .trash ? trashed : filter == .archive ? archived : active))
+            // 검색어는 목록에만 건다. 위에서 걸면 찾는 동안 사이드바의 개수와 태그까지 사라진다.
+            let text = query.trimmingCharacters(in: .whitespaces)
+            var shown = filter == .trash ? trashed : filter == .archive ? archived : active
+            if !text.isEmpty {
+                shown = try list(query: text, trashed: filter == .trash, archived: filter == .archive)
+            }
+            items = sorted(filtered(shown))
             failure = nil
         } catch {
             failure = "\(error)"
@@ -117,6 +123,7 @@ public final class ItemsModel {
     }
 
     public func lockDown() {
+        GeneratedHistory.clear()
         Self.removeOpenedFiles()
         revealed = [:]
         breachRanges = [:]
@@ -171,6 +178,7 @@ public final class ItemsModel {
             filter = .all
             selection = id
             beginEditing()
+            draft?.isNew = true
         }
     }
 
@@ -218,10 +226,8 @@ public final class ItemsModel {
         record(try engine.run(op, input: IdInput(id: id)).effects)
     }
 
-    private func list(trashed: Bool, archived: Bool = false) throws -> [ItemSummary] {
-        let text = query.trimmingCharacters(in: .whitespaces)
-        let input = ListInput(query: text.isEmpty ? nil : text, trashed: trashed, archived: archived)
-        let result = try engine.run("item.list", input: input)
+    private func list(query: String? = nil, trashed: Bool, archived: Bool = false) throws -> [ItemSummary] {
+        let result = try engine.run("item.list", input: ListInput(query: query, trashed: trashed, archived: archived))
         return try decoder.decode(ListOutput.self, from: result.output).items
     }
 

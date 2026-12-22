@@ -24,6 +24,13 @@ import VaultUI
     model.filter = .category(.wifi)
     model.selection = model.items.first { $0.title == "GIST-5G" }?.id
     try write(model, scene: "mac-wifi", icons: icons, to: folder)
+    model.filter = .all
+    model.selection = model.items.first { $0.title == "AWS" }?.id
+    model.trash()
+    model.filter = .trash
+    try write(model, scene: "mac-trash", icons: icons, to: folder)
+    model.restore()
+    model.filter = .all
     let saved = [
         SavedWiFi(ssid: "GIST-5G", security: "wpa3"),
         SavedWiFi(ssid: "Home", security: "wpa2"),
@@ -206,6 +213,16 @@ private func prefetchedIcons(_ hosts: [String]) async -> SiteIconLoader {
     let review = try #require(model.importReview)
     try writeView("mac-import-review", to: folder) {
         ImportReviewSheet(model: model, review: review, staticRendering: true) {}
+    }
+}
+
+@MainActor
+@Test func writesGeneratorSnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try writeView("mac-generator", to: folder) {
+        PasswordGeneratorPanel(initial: "Fake-Pass-Word-0000") { _ in }
     }
 }
 #endif

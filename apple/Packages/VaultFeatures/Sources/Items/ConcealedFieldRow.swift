@@ -1,7 +1,7 @@
 import SwiftUI
-import VaultKit
 import VaultUI
 
+// 숨긴 값은 보기를 누를 때만 코어에서 꺼낸다. CopyFieldRow는 값을 미리 받아야 해서 따로 둔다.
 struct ConcealedFieldRow: View {
     let label: String
     let value: String?
@@ -13,6 +13,7 @@ struct ConcealedFieldRow: View {
     var body: some View {
         FieldRow(copied ? "복사됨" : label, highlighted: copied) {
             Text(value ?? String(repeating: "•", count: 10))
+                .lineLimit(value == nil ? 1 : nil)
         } actions: {
             if let value {
                 Button {

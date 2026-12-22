@@ -17,7 +17,7 @@ struct PickedItemsView: View {
             Text("\(picked.count)개 항목")
                 .tokenFont(Tokens.Fonts.itemTitle)
                 .foregroundStyle(.token(Tokens.Colors.text))
-            HStack(spacing: Tokens.Space.grid * 2) {
+            FlowRow(spacing: Tokens.Space.grid * 2, centered: true) {
                 if model.filter == .trash {
                     Button("복원") { model.restorePicked() }
                         .buttonStyle(.capsule())

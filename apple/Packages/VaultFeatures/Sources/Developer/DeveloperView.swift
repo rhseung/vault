@@ -15,19 +15,13 @@ public struct DeveloperView: View {
     }
 
     public var body: some View {
-        Group {
-            if staticRendering {
-                content
-            } else {
-                ScrollView { content }
+        PaneScroll(scrolls: !staticRendering) { content }
+            .frame(minWidth: 460, minHeight: 420, alignment: .top)
+            .background(.token(Tokens.Colors.background))
+            .task {
+                guard !staticRendering else { return }
+                model.refresh()
             }
-        }
-        .frame(minWidth: 460, minHeight: 420, alignment: .top)
-        .background(.token(Tokens.Colors.background))
-        .task {
-            guard !staticRendering else { return }
-            model.refresh()
-        }
     }
 
     @ViewBuilder private var content: some View {

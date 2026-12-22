@@ -12,12 +12,14 @@ struct ItemListToolbar: View {
         HStack(spacing: Tokens.Space.grid * 2) {
             searchField
             if staticRendering {
-                Image(systemName: "plus")
+                Image(systemName: model.filter == .trash ? "trash.slash" : "plus")
                     .font(.system(size: 15))
                     .foregroundStyle(.token(Tokens.Colors.text))
                     .frame(width: ToolbarMetrics.button)
                     .toolbarGroup()
                     .accessibilityHidden(true)
+            } else if model.filter == .trash {
+                EmptyTrashButton(model: model)
             } else {
                 NewItemMenu(model: model)
             }
@@ -60,16 +62,14 @@ struct ItemListColumn: View {
     let staticRendering: Bool
 
     var body: some View {
-        Group {
-            if staticRendering {
-                VStack(spacing: 0) {
-                    rows
-                    Spacer(minLength: 0)
-                }
-            } else {
-                ScrollView {
-                    rows.padding(.bottom, Tokens.Space.listPadding)
-                }
+        PaneScroll(scrolls: !staticRendering) {
+            rows.padding(.bottom, Tokens.Space.listPadding)
+        }
+        .overlay {
+            if model.items.isEmpty {
+                Text(model.query.isEmpty ? "항목 없음" : "결과 없음")
+                    .tokenFont(Tokens.Fonts.body)
+                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
             }
         }
         .padding(.horizontal, Tokens.Space.listPadding)
@@ -114,6 +114,28 @@ struct ItemListColumn: View {
         } else {
             model.selection = id
             model.picked = []
+        }
+    }
+}
+
+struct EmptyTrashButton: View {
+    let model: ItemsModel
+    @State private var confirming = false
+
+    var body: some View {
+        Button {
+            confirming = true
+        } label: {
+            Image(systemName: "trash.slash")
+                .accessibilityLabel("휴지통 비우기")
+        }
+        .buttonStyle(.toolbar)
+        .fixedSize()
+        .toolbarGroup()
+        .disabled(model.trashCount == 0)
+        .help("휴지통 비우기")
+        .confirmationDialog("휴지통의 항목 \(model.trashCount)개를 영구 삭제할까요?", isPresented: $confirming) {
+            Button("휴지통 비우기", role: .destructive) { model.emptyTrash() }
         }
     }
 }

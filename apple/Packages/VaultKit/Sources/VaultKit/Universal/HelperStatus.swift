@@ -62,6 +62,7 @@ public enum HelperRequest: String, CaseIterable, Sendable {
     case resetAccessibility = "me.rhseung.vault.helper.reset-accessibility"
     case askTerminal = "me.rhseung.vault.helper.ask-terminal"
     case report = "me.rhseung.vault.helper.report"
+    case shortcuts = "me.rhseung.vault.helper.shortcuts"
 
     public var name: Notification.Name { Notification.Name(rawValue) }
 }
