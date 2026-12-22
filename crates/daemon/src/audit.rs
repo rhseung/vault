@@ -139,7 +139,8 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
         | "daemon.proxy.stop"
         | "daemon.remote-records"
         | "daemon.helper"
-        | "daemon.helper.report" => return None,
+        | "daemon.helper.report"
+        | "daemon.agents" => return None,
         "daemon.use" | "daemon.proxy.start" => {
             copy(&mut detail, input, &["project", "command", "mode"]);
             if op == "daemon.proxy.start" {
