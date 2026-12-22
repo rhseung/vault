@@ -48,7 +48,7 @@ public struct ListRow<Icon: View, Trailing: View>: View {
                 Text(title)
                     .tokenFont(Tokens.Fonts.bodyStrong)
                     .foregroundStyle(.token(Tokens.Colors.text))
-                if let subtitle, !subtitle.isEmpty {
+                if let subtitle, !subtitle.isEmpty, subtitle != title {
                     Text(subtitle)
                         .tokenFont(Tokens.Fonts.secondary)
                         .foregroundStyle(.token(Tokens.Colors.textSecondary))

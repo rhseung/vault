@@ -205,7 +205,7 @@ struct DetailFieldRow: View {
                 let shown = model.revealed[field.id]
                 ConcealedFieldRow(label: field.label, value: shown, copy: { model.copy(field) }, toggle: { model.toggleReveal(field) })
             } else {
-                CopyFieldRow(field.label, value: field.text, multiline: Self.wrapping.contains(field.kind)) { model.copy(field) }
+                CopyFieldRow(field.label, value: field.shown, multiline: Self.wrapping.contains(field.kind)) { model.copy(field) }
             }
         }
     }
