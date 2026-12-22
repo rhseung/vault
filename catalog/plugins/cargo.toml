@@ -1,0 +1,8 @@
+id = "cargo"
+name = "Cargo"
+executable = "cargo"
+type = "api-token"
+
+[[env]]
+name = "CARGO_REGISTRY_TOKEN"
+field = "token"

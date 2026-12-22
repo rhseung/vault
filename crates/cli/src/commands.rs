@@ -35,6 +35,7 @@ pub fn command() -> Command {
         .subcommand(grant_command())
         .subcommand(proxy_command())
         .subcommand(ssh_command())
+        .subcommand(plugin_command())
         .subcommand(login_command())
         .subcommand(browser_command())
         .subcommand(
@@ -559,6 +560,43 @@ fn ssh_command() -> Command {
                         .help("Only this repository instead of the global Git config")
                         .action(ArgAction::SetTrue),
                 ),
+        )
+}
+
+fn plugin_command() -> Command {
+    Command::new("plugin")
+        .about("Give CLI tools like gh and aws their tokens from Vault")
+        .subcommand_required(true)
+        .subcommand(Command::new("list").about("List shell plugins and which are set up"))
+        .subcommand(
+            Command::new("add")
+                .about("Set up a plugin; `vault activate` then wraps the tool")
+                .arg(Arg::new("plugin").required(true).value_name("PLUGIN"))
+                .arg(
+                    Arg::new("item")
+                        .long("item")
+                        .required(true)
+                        .value_name("vault://VAULT/ITEM")
+                        .help("The item that holds the tool's credentials"),
+                )
+                .arg(
+                    Arg::new("env")
+                        .long("env")
+                        .value_name("NAME=REF")
+                        .action(ArgAction::Append)
+                        .help("Take one value from another field or item"),
+                ),
+        )
+        .subcommand(
+            Command::new("remove")
+                .about("Stop wrapping a tool")
+                .arg(Arg::new("plugin").required(true).value_name("PLUGIN")),
+        )
+        .subcommand(
+            Command::new("run")
+                .about("Run a tool with its credentials from Vault")
+                .arg(Arg::new("plugin").required(true).value_name("PLUGIN"))
+                .arg(Arg::new("command").num_args(0..).last(true).value_name("ARGS")),
         )
 }
 

@@ -1,0 +1,8 @@
+id = "ngrok"
+name = "ngrok"
+executable = "ngrok"
+type = "api-token"
+
+[[env]]
+name = "NGROK_AUTHTOKEN"
+field = "token"

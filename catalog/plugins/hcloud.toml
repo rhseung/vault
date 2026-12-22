@@ -1,0 +1,8 @@
+id = "hcloud"
+name = "Hetzner Cloud CLI"
+executable = "hcloud"
+type = "api-token"
+
+[[env]]
+name = "HCLOUD_TOKEN"
+field = "token"

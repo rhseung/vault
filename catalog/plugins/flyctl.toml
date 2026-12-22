@@ -1,0 +1,8 @@
+id = "flyctl"
+name = "Fly.io"
+executable = "flyctl"
+type = "api-token"
+
+[[env]]
+name = "FLY_API_TOKEN"
+field = "token"

@@ -1,0 +1,8 @@
+id = "supabase"
+name = "Supabase CLI"
+executable = "supabase"
+type = "api-token"
+
+[[env]]
+name = "SUPABASE_ACCESS_TOKEN"
+field = "token"

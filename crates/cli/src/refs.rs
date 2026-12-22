@@ -141,6 +141,7 @@ pub fn prepare(
     caller: Caller,
     command_line: &[String],
     profile: Option<&str>,
+    extra: &BTreeMap<String, String>,
 ) -> Result<Prepared, Failure> {
     let mut prepared = Prepared::default();
     let mut entries: Vec<Value> = Vec::new();
@@ -177,6 +178,10 @@ pub fn prepare(
         }
     }
     for (name, reference) in std::env::vars().filter(|(_, value)| template::is_reference(value)) {
+        entries.retain(|e| e["name"] != name.as_str());
+        entries.push(json!({ "name": name, "ref": reference, "policy": "exec" }));
+    }
+    for (name, reference) in extra {
         entries.retain(|e| e["name"] != name.as_str());
         entries.push(json!({ "name": name, "ref": reference, "policy": "exec" }));
     }
@@ -246,28 +251,109 @@ fn prepare_locally(
 }
 
 pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result<ExitCode, Failure> {
+    run_with(command_line, mask, profile, &Extra::default())
+}
+
+// 셸 플러그인이 vault.toml 말고 더 넘기는 값. 파일은 값을 채운 임시 파일을 만들고 그 경로를 환경 변수로 준다.
+#[derive(Debug, Default)]
+pub struct Extra {
+    pub env: BTreeMap<String, String>,
+    pub files: Vec<ExtraFile>,
+}
+
+#[derive(Debug)]
+pub struct ExtraFile {
+    pub env: String,
+    pub reference: String,
+    pub base: Option<std::path::PathBuf>,
+    pub template: String,
+}
+
+const FILE_SLOT: &str = "__VAULT_PLUGIN_FILE_";
+
+pub fn run_with(
+    command_line: &[String],
+    mask: bool,
+    profile: Option<&str>,
+    extra: &Extra,
+) -> Result<ExitCode, Failure> {
     let Some((program, args)) = command_line.split_first() else {
         return Err(Failure::Usage("vault run -- <command>".into()));
     };
     let caller = client::caller();
     // 에이전트는 가리기를 끌 수 없다.
     let mask = mask || matches!(caller, Caller::Agent { .. });
-    let prepared = match Socket::from_env().and_then(|socket| socket.ping().map(|()| socket)) {
-        Ok(mut socket) => prepare(&mut socket, caller, command_line, profile)?,
-        Err(_) => match sealed::local_identities()? {
+    let mut refs = extra.env.clone();
+    for (index, file) in extra.files.iter().enumerate() {
+        refs.insert(format!("{FILE_SLOT}{index}"), file.reference.clone());
+    }
+    let mut prepared = match Socket::from_env().and_then(|socket| socket.ping().map(|()| socket)) {
+        Ok(mut socket) => prepare(&mut socket, caller, command_line, profile, &refs)?,
+        Err(_) if refs.is_empty() => match sealed::local_identities()? {
             Some(identities) => prepare_locally(&identities, profile)?,
             None => return Err(Failure::Daemon),
         },
+        Err(_) => return Err(Failure::Daemon),
     };
-    let mut command = Command::new(program);
-    command.args(args);
-    prepared.apply(&mut command);
     let masker = Arc::new(if mask {
         prepared.masker()
     } else {
         Masker::default()
     });
+    let mut command = Command::new(program);
+    command.args(args);
+    let mut temporary = Vec::new();
+    for (index, file) in extra.files.iter().enumerate() {
+        let Some(value) = prepared.secrets.remove(&format!("{FILE_SLOT}{index}")) else {
+            continue;
+        };
+        let path = write_temporary(file, &value)?;
+        command.env(&file.env, &path);
+        temporary.push(path);
+    }
+    prepared.apply(&mut command);
     drop(prepared);
+    let code = spawn(command, &masker);
+    for path in temporary {
+        let _ = fs::remove_file(path);
+    }
+    code
+}
+
+// 원래 설정 파일 내용을 앞에 두고 토큰 줄을 붙인다. 주인만 읽을 수 있게 만들고 실행이 끝나면 지운다.
+fn write_temporary(file: &ExtraFile, value: &Secret) -> Result<std::path::PathBuf, Failure> {
+    let mut content = Zeroizing::new(
+        file.base
+            .as_ref()
+            .and_then(|base| fs::read_to_string(base).ok())
+            .unwrap_or_default(),
+    );
+    if !content.is_empty() && !content.ends_with('\n') {
+        content.push('\n');
+    }
+    content.push_str(&file.template.replace("{value}", value.expose()));
+    content.push('\n');
+    let dir = std::env::temp_dir();
+    for attempt in 0..16_u32 {
+        let path = dir.join(format!("vault-plugin-{}-{attempt}", std::process::id()));
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path)
+        {
+            Ok(mut handle) => {
+                handle.write_all(content.as_bytes()).map_err(Failure::Io)?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(Failure::Io(error)),
+        }
+    }
+    Err(Failure::Usage("could not create a temporary file".into()))
+}
+
+fn spawn(mut command: Command, masker: &Arc<Masker>) -> Result<ExitCode, Failure> {
     if masker.is_empty() {
         let status = command.status().map_err(Failure::Io)?;
         return Ok(exit_code(status.code()));
@@ -278,11 +364,11 @@ pub fn run(command_line: &[String], mask: bool, profile: Option<&str>) -> Result
         child
             .stdout
             .take()
-            .map(|p| relay(p, io::stdout(), Arc::clone(&masker))),
+            .map(|p| relay(p, io::stdout(), Arc::clone(masker))),
         child
             .stderr
             .take()
-            .map(|p| relay(p, io::stderr(), Arc::clone(&masker))),
+            .map(|p| relay(p, io::stderr(), Arc::clone(masker))),
     ];
     let status = child.wait().map_err(Failure::Io)?;
     for pipe in pipes.into_iter().flatten() {
@@ -309,7 +395,7 @@ pub fn capture(
     let Some((program, args)) = command_line.split_first() else {
         return Err(Failure::Usage("run needs a command".into()));
     };
-    let prepared = prepare(transport, caller, command_line, profile)?;
+    let prepared = prepare(transport, caller, command_line, profile, &BTreeMap::new())?;
     let mut command = Command::new(program);
     command.args(args).stdin(Stdio::null());
     prepared.apply(&mut command);

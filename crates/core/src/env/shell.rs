@@ -216,6 +216,16 @@ pub fn wrap_agent(shell: Shell, command: &str) -> String {
     }
 }
 
+// 플러그인을 단 도구는 셸 함수로 감싸 `vault plugin run`을 거치게 한다. 실행 파일 자체는 PATH에서 찾는다.
+pub fn wrap_plugin(shell: Shell, plugin: &str, executable: &str) -> String {
+    match shell {
+        Shell::Zsh => format!("{executable}() {{\n  command vault plugin run {plugin} -- \"$@\"\n}}\n"),
+        Shell::Fish => {
+            format!("function {executable}\n    command vault plugin run {plugin} -- $argv\nend\n")
+        }
+    }
+}
+
 pub fn deactivate(shell: Shell, loaded: &[String]) -> String {
     let mut out = String::new();
     for name in loaded

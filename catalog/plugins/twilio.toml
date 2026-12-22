@@ -1,0 +1,13 @@
+id = "twilio"
+name = "Twilio CLI"
+executable = "twilio"
+type = "api-token"
+
+[[env]]
+name = "TWILIO_ACCOUNT_SID"
+field = "account sid"
+label = { ko = "계정 SID", en = "Account SID" }
+
+[[env]]
+name = "TWILIO_AUTH_TOKEN"
+field = "token"

@@ -1,0 +1,11 @@
+id = "npm"
+name = "npm"
+executable = "npm"
+type = "api-token"
+
+# npm은 토큰을 환경 변수로 받지 않는다. 사용자 .npmrc에 토큰 줄을 붙인 임시 파일을 설정 파일로 준다.
+[[file]]
+env = "NPM_CONFIG_USERCONFIG"
+field = "token"
+base = "~/.npmrc"
+template = "//registry.npmjs.org/:_authToken={value}"

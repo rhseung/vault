@@ -1,0 +1,8 @@
+id = "netlify"
+name = "Netlify CLI"
+executable = "netlify"
+type = "api-token"
+
+[[env]]
+name = "NETLIFY_AUTH_TOKEN"
+field = "token"

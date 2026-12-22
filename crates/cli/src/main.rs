@@ -13,6 +13,7 @@ mod import;
 mod login;
 mod mcp;
 mod output;
+mod plugin;
 mod project;
 mod proxy;
 mod refs;
@@ -87,6 +88,7 @@ fn main() -> ExitCode {
         Some(("grant", sub)) => grant::command(sub).unwrap_or_else(refs::Failure::exit),
         Some(("proxy", sub)) => proxy_command(sub),
         Some(("ssh", sub)) => ssh_command(sub),
+        Some(("plugin", sub)) => plugin::command(sub).unwrap_or_else(refs::Failure::exit),
         Some(("login", sub)) => login_command(sub),
         Some(("scan", sub)) => scan_command(sub),
         Some(("status", _)) => session::status(),
