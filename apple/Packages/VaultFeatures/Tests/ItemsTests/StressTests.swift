@@ -76,6 +76,29 @@ private func window(_ model: ItemsModel) -> some View {
     #expect(tags.prefix(3) == ["태그 이름 1", "태그 이름 2", "태그 이름 3"])
 }
 
+// 태그가 넘쳐 스크롤해도 위의 카드와 아래의 휴지통은 제자리에 있어야 한다.
+@MainActor
+@Test func sidebarKeepsCardsAndTrashInPlace() throws {
+    let model = try stressModel()
+    let size = CGSize(width: Tokens.Size.sidebar, height: 480)
+    let view = VaultSidebar(model: model).background(.token(Tokens.Colors.background))
+    let top = try liveRender(view, size: size, scheme: .light, scale: 1)
+    let end = try liveRender(view, size: size, scheme: .light, scale: 1, scrolled: true)
+    let moved = try #require(changedRows(top, end), "스크롤되지 않음")
+    #expect(moved.lowerBound > 120, "카드가 움직임: \(moved.lowerBound)")
+    #expect(moved.upperBound < 480 - 32, "휴지통이 움직임: \(moved.upperBound)")
+}
+
+private func changedRows(_ first: NSBitmapImageRep, _ second: NSBitmapImageRep) -> ClosedRange<Int>? {
+    guard let left = first.bitmapData, let right = second.bitmapData, first.bytesPerRow == second.bytesPerRow else { return nil }
+    let changed = (0..<first.pixelsHigh)
+        .filter { y in
+            (0..<first.bytesPerRow).contains { abs(Int(left[y * first.bytesPerRow + $0]) - Int(right[y * first.bytesPerRow + $0])) > 6 }
+        }
+    guard let low = changed.first, let high = changed.last else { return nil }
+    return low...high
+}
+
 // 내용이 가운데로 밀리거나 옆으로 넘치면 상세 칸의 좌우 여백에 무언가 그려진다.
 @MainActor
 @Test(arguments: [Tokens.Size.windowMinWidth, Tokens.Size.windowWidth])
@@ -135,6 +158,7 @@ private func inkColumns(_ image: NSBitmapImageRep, from top: Int) -> ClosedRange
     try writeLive("stress-empty-item", size: normal, to: folder) { window(model) }
     select(longText)
     try writeLive("stress-long", size: normal, to: folder) { window(model) }
+    try writeLive("stress-long-scrolled", size: normal, to: folder, scrolled: true) { window(model) }
     try writeLive("stress-long-small", size: small, to: folder) { window(model) }
     model.beginEditing()
     try writeLive("stress-edit", size: normal, to: folder) { window(model) }

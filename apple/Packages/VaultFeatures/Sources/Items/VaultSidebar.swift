@@ -6,6 +6,7 @@ struct VaultSidebar: View {
 
     var body: some View {
         SidebarColumn {
+            cards
             // 태그와 금고가 많으면 휴지통이 창 밖으로 밀리므로 넘칠 때만 스크롤한다.
             ViewThatFits(in: .vertical) {
                 sections
@@ -20,18 +21,21 @@ struct VaultSidebar: View {
         }
     }
 
+    private var cards: some View {
+        Grid(horizontalSpacing: Tokens.Size.panelInset, verticalSpacing: Tokens.Size.panelInset) {
+            GridRow {
+                card("모든 항목", systemImage: "square.grid.2x2.fill", tint: "#1F8A6B", count: model.allCount, filter: .all)
+                card("즐겨찾기", systemImage: "star.fill", tint: "#F2A516", count: model.favoriteCount, filter: .favorites)
+            }
+            GridRow {
+                card("2단계 인증", systemImage: "checkmark.shield.fill", tint: "#2F7BEF", count: model.twoFactorCount, filter: .twoFactor)
+                card("보안 점검", systemImage: "shield.fill", tint: "#E5484D", count: model.atRiskCount, filter: .atRisk)
+            }
+        }
+    }
+
     private var sections: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Grid(horizontalSpacing: Tokens.Size.panelInset, verticalSpacing: Tokens.Size.panelInset) {
-                GridRow {
-                    card("모든 항목", systemImage: "square.grid.2x2.fill", tint: "#1F8A6B", count: model.allCount, filter: .all)
-                    card("즐겨찾기", systemImage: "star.fill", tint: "#F2A516", count: model.favoriteCount, filter: .favorites)
-                }
-                GridRow {
-                    card("2단계 인증", systemImage: "checkmark.shield.fill", tint: "#2F7BEF", count: model.twoFactorCount, filter: .twoFactor)
-                    card("보안 점검", systemImage: "shield.fill", tint: "#E5484D", count: model.atRiskCount, filter: .atRisk)
-                }
-            }
             if !model.vaults.isEmpty {
                 SidebarSection("금고")
                 vaultRow("개인", systemImage: "person.fill", id: nil)
