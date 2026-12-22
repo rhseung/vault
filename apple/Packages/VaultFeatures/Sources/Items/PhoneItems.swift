@@ -30,6 +30,7 @@ enum PhoneChip: CaseIterable {
 
 struct PhoneItemList: View {
     @Bindable var model: ItemsModel
+    @State private var scanning = false
 
     var body: some View {
         ScrollView {
@@ -55,6 +56,17 @@ struct PhoneItemList: View {
                         .accessibilityLabel("새 항목")
                 }
             }
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    scanning = true
+                } label: {
+                    Image(systemName: "camera")
+                        .accessibilityLabel("찍어서 추가")
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $scanning) {
+            PhoneScanSheet(model: model)
         }
     }
 }
@@ -153,12 +165,28 @@ struct PhoneItemRow: View {
 struct PhoneDetail: View {
     let model: ItemsModel
     let id: String
+    @State private var scanningCodes = false
 
     var body: some View {
         ItemDetailColumn(model: model, staticRendering: false)
             .background(.token(Tokens.Colors.background))
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { model.selection = id }
+            .toolbar {
+                if model.detail?.type == "login" {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("복구 코드 찍기", systemImage: "camera") { scanningCodes = true }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .accessibilityLabel("더 보기")
+                        }
+                    }
+                }
+            }
+            .fullScreenCover(isPresented: $scanningCodes) {
+                PhoneRecoveryScanSheet(model: model, id: id)
+            }
     }
 }
 

@@ -88,6 +88,7 @@ targets:
         UIBackgroundModes: [remote-notification]
         NSUserActivityTypes: [ASCredentialExchangeActivityType]
         NSFaceIDUsageDescription: 금고를 열 때 Face ID로 본인을 확인합니다.
+        NSCameraUsageDescription: QR 코드, 카드, 신분증, 복구 코드를 찍어 항목에 넣습니다.
         VaultAppGroup: $(APP_GROUP)
     entitlements:
       path: Apps/iOS/Vault.entitlements
