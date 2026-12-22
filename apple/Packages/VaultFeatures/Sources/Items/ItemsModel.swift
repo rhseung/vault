@@ -37,6 +37,7 @@ public final class ItemsModel {
     var importReview: ImportReview?
     #endif
     var breachRanges: [String: String] = [:]
+    var siteBreaches: [SiteBreach] = []
     var summaries: [String: ItemSummary] = [:]
 
     var engine: VaultEngine
