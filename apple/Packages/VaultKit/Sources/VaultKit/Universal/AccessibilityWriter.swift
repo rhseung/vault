@@ -69,6 +69,19 @@ public final class AccessibilityWriter: FieldWriter {
         return context
     }
 
+    public func stillFocused(on context: FocusContext) -> Bool {
+        guard let focused, app == context.app,
+            let running = NSWorkspace.shared.frontmostApplication, running.bundleIdentifier == context.app
+        else { return false }
+        let axApp = AXUIElementCreateApplication(running.processIdentifier)
+        guard let now: AXUIElement = attribute(axApp, kAXFocusedUIElementAttribute), CFEqual(now, focused),
+            label(of: now) == context.label
+        else { return false }
+        guard context.url != nil else { return true }
+        let window: AXUIElement? = attribute(axApp, kAXFocusedWindowAttribute)
+        return window.flatMap { url(in: $0) } == context.url
+    }
+
     public func fill(_ steps: [FillStep], with method: FillMethod) -> Bool {
         if method == .terminal {
             guard let app, let terminal = TerminalInput(bundle: app), let value = steps.last?.value else { return false }
