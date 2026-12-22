@@ -64,6 +64,18 @@ private func window(_ model: ItemsModel) -> some View {
     VaultWindow(model: model, opaque: true)
 }
 
+@MainActor
+@Test func searchingLeavesTheSidebarAlone() throws {
+    let model = try stressModel()
+    let tags = model.tags
+    model.query = "없는 검색어"
+    #expect(model.items.isEmpty)
+    #expect(model.allCount == 4)
+    #expect(model.twoFactorCount == 1)
+    #expect(model.tags == tags)
+    #expect(tags.prefix(3) == ["태그 이름 1", "태그 이름 2", "태그 이름 3"])
+}
+
 // 내용이 가운데로 밀리거나 옆으로 넘치면 상세 칸의 좌우 여백에 무언가 그려진다.
 @MainActor
 @Test(arguments: [Tokens.Size.windowMinWidth, Tokens.Size.windowWidth])

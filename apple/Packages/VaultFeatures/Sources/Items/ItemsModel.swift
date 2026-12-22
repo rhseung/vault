@@ -83,9 +83,12 @@ public final class ItemsModel {
             twoFactorCount = active.count(where: \.twoFactor)
             atRiskCount = health.findings.count
             trashCount = trashed.count
-            tags = Array(Set(active.flatMap(\.tags))).sorted()
+            tags = Set(active.flatMap(\.tags)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
-            items = filtered(filter == .trash ? trashed : active)
+            // 검색어는 목록에만 건다. 위에서 걸면 찾는 동안 사이드바의 개수와 태그까지 사라진다.
+            let text = query.trimmingCharacters(in: .whitespaces)
+            let shown = filter == .trash ? trashed : active
+            items = filtered(text.isEmpty ? shown : try list(query: text, trashed: filter == .trash))
             failure = nil
         } catch {
             failure = "\(error)"
@@ -182,9 +185,8 @@ public final class ItemsModel {
         record(try engine.run(op, input: IdInput(id: id)).effects)
     }
 
-    private func list(trashed: Bool) throws -> [ItemSummary] {
-        let text = query.trimmingCharacters(in: .whitespaces)
-        let result = try engine.run("item.list", input: ListInput(query: text.isEmpty ? nil : text, trashed: trashed))
+    private func list(query: String? = nil, trashed: Bool) throws -> [ItemSummary] {
+        let result = try engine.run("item.list", input: ListInput(query: query, trashed: trashed))
         return try decoder.decode(ListOutput.self, from: result.output).items
     }
 
