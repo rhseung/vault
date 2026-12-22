@@ -94,6 +94,7 @@ jobs:
       - run: pnpm exec oxlint --deny-warnings
       - run: pnpm -r typecheck
       - run: pnpm --dir sdk/typescript test
+      - run: pnpm --dir extension run build:firefox && pnpm --dir extension run lint:firefox
 
   apple:
     needs: pick

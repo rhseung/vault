@@ -55,6 +55,8 @@ UI는 SwiftUI 하나로 macOS, iOS, iPadOS를 함께 짠다. 다른 곳은 레�
 **브라우저 확장 연결**: Safari는 Safari Web Extension을 앱 번들에 넣고, Chrome·Arc·Firefox도 같은 WebExtension 코드를 쓴다. 확장은 네이티브 메시징으로 맥 앱과 대화하고, 앱이 Touch ID로 확인한 뒤 필요한 값 하나만 돌려준다. Safari에서 패스키는 시스템 제공자가 처리하고, Chromium·Firefox에서는 확장이 페이지 스크립트로 `navigator.credentials.create/get`을 가로채 맥 앱에 서명을 맡긴다. 앱이 없거나 응답하지 않으면 확장은 설치 안내만 보인다.
 
 - Chromium 계열과 Firefox는 네이티브 메시징 호스트 `me.rhseung.vault`(`vault-native-host`)를 거친다. `vault browser install`이 설치된 브라우저마다 호스트 매니페스트를 쓴다. 확장 id는 매니페스트 공개 키로 고정한다(`extension/identity.json`, Firefox는 `vault@rhseung.me`).
+- Firefox 빌드(`pnpm --dir extension run build:firefox`)는 MV2이고 최소 판은 140이다(`data_collection_permissions`가 140부터, 확장은 밖으로 보내는 데이터가 없어 `none`). 패스키 가로채기는 Chromium과 같은 MAIN world 콘텐츠 스크립트를 쓴다. Firefox는 128부터 MV2에서도 MAIN world를 받고, `<script>`로 넣으면 비동기로 붙어 페이지가 먼저 `navigator.credentials`를 부를 수 있어서다. CI `web` 작업이 빌드한 뒤 `web-ext lint`를 돌린다.
+- 정식 Firefox는 서명된 확장만 설치하므로 AMO에 목록에 없는(unlisted) 채널로 서명한다: `vault run -- pnpm --dir extension run sign:firefox`(AMO API 키는 `WEB_EXT_API_KEY`, `WEB_EXT_API_SECRET`으로 vault.toml에 둔다). 개발 중에는 `about:debugging`에서 `.output/firefox-mv2/manifest.json`을 임시로 불러온다.
 - Safari 확장은 앱 확장 핸들러(`BrowserBridge`)가 같은 일을 한다. 샌드박스 임시 예외로 `~/.vault` 소켓에만 닿는다.
 - 확장이 부를 수 있는 동작은 `vault-core`의 `wire::browser` 허용 목록 하나로 정한다. 호출자는 늘 사람으로 보내고, 잠금 해제 요청은 입력을 비워 앱이 Touch ID를 띄우게만 한다.
 - 폼 채우기는 데몬이 한다(`daemon.fill-candidates`, `daemon.fill`). 확장은 입력란 모양(폼 스냅숏과 같은 이름)만 보내고, 데몬이 `vault-autofill`로 분류하고 사이트 규칙을 적용해 항목을 고른 뒤 나뉜 칸과 드롭다운까지 계산한 값을 돌려준다. 주소가 저장된 항목은 그 사이트에서만, 닮은 도메인에서는 아무 로그인도 내지 않는다. 페이지 주소는 메시지 내용이 아니라 브라우저가 알려 준 보낸 쪽 주소를 쓴다.
