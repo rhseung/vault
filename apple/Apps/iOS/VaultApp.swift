@@ -86,8 +86,11 @@ final class PhoneServices {
         )
         sharedBox.shared = shared
         PhoneSceneDelegate.shared = shared
-        let items = model
-        let shared = shared
+        Self.bindVaults(shared: shared, items: model)
+    }
+
+    // 열린 공유 금고를 목록 화면의 금고 고르기에 넣는다.
+    private static func bindVaults(shared: SharedVaults, items: ItemsModel) {
         shared.onChange = { vaults in
             let open = vaults.filter(\.isOpen).map { VaultChoice(id: $0.id, name: $0.name) }
             items.setVaults(open) { id in

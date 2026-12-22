@@ -36,13 +36,13 @@ public final class ItemsModel {
     var breachRanges: [String: String] = [:]
     var summaries: [String: ItemSummary] = [:]
 
-    private(set) var engine: VaultEngine
-    private(set) var record: @MainActor ([Data]) -> Void
+    var engine: VaultEngine
+    var record: @MainActor ([Data]) -> Void
     // 개인 금고 말고 공유 금고도 고를 수 있다. 고른 금고의 엔진과 동기화로 목록과 편집이 바뀐다.
-    public private(set) var vaults: [VaultChoice] = []
-    public private(set) var vault: String?
-    private let personal: (engine: VaultEngine, record: @MainActor ([Data]) -> Void)
-    private var resolve: @MainActor (String) -> VaultBinding? = { _ in nil }
+    public internal(set) var vaults: [VaultChoice] = []
+    public internal(set) var vault: String?
+    let personal: (engine: VaultEngine, record: @MainActor ([Data]) -> Void)
+    var resolve: @MainActor (String) -> VaultBinding? = { _ in nil }
     let copier: @MainActor (String, Bool) -> Void
     let breaches: BreachRanges?
     let decoder: JSONDecoder = {
@@ -62,31 +62,6 @@ public final class ItemsModel {
         personal = (engine, record)
         self.copier = copier
         self.breaches = breaches
-    }
-
-    public func setVaults(_ choices: [VaultChoice], resolve: @escaping @MainActor (String) -> VaultBinding?) {
-        vaults = choices
-        self.resolve = resolve
-        if let vault, !choices.contains(where: { $0.id == vault }) {
-            open(vault: nil)
-        }
-    }
-
-    // nil은 개인 금고다.
-    public func open(vault id: String?) {
-        guard id != vault else { return }
-        if let id, let binding = resolve(id) {
-            engine = binding.engine
-            record = binding.record
-            vault = id
-        } else {
-            engine = personal.engine
-            record = personal.record
-            vault = nil
-        }
-        selection = nil
-        filter = .all
-        reload()
     }
 
     public var isEditing: Bool { draft != nil }

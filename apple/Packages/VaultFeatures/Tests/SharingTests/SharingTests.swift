@@ -11,15 +11,14 @@ private func keys(_ byte: UInt8) -> PublicKeys {
     PublicKeys(exchange: Data(repeating: byte, count: 32), signing: Data(repeating: byte &+ 1, count: 32))
 }
 
-private func member(
-    _ id: String,
-    _ fingerprint: String,
-    _ key: UInt8,
-    hasKey: Bool,
-    isMe: Bool,
-    isOwner: Bool
-) -> SharedVaults.Member {
-    .init(id: id, fingerprint: fingerprint, keys: keys(key), hasKey: hasKey, isMe: isMe, isOwner: isOwner)
+private struct Flags {
+    var hasKey = false
+    var isMe = false
+    var isOwner = false
+}
+
+private func member(_ id: String, _ fingerprint: String, _ key: UInt8, _ flags: Flags) -> SharedVaults.Member {
+    .init(id: id, fingerprint: fingerprint, keys: keys(key), hasKey: flags.hasKey, isMe: flags.isMe, isOwner: flags.isOwner)
 }
 
 private let family = SharedVaults.Vault(
@@ -27,9 +26,9 @@ private let family = SharedVaults.Vault(
     name: "가족",
     scope: .sharedByMe,
     members: [
-        member("member-a", "48213 90127 55302 18846 70921 33015", 1, hasKey: true, isMe: true, isOwner: true),
-        member("member-b", "10394 66820 41157 90283 27718 55409", 3, hasKey: true, isMe: false, isOwner: false),
-        member("member-c", "73356 02481 98810 46623 11957 80342", 5, hasKey: false, isMe: false, isOwner: false),
+        member("member-a", "48213 90127 55302 18846 70921 33015", 1, Flags(hasKey: true, isMe: true, isOwner: true)),
+        member("member-b", "10394 66820 41157 90283 27718 55409", 3, Flags(hasKey: true, isMe: false, isOwner: false)),
+        member("member-c", "73356 02481 98810 46623 11957 80342", 5, Flags(hasKey: false, isMe: false, isOwner: false)),
     ],
     pendingKey: nil,
     isOpen: true
@@ -40,8 +39,8 @@ private let team = SharedVaults.Vault(
     name: "공유 금고",
     scope: .sharedWithMe(owner: "_owner"),
     members: [
-        member("member-d", "29910 38472 66105 00938 51274 88316", 7, hasKey: false, isMe: false, isOwner: true),
-        member("member-a", "48213 90127 55302 18846 70921 33015", 1, hasKey: false, isMe: true, isOwner: false),
+        member("member-d", "29910 38472 66105 00938 51274 88316", 7, Flags(hasKey: false, isMe: false, isOwner: true)),
+        member("member-a", "48213 90127 55302 18846 70921 33015", 1, Flags(hasKey: false, isMe: true, isOwner: false)),
     ],
     pendingKey: keys(7),
     isOpen: false
