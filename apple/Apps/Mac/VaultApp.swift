@@ -116,8 +116,7 @@ final class AppServices {
             slots: RecoverySlotFile(directory: directory),
             slotCloud: RecoverySlotCloud(container: container),
             onUnlock: { engine in
-                defer { items.sweepTrash(syncing: box.sync) }
-                guard box.sync == nil else { return }
+                guard box.sync == nil else { return await Self.resume(box.sync, items: items, shared: sharedBox.shared) }
                 let started = try? VaultSync(
                     engine: engine,
                     cache: RecordCache(directory: directory.appendingPathComponent("Records", isDirectory: true)),
@@ -128,6 +127,7 @@ final class AppServices {
                 items.personalFiles = started
                 await started?.start()
                 await started?.loadCache()
+                items.sweepTrash(syncing: started)
                 await CredentialIdentities.refresh(from: engine)
                 box.startRelay(engine: engine)
                 await sharedBox.shared?.discover()
@@ -141,6 +141,13 @@ final class AppServices {
         setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
         updater = AppUpdater(lock: session.lock)
         startBackground()
+    }
+
+    // 잠그면 코어의 항목이 비므로 다시 풀 때마다 캐시를 넣고, 금고마다 동기화한 뒤 휴지통을 비운다.
+    private static func resume(_ sync: VaultSync?, items: ItemsModel, shared: SharedVaults?) async {
+        await sync?.loadCache()
+        items.sweepTrash(syncing: sync)
+        await shared?.discover()
     }
 
     func rotateVaultKey() async throws {

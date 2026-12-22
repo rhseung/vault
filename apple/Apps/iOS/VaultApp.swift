@@ -60,8 +60,7 @@ final class PhoneServices {
             bundles: KeyBundleFile(directory: directory),
             cloud: KeyBundleCloud(container: container),
             onUnlock: { engine in
-                defer { items.sweepTrash(syncing: box.sync) }
-                guard box.sync == nil else { return }
+                guard box.sync == nil else { return await Self.resume(box.sync, items: items, shared: sharedBox.shared) }
                 let started = try? VaultSync(
                     engine: engine,
                     cache: RecordCache(directory: directory.appendingPathComponent("Records", isDirectory: true)),
@@ -72,6 +71,7 @@ final class PhoneServices {
                 items.personalFiles = started
                 await started?.start()
                 await started?.loadCache()
+                items.sweepTrash(syncing: started)
                 await PhoneDevice.register(engine: engine, sync: started)
                 await sharedBox.shared?.discover()
             }
@@ -87,6 +87,13 @@ final class PhoneServices {
         sharedBox.shared = shared
         PhoneSceneDelegate.shared = shared
         Self.bindVaults(shared: shared, items: model)
+    }
+
+    // 잠그면 코어의 항목이 비므로 다시 풀 때마다 캐시를 넣고, 금고마다 동기화한 뒤 휴지통을 비운다.
+    private static func resume(_ sync: VaultSync?, items: ItemsModel, shared: SharedVaults?) async {
+        await sync?.loadCache()
+        items.sweepTrash(syncing: sync)
+        await shared?.discover()
     }
 
     private static func makeItems(engine: VaultEngine, box: PhoneSyncBox) -> ItemsModel {

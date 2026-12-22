@@ -6,25 +6,28 @@ public enum TrashSweeper {
     public static let keepDays = 30
 
     public static func oldTrash(in engine: VaultEngine) -> [Data] {
-        (try? engine.run("item.empty-trash", input: Input(olderThanDays: keepDays)))?.effects ?? []
+        (try? engine.run("item.empty-trash", input: EmptyTrashInput(olderThanDays: keepDays)))?.effects ?? []
     }
 
     #if !os(watchOS)
+    // 잠긴 동안 받은 레코드는 코어가 거절하고 캐시에만 남으므로, 받은 뒤 캐시를 코어에 다시 넣고 나서 비운다.
     @discardableResult
     public static func sweep(_ engine: VaultEngine, after sync: VaultSync) async -> Bool {
         guard (try? await sync.syncNow()) != nil else { return false }
+        await sync.loadCache()
+        guard engine.isUnlocked else { return false }
         let effects = oldTrash(in: engine)
         guard !effects.isEmpty else { return false }
         await sync.record(effects: effects)
         return true
     }
     #endif
+}
 
-    private struct Input: Encodable {
-        let olderThanDays: Int
+private struct EmptyTrashInput: Encodable {
+    let olderThanDays: Int
 
-        enum CodingKeys: String, CodingKey {
-            case olderThanDays = "older_than_days"
-        }
+    enum CodingKeys: String, CodingKey {
+        case olderThanDays = "older_than_days"
     }
 }
