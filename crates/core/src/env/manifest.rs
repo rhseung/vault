@@ -27,6 +27,49 @@ pub struct Manifest {
     pub grants: Vec<toml::Table>,
     #[serde(default)]
     pub proxy: Proxy,
+    // Lua 플러그인 출처. "owner/repo#tag" 또는 { path = "..." }.
+    #[serde(default)]
+    pub plugins: BTreeMap<String, PluginSource>,
+    // 이름 붙인 provider와 lease 설정. `plugin`(Lua) 또는 내장 `kind` 하나와 그 설정 값.
+    #[serde(default)]
+    pub providers: BTreeMap<String, toml::Table>,
+    #[serde(default)]
+    pub leases: BTreeMap<String, toml::Table>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum PluginSource {
+    Git(String),
+    Path { path: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitPlugin<'a> {
+    pub owner: &'a str,
+    pub repo: &'a str,
+    pub tag: &'a str,
+}
+
+impl PluginSource {
+    // 고정 버전만 받는다. 태그 없는 브랜치 참조는 같은 vault.toml이 다른 코드를 돌리게 만든다.
+    pub fn git(&self) -> Option<GitPlugin<'_>> {
+        let Self::Git(spec) = self else {
+            return None;
+        };
+        let (path, tag) = spec.split_once('#')?;
+        let (owner, repo) = path.split_once('/')?;
+        let word = |s: &str| {
+            !s.is_empty()
+                && s.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        };
+        (word(owner) && word(repo) && word(tag) && !repo.contains("..")).then_some(GitPlugin {
+            owner,
+            repo,
+            tag,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -82,6 +125,11 @@ pub struct Entry {
     // sealed 값의 원본 항목. `vault env reseal`이 이 항목에서 값을 다시 읽어 암호화한다.
     pub from: Option<String>,
     pub value: Option<Scalar>,
+    // provider에서 읽는 값. key가 없으면 환경 변수 이름을 키로 쓴다.
+    pub provider: Option<String>,
+    pub key: Option<String>,
+    // 실행할 때마다 새로 발급하고 끝나면 회수하는 단기 토큰.
+    pub lease: Option<String>,
     #[serde(default = "exec")]
     pub agent: AgentPolicy,
     #[serde(rename = "type")]
@@ -138,11 +186,22 @@ pub enum Source<'a> {
     Reference(&'a str),
     Sealed(&'a str),
     Value(String),
+    Provider { provider: &'a str, key: Option<&'a str> },
+    Lease(&'a str),
     Missing,
 }
 
 impl Entry {
     pub fn source(&self) -> Source<'_> {
+        if let Some(provider) = &self.provider {
+            return Source::Provider {
+                provider,
+                key: self.key.as_deref(),
+            };
+        }
+        if let Some(lease) = &self.lease {
+            return Source::Lease(lease);
+        }
         match (&self.reference, &self.sealed, &self.value) {
             (Some(reference), _, _) => Source::Reference(reference),
             (_, Some(sealed), _) => Source::Sealed(sealed),
@@ -168,7 +227,7 @@ impl Entry {
 pub enum ManifestError {
     #[error("{0}")]
     Syntax(String),
-    #[error("`{0}` sets more than one of ref, sealed and value")]
+    #[error("`{0}` sets more than one of ref, sealed, value, provider and lease")]
     Ambiguous(String),
     #[error("`{name}` has a bad reference: {reason}")]
     Reference { name: String, reason: String },
@@ -176,6 +235,18 @@ pub enum ManifestError {
     Type { name: String, kind: &'static str },
     #[error("`{0}` sets from without sealed")]
     FromWithoutSealed(String),
+    #[error("`{name}` uses {what} `{target}`, which is not declared")]
+    Undeclared {
+        name: String,
+        what: &'static str,
+        target: String,
+    },
+    #[error("`{0}` sets key without provider")]
+    KeyWithoutProvider(String),
+    #[error("{what} `{name}` needs exactly one of plugin and kind")]
+    PluginOrKind { what: &'static str, name: String },
+    #[error("plugin `{0}` must be owner/repo#tag or {{ path = \"...\" }}")]
+    PluginSource(String),
     #[error("no profile `{0}`")]
     UnknownProfile(String),
     #[error(transparent)]
@@ -200,6 +271,9 @@ impl Manifest {
         self.recipients.extend(local.recipients);
         self.proxy.rules.extend(local.proxy.rules);
         self.proxy.pass.extend(local.proxy.pass);
+        self.plugins.extend(local.plugins);
+        self.providers.extend(local.providers);
+        self.leases.extend(local.leases);
         self
     }
 
@@ -234,7 +308,26 @@ impl Manifest {
                 entry.reference.is_some(),
                 entry.sealed.is_some(),
                 entry.value.is_some(),
+                entry.provider.is_some(),
+                entry.lease.is_some(),
             ];
+            if entry.key.is_some() && entry.provider.is_none() {
+                return Err(ManifestError::KeyWithoutProvider(name.clone()));
+            }
+            for (what, target, declared) in [
+                ("provider", &entry.provider, &self.providers),
+                ("lease", &entry.lease, &self.leases),
+            ] {
+                if let Some(target) = target
+                    && !declared.contains_key(target)
+                {
+                    return Err(ManifestError::Undeclared {
+                        name: name.clone(),
+                        what,
+                        target: target.clone(),
+                    });
+                }
+            }
             if sources.iter().filter(|set| **set).count() > 1 {
                 return Err(ManifestError::Ambiguous(name.clone()));
             }
@@ -249,6 +342,31 @@ impl Manifest {
             }
             if let Some(value) = &entry.value {
                 check_type(name, entry.kind(), &value.text())?;
+            }
+        }
+        for (what, table) in [("provider", &self.providers), ("lease", &self.leases)] {
+            for (name, config) in table {
+                let plugin = config.get("plugin").and_then(toml::Value::as_str);
+                if plugin.is_some() == config.contains_key("kind") {
+                    return Err(ManifestError::PluginOrKind {
+                        what,
+                        name: name.clone(),
+                    });
+                }
+                if let Some(plugin) = plugin
+                    && !self.plugins.contains_key(plugin)
+                {
+                    return Err(ManifestError::Undeclared {
+                        name: name.clone(),
+                        what: "plugin",
+                        target: plugin.to_owned(),
+                    });
+                }
+            }
+        }
+        for (name, source) in &self.plugins {
+            if matches!(source, PluginSource::Git(_)) && source.git().is_none() {
+                return Err(ManifestError::PluginSource(name.clone()));
             }
         }
         self.proxy.check(|secret| {
@@ -292,7 +410,7 @@ fn kind_name(kind: Kind) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, Manifest, ManifestError, Source};
+    use super::{GitPlugin, Kind, Manifest, ManifestError, Source};
 
     const SAMPLE: &str = r#"
 [project]
@@ -340,6 +458,92 @@ load = "plain"
             Err(ManifestError::UnknownProfile(_))
         ));
         Ok(())
+    }
+
+    #[test]
+    fn reads_providers_leases_and_plugins() -> Result<(), ManifestError> {
+        let manifest = Manifest::parse(
+            r#"[plugins]
+doppler = "acme/vault-doppler#v1.2.0"
+local = { path = "plugins/team.lua" }
+
+[providers.doppler]
+plugin = "doppler"
+project = "web"
+
+[leases.gh]
+kind = "github-app"
+app_id = 1
+installation_id = 2
+private_key = "vault://dev/gh-app/private key"
+
+[env]
+DATABASE_URL = { provider = "doppler", key = "DB_URL" }
+SENTRY_DSN = { provider = "doppler" }
+GITHUB_TOKEN = { lease = "gh" }
+"#,
+        )?;
+        assert_eq!(
+            manifest.env["DATABASE_URL"].source(),
+            Source::Provider {
+                provider: "doppler",
+                key: Some("DB_URL")
+            }
+        );
+        assert_eq!(
+            manifest.env["SENTRY_DSN"].source(),
+            Source::Provider {
+                provider: "doppler",
+                key: None
+            }
+        );
+        assert_eq!(manifest.env["GITHUB_TOKEN"].source(), Source::Lease("gh"));
+        let git = manifest.plugins["doppler"].git();
+        assert_eq!(
+            git,
+            Some(GitPlugin {
+                owner: "acme",
+                repo: "vault-doppler",
+                tag: "v1.2.0"
+            })
+        );
+        assert_eq!(manifest.plugins["local"].git(), None);
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_bad_providers_and_leases() {
+        let bad = [
+            // 선언하지 않은 provider
+            r#"[env]
+A = { provider = "nope" }"#,
+            // key는 provider와만
+            r#"[env]
+A = { ref = "vault://x/y/z", key = "K" }"#,
+            // 두 출처
+            r#"[leases.gh]
+kind = "command"
+mint = ["x"]
+[env]
+A = { lease = "gh", value = "x" }"#,
+            // plugin과 kind를 둘 다
+            r#"[plugins]
+p = { path = "p.lua" }
+[providers.x]
+plugin = "p"
+kind = "command""#,
+            // 선언하지 않은 플러그인
+            r#"[providers.x]
+plugin = "missing""#,
+            // 태그 없는 git 플러그인
+            r#"[plugins]
+p = "acme/repo""#,
+            r#"[plugins]
+p = "acme/../repo#v1""#,
+        ];
+        for text in bad {
+            assert!(Manifest::parse(text).is_err(), "{text}");
+        }
     }
 
     #[test]

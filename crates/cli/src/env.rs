@@ -224,6 +224,7 @@ fn compare(a: &Entry, b: &Entry, socket: Option<&mut Socket>) -> &'static str {
 pub fn resolve_all(manifest: &Manifest, profile: Option<&str>) -> Result<BTreeMap<String, Secret>, Failure> {
     let mut out = BTreeMap::new();
     let mut socket = None;
+    let mut providers = Vec::new();
     for (name, entry) in manifest
         .env_for(profile)
         .map_err(|e| Failure::Usage(e.to_string()))?
@@ -246,9 +247,41 @@ pub fn resolve_all(manifest: &Manifest, profile: Option<&str>) -> Result<BTreeMa
                 let root = project::root(project::find(&cwd)?.as_ref(), &cwd);
                 crate::sealed::open_via_daemon(socket, &root, name, armored)?
             }
-            Source::Missing => continue,
+            // lease는 실행이 끝날 때 회수해야 해서 `vault run`에서만 발급한다.
+            Source::Lease(_) | Source::Missing => continue,
+            Source::Provider { provider, key } => {
+                providers.push(crate::runtime::store::Want {
+                    env: name.to_owned(),
+                    provider: Some((provider.to_owned(), key.unwrap_or(name).to_owned())),
+                    lease: None,
+                });
+                continue;
+            }
         };
         out.insert(name.to_owned(), value);
+    }
+    if !providers.is_empty() {
+        let names: Vec<&str> = providers
+            .iter()
+            .filter_map(|w| w.provider.as_ref().map(|(p, _)| p.as_str()))
+            .collect();
+        let mut filled = BTreeMap::new();
+        for config in crate::runtime::configs(manifest, &names, &[]) {
+            for (slot, reference) in config.references() {
+                let socket = match &mut socket {
+                    Some(socket) => socket,
+                    None => socket.insert(Socket::from_env().map_err(|_| Failure::Daemon)?),
+                };
+                filled.insert(slot, resolve(socket, &reference)?);
+            }
+        }
+        let cwd = cwd()?;
+        let root = project::root(project::find(&cwd)?.as_ref(), &cwd);
+        let (values, session) =
+            crate::runtime::store::Session::open(Path::new(&root), manifest, &providers, &filled, "")
+                .map_err(|e| Failure::Usage(e.to_string()))?;
+        session.close();
+        out.extend(values);
     }
     Ok(out)
 }
@@ -652,6 +685,9 @@ fn collect(
                 }
             }
             Source::Missing => out.skipped.push((key.to_owned(), "no value".into())),
+            Source::Provider { .. } | Source::Lease(_) => {
+                out.skipped.push((key.to_owned(), "only with vault run".into()));
+            }
         }
     }
     Ok(out)

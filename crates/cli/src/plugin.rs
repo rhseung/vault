@@ -200,7 +200,21 @@ fn is_word(text: &str) -> bool {
 pub fn command(matches: &clap::ArgMatches) -> Result<ExitCode, Failure> {
     let arg = |m: &clap::ArgMatches, name: &str| m.get_one::<String>(name).cloned().unwrap_or_default();
     match matches.subcommand() {
-        Some(("list", _)) => Ok(list()),
+        Some(("list" | "ls", _)) => Ok(list()),
+        Some(("add", sub)) if crate::providers::is_git_spec(&arg(sub, "plugin")) => {
+            crate::providers::add_git(
+                &arg(sub, "plugin"),
+                sub.get_one::<String>("name").map(String::as_str),
+            )
+        }
+        Some(("link", sub)) => crate::providers::link(
+            &arg(sub, "path"),
+            sub.get_one::<String>("name").map(String::as_str),
+        ),
+        Some(("fetch", _)) => crate::providers::fetch(),
+        Some(("test", sub)) => crate::providers::test(&arg(sub, "name")),
+        Some(("put", sub)) => crate::providers::put(&arg(sub, "provider"), &arg(sub, "key")),
+        Some(("encrypt", sub)) => crate::providers::encrypt(&arg(sub, "provider")),
         Some(("add", sub)) => {
             let env: Vec<String> = sub
                 .get_many::<String>("env")
@@ -252,11 +266,14 @@ fn list() -> ExitCode {
             entry
         })
         .collect();
-    output::print(&json!({ "plugins": plugins }))
+    output::print(&json!({ "plugins": plugins, "project": crate::providers::project_summary() }))
 }
 
 fn add(id: &str, item: &str, overrides: &[String]) -> Result<ExitCode, Failure> {
     let plugin = find(id)?;
+    if item.is_empty() {
+        return Err(Failure::Usage("--item vault://VAULT/ITEM is required".into()));
+    }
     let address = Address::parse(item).map_err(|e| Failure::Usage(format!("--item: {e}")))?;
     if address.field.is_some() {
         return Err(Failure::Usage(

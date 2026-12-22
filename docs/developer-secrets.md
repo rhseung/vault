@@ -38,11 +38,13 @@ flowchart TB
 
 프로젝트 루트의 `vault.toml`을 git에 커밋한다. `.env` 파일은 디스크에서 없앤다. 값 하나는 세 가지 형태 중 하나다.
 
-| 형태     | 파일에 남는 것  | 누가 풀 수 있나                            | 쓰는 곳                                        |
-| -------- | --------------- | ------------------------------------------ | ---------------------------------------------- |
-| `ref`    | `vault://` 참조 | 그 금고를 가진 사람(공유 금고 구성원 포함) | 기본값                                         |
-| `sealed` | age 암호문      | `[recipients]`에 공개키가 있는 사람        | Vault가 없는 팀원                              |
-| `value`  | 평문            | 누구나                                     | `NEXT_PUBLIC_*`, `LOG_LEVEL` 같은 비밀 아닌 값 |
+| 형태       | 파일에 남는 것     | 누가 풀 수 있나                            | 쓰는 곳                                            |
+| ---------- | ------------------ | ------------------------------------------ | -------------------------------------------------- |
+| `ref`      | `vault://` 참조    | 그 금고를 가진 사람(공유 금고 구성원 포함) | 기본값                                             |
+| `sealed`   | age 암호문         | `[recipients]`에 공개키가 있는 사람        | Vault가 없는 팀원                                  |
+| `value`    | 평문               | 누구나                                     | `NEXT_PUBLIC_*`, `LOG_LEVEL` 같은 비밀 아닌 값     |
+| `provider` | provider 이름과 키 | 그 provider에 접근할 수 있는 사람          | Doppler, AWS Secrets Manager 같은 외부 저장소(6.2) |
+| `lease`    | lease 이름         | 발급 권한(앱 키 등)을 가진 사람            | 실행마다 발급하고 회수하는 단기 토큰(6.2)          |
 
 ```toml
 [project]
@@ -66,7 +68,7 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 - 프로필(dev, staging, prod)과 프로필별 값. 항목별 타입(텍스트, 시크릿, 숫자, 불리언, URL, JSON, 파일)과 설명. 필수 값이 비어 있으면 실행 전에 알려 준다.
 - 시크릿마다 `agent` 정책을 붙인다: `exec`(기본), `proxy`, `read`, `deny`(5.1).
 - `vault set NAME`은 `[project] vault` 금고에 API 토큰 항목(제목 NAME, 서비스 = 프로젝트 이름)을 만들고 `vault.toml`에는 항목 ID로 된 참조(`vault://<금고>/<항목 ID>/token`)만 추가한다. 제목이 같은 항목이 여러 프로젝트에 있어도 참조가 겹치지 않게 ID를 쓴다. 이미 참조가 있으면 그 항목의 값을 바꾼다(`ref.write`). 값은 맥 입력 창이나 숨김 프롬프트, stdin으로만 받는다(셸 기록에 안 남음). 앱과 폰에서도 같은 항목이 보인다.
-- 항목은 `ref`, `sealed`, `value` 중 하나만 쓴다. 셋 다 없으면 아직 값이 없는 키이고, `required = false`가 아니면 `vault run`이 실행 전에 빠진 키를 알려 준다. `type`(text, secret, number, boolean, url, json, file)은 `value`를 검사하고, 기본은 `value`면 text, 나머지는 secret이다.
+- 항목은 `ref`, `sealed`, `value`, `provider`, `lease`(6.2) 중 하나만 쓴다. 모두 없으면 아직 값이 없는 키이고, `required = false`가 아니면 `vault run`이 실행 전에 빠진 키를 알려 준다. `type`(text, secret, number, boolean, url, json, file)은 `value`를 검사하고, 기본은 `value`면 text, 나머지는 secret이다.
 - `vault.local.toml`은 커밋하지 않는 개인 덮어쓰기다. 같은 키는 항목째 바꾼다. 프로필은 `-p`나 `VAULT_PROFILE`로 고른다.
 - `vault.toml`에는 "이 프로젝트가 원하는 grant" 제안만 적을 수 있다. 클론한 저장소가 스스로 권한을 가질 수는 없다.
 - 앱 화면: 프로젝트 목록, 프로젝트별 키와 연결된 아이템, 프로필 비교, 만료된 토큰을 쓰는 프로젝트. 토큰 하나를 바꾸면 그 토큰을 참조하는 모든 프로젝트가 바뀐다.
@@ -464,6 +466,67 @@ field = "token"
 - `vault activate`가 설정된 도구를 셸 함수로 감싼다. `aws s3 ls`는 `vault plugin run aws -- s3 ls`가 되고, 값은 `vault run`과 같은 길(데몬의 `daemon.use`, grant, 출력 가리기)로 넘어간다.
 - 환경 변수로 토큰을 받지 않는 도구는 `[[file]]`로 임시 파일을 만든다. npm은 사용자 `~/.npmrc` 내용 뒤에 `//registry.npmjs.org/:_authToken=<값>` 줄을 붙인 0600 임시 파일을 `NPM_CONFIG_USERCONFIG`로 주고, 실행이 끝나면 지운다.
 - 플러그인은 칸 이름까지 미리 알 수 있어야 해서 `vault plugin list`가 타입과 필요한 사용자 정의 칸을 보여 준다.
+
+### 6.2 provider·lease 플러그인
+
+`vault.toml`에 이름 붙인 provider와 lease를 두고, 변수는 `provider` 또는 `lease`로 그것을 가리킨다. 한 변수의 출처는 `ref`, `sealed`, `value`, `provider`, `lease` 중 하나다.
+
+```toml
+[plugins]
+doppler = "acme/vault-doppler#v1.2.0" # 고정 태그만
+team = { path = "tools/vault-team.lua" }
+
+[providers.doppler]
+plugin = "doppler"
+token = "vault://dev/Doppler/token" # 설정 값도 Vault 참조로
+
+[providers.op]
+kind = "command"
+get = ["op", "read", "op://dev/{key}"]
+
+[leases.gh]
+kind = "github-app"
+app_id = 123456
+installation_id = 7890
+private_key = "vault://dev/GitHub App/private key"
+permissions = { contents = "read", pull_requests = "write" }
+
+[leases.cf]
+kind = "command"
+mint = ["./scripts/cf-token", "mint"]
+revoke = ["./scripts/cf-token", "revoke"] # 값은 stdin으로
+ttl = 3600
+
+[env]
+DATABASE_URL = { provider = "doppler", key = "DB_URL" } # key가 없으면 변수 이름
+GITHUB_TOKEN = { lease = "gh" }
+```
+
+- 내장 provider는 `ref`(vault), `sealed`(age), `value`(plain)와 `kind = "command"`, 내장 lease는 `github-app`과 `command`다.
+- 설정 값 중 `vault://` 참조는 실행 전에 데몬이 채운다. 에이전트는 그 설정을 쓰는 변수의 grant로 받고(`daemon.use`의 `for`), provider·lease 변수 자체는 데몬이 grant만 확인한다(`external`).
+- lease는 `vault run`(MCP `run` 포함)마다 이름당 한 번 발급하고, 자식 명령이 끝나면 회수한다. vault는 SIGTERM·SIGHUP을 자식에게 넘기고 자식이 끝난 뒤 회수한다. 만료가 있는 lease는 남은 시간이 5분의 1 밑으로 내려가면 `renew`로 늘린다. 셸 훅(`vault activate`)과 `.env` 내보내기는 회수할 때가 없어 lease를 올리지 않고, provider는 `.env`에만 쓴다.
+- 장부(`~/.local/state/vault/leases/<id>.json`)에는 값 없이 lease 이름, 변수, 명령, 프로세스, 만료만 적는다. `vault lease ls`가 보여 주고, `vault lease revoke <id>`는 그 실행의 자식 명령을 끝내 회수하게 한다.
+- `github-app`은 앱 키로 RS256 JWT를 만들어 설치 토큰(1시간)을 받고, 끝나면 `DELETE /installation/token`으로 회수한다. `repositories`, `repository_ids`, `permissions`로 범위를 줄이고, GitHub Enterprise는 `api`.
+
+Lua 플러그인은 모듈 테이블 하나를 돌려준다. 필요한 함수만 둔다.
+
+```lua
+local M = {}
+function M.get(config, key) end            -- 문자열
+function M.get_batch(config, keys) end     -- { key = 값 }, 없으면 get을 여러 번
+function M.put(config, key, value) end
+function M.encrypt(config, value) end      -- vault.toml에 적을 암호문
+function M.test(config) end
+function M.mint(config) end                -- 문자열 또는 { value, id, expires_in }
+function M.renew(config, lease) end        -- { expires_in }
+function M.revoke(config, lease) end
+return M
+```
+
+- 헬퍼는 전역 `vault` 하나다: `vault.http{ method, url, headers, body }`(https와 이 기기 안 http만), `vault.json.encode/decode`, `vault.cmd{ "prog", "arg", stdin = "..." }`, `vault.base64.encode/decode`, `vault.log`.
+- `io`, `os`, `package`, `require`, `load`, `dofile`은 없고 메모리는 64MB로 막는다.
+- git 플러그인은 `raw.githubusercontent.com/<owner>/<repo>/<tag>/plugin.lua` 하나이고, 실행 중에는 내려받지 않는다. `vault plugin add owner/repo#tag`(또는 `vault plugin fetch`)가 받아 `~/.cache/vault/plugins`에 두고 SHA-256을 보여 준다. 로컬 파일은 `vault plugin link <경로>`.
+- `vault plugin test <이름>`은 provider의 `test`를 부르거나 lease를 한 번 발급하고 바로 회수한다. `vault plugin put <provider> <key>`와 `vault plugin encrypt <provider>`는 값을 stdin으로 받는다.
 
 ## 7. 구현 순서
 

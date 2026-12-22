@@ -687,6 +687,43 @@ fn a_phone_answer_counts_only_with_the_phone_signature() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn provider_and_lease_entries_follow_the_variable_they_fill() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut item = Item::new(ItemId("app".into()), "login", "GitHub App", 1);
+    item.fields.insert("password".into(), Field::new("pem-secret"));
+    let record = ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)?;
+    let mut daemon = Daemon::new("test");
+    ok(daemon.handle(fixture.unlock(&[record]), 1, [0; 16]));
+
+    let wanted = json!({
+        "project": "/p",
+        "command": "gh pr list",
+        "mode": "exec",
+        "entries": [
+            { "name": "GITHUB_TOKEN", "policy": "exec", "external": true },
+            { "name": "__vault.lease.gh.private_key", "ref": "vault://personal/app/password", "policy": "exec", "for": "GITHUB_TOKEN" },
+        ],
+    });
+    let refused = daemon.handle(as_agent("daemon.use", wanted.clone()), 2, [0; 16]);
+    assert!(matches!(refused, Response::NeedsApproval { .. }));
+    let pending = ok(daemon.handle(request("daemon.requests", json!({})), 2, [0; 16]));
+    assert_eq!(pending["requests"][0]["secrets"], json!(["GITHUB_TOKEN"]));
+
+    ok(daemon.handle(
+        request(
+            "daemon.grant.add",
+            json!({ "project": "/p", "agent": "claude-code", "secrets": ["GITHUB_TOKEN"], "modes": ["exec"], "for": "30d" }),
+        ),
+        3,
+        [9; 16],
+    ));
+    let used = ok(daemon.handle(as_agent("daemon.use", wanted), 4, [0; 16]));
+    assert_eq!(used["values"]["__vault.lease.gh.private_key"], "pem-secret");
+    assert!(used["values"].get("GITHUB_TOKEN").is_none());
+    Ok(())
+}
+
 fn seeded(daemon: &mut Daemon, fixture: &Fixture) {
     ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
     let items = [

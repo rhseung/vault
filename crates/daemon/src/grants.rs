@@ -36,6 +36,21 @@ struct Wanted {
     #[serde(default)]
     sealed: Option<String>,
     policy: AgentPolicy,
+    // provider·lease 값은 CLI가 직접 가져온다. 데몬은 grant만 확인하고 값을 돌려주지 않는다.
+    #[serde(default)]
+    external: bool,
+    // provider·lease 설정에 쓰는 참조는 그것을 쓰는 변수의 grant로 판단한다.
+    #[serde(rename = "for", default)]
+    owner: Option<String>,
+}
+
+impl Wanted {
+    fn granted_as(&self) -> &str {
+        self.owner
+            .as_deref()
+            .filter(|o| !o.is_empty())
+            .unwrap_or(&self.name)
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -254,7 +269,7 @@ impl Daemon {
                         &Use {
                             project,
                             agent: name,
-                            secret: &e.name,
+                            secret: e.granted_as(),
                             policy: e.policy,
                             mode,
                             command,
@@ -262,7 +277,9 @@ impl Daemon {
                         now_ms,
                     )
                 })
-                .map(|e| e.name.as_str())
+                .map(Wanted::granted_as)
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
                 .collect();
             if !outside.is_empty() {
                 let names = outside.join(", ");
@@ -301,7 +318,7 @@ impl Daemon {
         }
         self.last_used_ms = now_ms;
         let mut values = Vec::new();
-        for entry in entries {
+        for entry in entries.iter().filter(|e| !e.external) {
             let value = match (&entry.reference, &entry.sealed) {
                 (Some(reference), _) => self.lookup(reference)?,
                 (None, Some(armored)) => self.open_sealed(&entry.name, armored)?,
