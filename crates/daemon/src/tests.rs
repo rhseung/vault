@@ -915,6 +915,47 @@ fn the_helper_reports_its_permissions_to_the_app() {
 }
 
 #[test]
+fn the_app_hands_the_helper_its_shortcuts() {
+    let mut daemon = Daemon::new("test");
+    let empty = ok(daemon.handle(request("daemon.shortcuts", json!({})), 1, [0; 16]));
+    assert_eq!(empty, json!({}));
+    ok(daemon.handle(
+        request(
+            "daemon.shortcuts.set",
+            json!({ "palette": { "key": 49, "modifiers": 2304 }, "fill": null }),
+        ),
+        2,
+        [0; 16],
+    ));
+    let seen = ok(daemon.handle(request("daemon.shortcuts", json!({})), 3, [0; 16]));
+    assert_eq!(seen["palette"]["key"], 49);
+    assert!(seen["fill"].is_null());
+    let bad = daemon.handle(
+        request(
+            "daemon.shortcuts.set",
+            json!({ "lock": { "key": 1, "modifiers": 0 } }),
+        ),
+        4,
+        [0; 16],
+    );
+    assert!(matches!(
+        bad,
+        Response::Error {
+            code: ErrorCode::Input,
+            ..
+        }
+    ));
+    let denied = daemon.handle(as_agent("daemon.shortcuts.set", json!({})), 5, [0; 16]);
+    assert!(matches!(
+        denied,
+        Response::Error {
+            code: ErrorCode::Denied,
+            ..
+        }
+    ));
+}
+
+#[test]
 fn the_app_sees_which_agents_called_lately() {
     let mut daemon = Daemon::new("test");
     daemon.handle(as_agent("daemon.status", json!({})), 10, [0; 16]);
