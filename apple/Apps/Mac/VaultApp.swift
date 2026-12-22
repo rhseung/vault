@@ -123,14 +123,17 @@ final class AppServices {
         // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
         let watcher = self.approvals
         Task { await watcher.watch() }
-        let backups = self.backups
+        Self.scheduleBackups(backups, session: session)
+        DaemonAgent.register()
+    }
+
+    private static func scheduleBackups(_ backups: BackupSchedule, session: VaultSession) {
         Task { @MainActor in
             while !Task.isCancelled {
                 await backups.runIfDue(session: session)
                 try? await Task.sleep(for: .seconds(15 * 60))
             }
         }
-        DaemonAgent.register()
     }
 
     private static func makeSetup(engine: VaultEngine, box: SyncBox, items: ItemsModel, session: VaultSession) -> SetupModel {
