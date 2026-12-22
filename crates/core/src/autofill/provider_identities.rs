@@ -4,7 +4,7 @@ use vault_macros::query;
 
 use super::passkey::Stored;
 use crate::import::draft::host;
-use crate::items::structured::text;
+use crate::items::structured::{text, websites};
 use crate::model::{ItemId, State};
 use crate::registry::{Env, OpError};
 
@@ -57,30 +57,34 @@ pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> 
         .items()
         .filter(|i| i.trashed_ms.is_none() && !i.draft && i.item_type == "login")
     {
-        let website = text(item, "website");
-        let service = if website.is_empty() {
-            String::new()
-        } else {
-            host(website)
-        };
+        let mut services: Vec<String> = websites(item)
+            .into_iter()
+            .map(host)
+            .filter(|h| !h.is_empty())
+            .collect();
+        services.sort();
+        services.dedup();
         let user = text(item, "username");
-        if !service.is_empty() && !text(item, "password").is_empty() {
-            out.passwords.push(Password {
-                item: item.id.clone(),
-                service: service.clone(),
-                user: user.to_owned(),
-            });
-        }
-        if !service.is_empty() && !text(item, "otp").is_empty() {
-            out.codes.push(Code {
-                item: item.id.clone(),
-                service: service.clone(),
-                label: if user.is_empty() {
-                    item.title.clone()
-                } else {
-                    user.to_owned()
-                },
-            });
+        let label = if user.is_empty() {
+            item.title.clone()
+        } else {
+            user.to_owned()
+        };
+        for service in services {
+            if !text(item, "password").is_empty() {
+                out.passwords.push(Password {
+                    item: item.id.clone(),
+                    service: service.clone(),
+                    user: user.to_owned(),
+                });
+            }
+            if !text(item, "otp").is_empty() {
+                out.codes.push(Code {
+                    item: item.id.clone(),
+                    service,
+                    label: label.clone(),
+                });
+            }
         }
         if let Some(stored) = Stored::of(item) {
             out.passkeys.push(Passkey {

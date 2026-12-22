@@ -73,5 +73,18 @@ mod tests {
             .run(&state, json!({ "item": id }), &env)
             .map_or_else(|_| serde_json::Value::Null, |o| o.output);
         assert_eq!(out["password"], "fake-password");
+
+        apply(
+            &mut state,
+            &crate::items::add_field::SPEC,
+            json!({ "item": id, "kind": "url", "label": "웹사이트", "value": "https://gist.github.io" }),
+        );
+        let listed = crate::autofill::provider_identities::SPEC
+            .run(&state, json!({}), &env)
+            .map_or_else(|_| serde_json::Value::Null, |o| o.output);
+        let services: Vec<&str> = listed["passwords"]
+            .as_array()
+            .map_or_default(|a| a.iter().filter_map(|p| p["service"].as_str()).collect());
+        assert_eq!(services, ["gist.github.io", "github.com"]);
     }
 }
