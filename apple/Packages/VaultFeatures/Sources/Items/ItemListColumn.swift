@@ -12,7 +12,7 @@ struct ItemListToolbar: View {
         HStack(spacing: Tokens.Space.grid * 2) {
             searchField
             if staticRendering {
-                Image(systemName: "plus")
+                Image(systemName: model.filter == .trash ? "trash.slash" : "plus")
                     .font(.system(size: 15))
                     .foregroundStyle(.token(Tokens.Colors.text))
                     .frame(width: ToolbarMetrics.button)

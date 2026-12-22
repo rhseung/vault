@@ -24,6 +24,13 @@ import VaultUI
     model.filter = .category(.wifi)
     model.selection = model.items.first { $0.title == "GIST-5G" }?.id
     try write(model, scene: "mac-wifi", icons: icons, to: folder)
+    model.filter = .all
+    model.selection = model.items.first { $0.title == "AWS" }?.id
+    model.trash()
+    model.filter = .trash
+    try write(model, scene: "mac-trash", icons: icons, to: folder)
+    model.restore()
+    model.filter = .all
     let saved = [
         SavedWiFi(ssid: "GIST-5G", security: "wpa3"),
         SavedWiFi(ssid: "Home", security: "wpa2"),
