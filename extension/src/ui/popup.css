@@ -146,3 +146,26 @@
   align-items: center;
   gap: var(--space-grid);
 }
+
+.popup-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-list-gap);
+}
+
+.popup-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-list-gap);
+  padding: 0 var(--space-list-item-vertical) var(--space-list-gap)
+    calc(
+      var(--space-list-item-vertical) + var(--size-list-icon) + var(--space-list-item-horizontal) +
+        2px
+    );
+}
+
+.popup-fields__chip:hover,
+.popup-fields__chip:focus-visible {
+  background: var(--color-selection);
+  outline: none;
+}

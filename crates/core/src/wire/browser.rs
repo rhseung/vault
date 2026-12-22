@@ -26,6 +26,9 @@ pub const ALLOWED: &[&str] = &[
     // 화면 QR: 탭에서 읽은 otpauth 주소를 항목에 붙인다. 코드는 돌려주지 않는다.
     "item.otp-match",
     "item.otp-set",
+    // 팝업 목록에서 아무 항목의 칸을 복사한다. 이름 목록은 값이 없고, 값은 맥에서 Touch ID를 거친 뒤에만 준다.
+    "autofill.provider-texts",
+    "autofill.item-copy",
 ];
 
 #[derive(Debug)]

@@ -3,6 +3,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
+use vault_core::crypto::SymmetricKey;
 use vault_core::grants::grant::{self, Grant, Use};
 use vault_core::model::Secret;
 use vault_core::proxy::fake::fake;
@@ -13,6 +14,7 @@ use vault_core::wire::{ErrorCode, Response};
 use zeroize::Zeroizing;
 
 use crate::approvals::{Pending, hex_id};
+use crate::grant_cache::Slot;
 use crate::proxy::{self, Session};
 use crate::{Daemon, error, locked};
 
@@ -78,6 +80,22 @@ struct UseInput {
     command: Option<String>,
     mode: AgentPolicy,
     entries: Vec<Wanted>,
+}
+
+const REF_PREFIX: &str = "ref:";
+
+// 같은 이름이라도 참조나 봉인 값이 바뀌면 다른 칸으로 친다. 옛 값을 새 참조의 값으로 내주지 않기 위해서다.
+fn slot(project: &str, entry: &Wanted) -> Option<Slot> {
+    let source = match (&entry.reference, &entry.sealed) {
+        (Some(reference), _) => format!("{REF_PREFIX}{reference}"),
+        (None, Some(armored)) => format!("sealed:{armored}"),
+        (None, None) => return None,
+    };
+    Some(Slot {
+        project: project.to_owned(),
+        name: entry.name.clone(),
+        source,
+    })
 }
 
 fn needs_approval(op: &str, message: String, id: String) -> Response {
@@ -206,6 +224,9 @@ impl Daemon {
         }
         self.save_grants()
             .map_err(|e| error(ErrorCode::Internal, &e.to_string()))?;
+        self.grant_cache
+            .prune(&self.grants, now_ms)
+            .map_err(|e| error(ErrorCode::Internal, &e.to_string()))?;
         self.prune_proxy(now_ms);
         Ok(json!({ "revoked": id }))
     }
@@ -233,17 +254,18 @@ impl Daemon {
             entries: &input.entries,
         };
         self.check_grant(&access, caller, now_ms, seed)?;
-        self.resolve_values(&input.entries, now_ms).map(|values| {
-            let values: serde_json::Map<String, Value> = values
-                .iter()
-                .map(|(name, value)| (name.clone(), json!(value.expose())))
-                .collect();
-            if let Caller::Agent { name } = caller {
-                self.grants
-                    .retain(|g| !(g.once && &g.agent == name && g.project == input.project));
-            }
-            json!({ "values": values })
-        })
+        self.resolve_values(&input.entries, Self::scope(caller, &input.project), now_ms)
+            .map(|values| {
+                let values: serde_json::Map<String, Value> = values
+                    .iter()
+                    .map(|(name, value)| (name.clone(), json!(value.expose())))
+                    .collect();
+                if let Caller::Agent { name } = caller {
+                    self.grants
+                        .retain(|g| !(g.once && &g.agent == name && g.project == input.project));
+                }
+                json!({ "values": values })
+            })
     }
 
     fn check_grant(
@@ -309,16 +331,29 @@ impl Daemon {
         Ok(())
     }
 
-    fn resolve_values(&mut self, entries: &[Wanted], now_ms: u64) -> Result<Vec<(String, Secret)>, Response> {
+    // 에이전트는 check_grant를 지난 뒤에만 여기 온다. 그래서 에이전트가 받은 값은 모두 grant 안의 값이라 캐시해도 된다.
+    fn scope<'a>(caller: &Caller, project: &'a str) -> Option<&'a str> {
+        matches!(caller, Caller::Agent { .. }).then_some(project)
+    }
+
+    fn resolve_values(
+        &mut self,
+        entries: &[Wanted],
+        cached_for: Option<&str>,
+        now_ms: u64,
+    ) -> Result<Vec<(String, Secret)>, Response> {
         if self.is_unlocked() && now_ms.saturating_sub(self.last_used_ms) > self.idle_lock_ms {
             self.lock();
         }
+        let wanted: Vec<&Wanted> = entries.iter().filter(|e| !e.external).collect();
         if !self.is_unlocked() {
-            return Err(locked());
+            return cached_for
+                .and_then(|project| self.cached(project, &wanted))
+                .ok_or_else(locked);
         }
         self.last_used_ms = now_ms;
         let mut values = Vec::new();
-        for entry in entries.iter().filter(|e| !e.external) {
+        for entry in &wanted {
             let value = match (&entry.reference, &entry.sealed) {
                 (Some(reference), _) => self.lookup(reference)?,
                 (None, Some(armored)) => self.open_sealed(&entry.name, armored)?,
@@ -331,7 +366,63 @@ impl Daemon {
             };
             values.push((entry.name.clone(), value));
         }
+        if let Some(project) = cached_for {
+            let slots = wanted
+                .iter()
+                .zip(&values)
+                .filter_map(|(entry, (_, value))| Some((slot(project, entry)?, Secret::new(value.expose()))));
+            self.grant_cache
+                .put(slots)
+                .map_err(|e| error(ErrorCode::Internal, &e.to_string()))?;
+        }
         Ok(values)
+    }
+
+    fn cached(&self, project: &str, wanted: &[&Wanted]) -> Option<Vec<(String, Secret)>> {
+        wanted
+            .iter()
+            .map(|entry| {
+                let value = self.grant_cache.get(&slot(project, entry)?)?;
+                Some((entry.name.clone(), Secret::new(value.expose())))
+            })
+            .collect()
+    }
+
+    // 잠금을 풀 때마다 캐시한 참조를 지금 값으로 다시 읽는다. 항목이 바뀌었거나 사라진 것을 따라간다.
+    pub(crate) fn refresh_grant_cache(&mut self, now_ms: u64) {
+        if !self.grant_cache.has_key() {
+            return;
+        }
+        let _ = self.grant_cache.prune(&self.grants, now_ms);
+        let mut fresh = Vec::new();
+        for slot in self.grant_cache.slots() {
+            let Some(reference) = slot.source.strip_prefix(REF_PREFIX) else {
+                continue;
+            };
+            match self.lookup(reference) {
+                Ok(value) => fresh.push((slot, value)),
+                Err(_) => {
+                    let _ = self.grant_cache.remove(&slot);
+                }
+            }
+        }
+        let _ = self.grant_cache.put(fresh);
+    }
+
+    pub(crate) fn set_grant_key(&mut self, input: &mut Value, caller: &Caller, now_ms: u64) -> Response {
+        if matches!(caller, Caller::Agent { .. }) {
+            return error(ErrorCode::Denied, "only the Vault app hands over the grant key");
+        }
+        let Some(key) = crate::take_bytes(input, "key").and_then(|k| SymmetricKey::from_slice(&k).ok())
+        else {
+            return error(ErrorCode::Input, "key must be 32 bytes");
+        };
+        self.grant_cache.set_key(key);
+        let _ = self.grant_cache.prune(&self.grants, now_ms);
+        if self.is_unlocked() {
+            self.refresh_grant_cache(now_ms);
+        }
+        Response::Ok(json!({ "grant_key": true }))
     }
 
     fn lookup(&self, reference: &str) -> Result<Secret, Response> {
@@ -396,7 +487,7 @@ impl Daemon {
             entries: &entries,
         };
         self.check_grant(&access, caller, now_ms, seed)?;
-        let values = self.resolve_values(&entries, now_ms)?;
+        let values = self.resolve_values(&entries, Self::scope(caller, &input.project), now_ms)?;
         let mut secrets = Vec::new();
         for (name, value) in values {
             let real = Zeroizing::new(value.expose().to_owned());

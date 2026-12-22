@@ -27,6 +27,8 @@ export type PopupItem = {
   color?: string | null;
 };
 
+export type PopupField = { id: string; label: string };
+
 export type PopupCode = { value: string; remaining: number; period: number };
 
 export type PopupState =
@@ -39,6 +41,7 @@ export type PopupState =
       host: string;
       accounts: SiteAccount[];
       items: PopupItem[];
+      fields?: Record<string, PopupField[]>;
       code?: PopupCode;
       toast?: string;
       generated?: GeneratedPassword[];
@@ -75,6 +78,7 @@ type PopupViewProps = {
   onScan?: () => void;
   onGenerate?: () => void;
   onCloseGenerator?: () => void;
+  onCopyField?: (item: string, field: PopupField) => void;
 };
 
 function Generator({
@@ -177,6 +181,35 @@ function Row({
   );
 }
 
+// 칸 값은 누를 때 맥에서 Touch ID를 거쳐 받는다. 목록에는 이름만 있다.
+function Fields({
+  item,
+  fields,
+  onCopyField,
+}: {
+  item: string;
+  fields: PopupField[] | undefined;
+  onCopyField: ((item: string, field: PopupField) => void) | undefined;
+}) {
+  if (fields === undefined || fields.length === 0) {
+    return null;
+  }
+  return (
+    <div className="popup-fields">
+      {fields.map((field) => (
+        <button
+          key={field.id}
+          type="button"
+          className="chip popup-fields__chip"
+          onClick={() => onCopyField?.(item, field)}
+        >
+          {field.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const matches = (query: string, ...texts: (string | undefined)[]) =>
   query === "" || texts.some((text) => text?.toLowerCase().includes(query.toLowerCase()));
 
@@ -186,14 +219,18 @@ function Ready({
   query,
   onFill,
   onCode,
+  onCopyField,
 }: {
   state: Extract<PopupState, { kind: "ready" }>;
   tab: PopupTab;
   query: string;
   onFill?: (item: string) => void;
   onCode?: () => void;
+  onCopyField?: (item: string, field: PopupField) => void;
 }) {
   const [selected, setSelected] = useState(0);
+  const [opened, setOpened] = useState<string>();
+  const fieldsOf = (id: string) => state.fields?.[id];
   const accounts = state.accounts.filter((a) => matches(query, a.user, a.title));
   const withCode = accounts.find((a) => a.code);
   const types = TABS.find((t) => t.id === tab)?.types ?? [];
@@ -209,26 +246,34 @@ function Ready({
         <>
           <h2 className="popup-section">{state.host}</h2>
           {accounts.map((account, index) => (
-            <Row
-              key={account.item}
-              title={account.user === "" ? account.title : account.user}
-              subtitle={accountKinds(account)}
-              icon={
-                <ItemIcon
-                  title={account.user === "" ? account.title : account.user}
-                  color={account.color}
+            <div key={account.item} className="popup-entry">
+              <Row
+                title={account.user === "" ? account.title : account.user}
+                subtitle={accountKinds(account)}
+                icon={
+                  <ItemIcon
+                    title={account.user === "" ? account.title : account.user}
+                    color={account.color}
+                  />
+                }
+                selected={index === selected}
+                onSelect={() => setSelected(index)}
+                trailing={
+                  index === selected && account.password ? (
+                    <Button kind="primary" onClick={() => onFill?.(account.item)}>
+                      채우기
+                    </Button>
+                  ) : undefined
+                }
+              />
+              {index === selected ? (
+                <Fields
+                  item={account.item}
+                  fields={fieldsOf(account.item)}
+                  onCopyField={onCopyField}
                 />
-              }
-              selected={index === selected}
-              onSelect={() => setSelected(index)}
-              trailing={
-                index === selected && account.password ? (
-                  <Button kind="primary" onClick={() => onFill?.(account.item)}>
-                    채우기
-                  </Button>
-                ) : undefined
-              }
-            />
+              ) : null}
+            </div>
           ))}
           {withCode === undefined ? null : (
             <Row
@@ -249,18 +294,24 @@ function Ready({
         <>
           {tab === "site" ? <h2 className="popup-section">최근</h2> : null}
           {listed.map((item) => (
-            <Row
-              key={item.id}
-              title={item.title}
-              subtitle={item.subtitle}
-              icon={
-                <ItemIcon
-                  title={item.title}
-                  color={item.color}
-                  {...(item.type === "login" ? {} : { symbol: typeIcon(item.type) })}
-                />
-              }
-            />
+            <div key={item.id} className="popup-entry">
+              <Row
+                title={item.title}
+                subtitle={item.subtitle}
+                icon={
+                  <ItemIcon
+                    title={item.title}
+                    color={item.color}
+                    {...(item.type === "login" ? {} : { symbol: typeIcon(item.type) })}
+                  />
+                }
+                selected={item.id === opened}
+                onSelect={() => setOpened(item.id === opened ? undefined : item.id)}
+              />
+              {item.id === opened ? (
+                <Fields item={item.id} fields={fieldsOf(item.id)} onCopyField={onCopyField} />
+              ) : null}
+            </div>
           ))}
         </>
       ) : null}
@@ -282,6 +333,7 @@ export function PopupView({
   onScan,
   onGenerate,
   onCloseGenerator,
+  onCopyField,
 }: PopupViewProps) {
   switch (state.kind) {
     case "loading":
@@ -350,6 +402,7 @@ export function PopupView({
               query={query}
               {...(onFill === undefined ? {} : { onFill })}
               {...(onCode === undefined ? {} : { onCode })}
+              {...(onCopyField === undefined ? {} : { onCopyField })}
             />
           ) : (
             <Generator
