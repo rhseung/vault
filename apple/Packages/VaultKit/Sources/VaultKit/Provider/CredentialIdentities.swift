@@ -1,12 +1,15 @@
 #if !os(watchOS)
 import AuthenticationServices
 import Foundation
+import VaultCore
 
 // 코어 autofill.provider-identities를 시스템 자동완성 목록 형태로 바꾼다. 비밀번호와 키는 들어가지 않는다.
 public struct ProviderIdentities: Decodable, Equatable, Sendable {
     public struct Password: Decodable, Equatable, Sendable {
         public let item: String
         public let service: String
+        public let match: String
+        public let site: String
         public let user: String
     }
 
@@ -21,6 +24,8 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
     public struct Code: Decodable, Equatable, Sendable {
         public let item: String
         public let service: String
+        public let match: String
+        public let site: String
         public let label: String
     }
 
@@ -35,31 +40,35 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
         return try decoder.decode(ProviderIdentities.self, from: output)
     }
 
-    // 확장이 받는 서비스 식별자(도메인이나 URL)에 맞는 것만 고른다. 하위 도메인도 같은 사이트로 본다.
+    // 확장이 받는 서비스 식별자(도메인이나 URL)에 맞는 것만 고른다. 항목 웹사이트에 정한 일치 방식을 따른다.
+    // 한 항목에 웹사이트가 여럿이면 함께 맞을 수 있어 항목마다 하나만 남긴다.
     public func passwords(for services: [String]) -> [Password] {
-        let hosts = services.map(Self.host)
-        return passwords.filter { password in hosts.contains { Self.matches($0, password.service) } }
+        var seen = Set<String>()
+        return passwords.filter { password in
+            services.contains { Self.matches($0, password.site, match: password.match) } && seen.insert(password.item).inserted
+        }
     }
 
     public func codes(for services: [String]) -> [Code] {
-        let hosts = services.map(Self.host)
-        return codes.filter { code in hosts.contains { Self.matches($0, code.service) } }
+        var seen = Set<String>()
+        return codes.filter { code in
+            services.contains { Self.matches($0, code.site, match: code.match) } && seen.insert(code.item).inserted
+        }
     }
 
-    static func host(_ identifier: String) -> String {
-        let host = URL(string: identifier)?.host() ?? identifier
-        let lowered = host.lowercased()
-        return lowered.hasPrefix("www.") ? String(lowered.dropFirst(4)) : lowered
+    // 판정은 코어 urls가 한다. 확장과 같은 공유 도메인 목록과 일치 방식을 따른다.
+    static func matches(_ identifier: String, _ site: String, match: String) -> Bool {
+        urlMatches(saved: site, mode: match, page: identifier)
     }
 
-    static func matches(_ host: String, _ service: String) -> Bool {
-        host == service || host.hasSuffix(".\(service)") || service.hasSuffix(".\(host)")
+    private static func type(_ match: String) -> ASCredentialServiceIdentifier.IdentifierType {
+        match == "domain" ? .domain : .URL
     }
 
     var credentialIdentities: [any ASCredentialIdentity] {
         var out: [any ASCredentialIdentity] = []
         for password in passwords {
-            let service = ASCredentialServiceIdentifier(identifier: password.service, type: .domain)
+            let service = ASCredentialServiceIdentifier(identifier: password.service, type: Self.type(password.match))
             out.append(ASPasswordCredentialIdentity(serviceIdentifier: service, user: password.user, recordIdentifier: password.item))
         }
         for passkey in passkeys {
@@ -75,7 +84,7 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
             )
         }
         for code in codes {
-            let service = ASCredentialServiceIdentifier(identifier: code.service, type: .domain)
+            let service = ASCredentialServiceIdentifier(identifier: code.service, type: Self.type(code.match))
             out.append(ASOneTimeCodeCredentialIdentity(serviceIdentifier: service, label: code.label, recordIdentifier: code.item))
         }
         return out

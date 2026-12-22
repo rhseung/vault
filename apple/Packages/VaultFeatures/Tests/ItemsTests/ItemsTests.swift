@@ -238,6 +238,32 @@ actor Asked {
     #expect(model.detail?.fields.last?.label == "웹사이트")
 }
 
+@Test @MainActor func setsHowAWebsiteMatchesPages() throws {
+    let model = try seededModel()
+    model.query = "AWS"
+    model.beginEditing()
+    let index = try #require(model.draft?.fields.firstIndex { $0.kind == "url" })
+    model.draft?.fields[index].urlMatch = .host
+    model.addField(.website)
+    if let last = model.draft?.fields.indices.last {
+        model.draft?.fields[last].value = "https://signin.aws.amazon.com/oauth"
+        model.draft?.fields[last].urlMatch = .exact
+    }
+    model.saveEditing()
+    #expect(model.failure == nil)
+    let modes = model.detail?.fields.filter { $0.kind == "url" }.map(\.urlMatch)
+    #expect(modes == ["host", "exact"])
+    model.beginEditing()
+    #expect(model.draft?.fields.filter { $0.kind == "url" }.map(\.urlMatch) == [.host, .exact])
+}
+
+@Test func opensWebsitesSavedWithoutAScheme() {
+    #expect(WebsiteRow.openable("github.com")?.absoluteString == "https://github.com")
+    #expect(WebsiteRow.openable("https://github.com/login")?.absoluteString == "https://github.com/login")
+    #expect(WebsiteRow.openable("app://com.example.app") == nil)
+    #expect(WebsiteRow.openable("메모") == nil)
+}
+
 @Test @MainActor func editsSectionsTagsOrderAndStructuredFields() throws {
     let model = try seededModel()
     model.query = "AWS"
