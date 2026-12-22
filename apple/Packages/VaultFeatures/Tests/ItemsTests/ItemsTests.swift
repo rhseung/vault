@@ -210,3 +210,23 @@ actor Asked {
     model.restore()
     #expect(model.trashCount == 0)
 }
+
+@MainActor
+@Test func showsEarlierPasswordsAndPutsOneBack() throws {
+    let model = try seededModel()
+    model.selection = model.items.first { $0.title == "GitHub" }?.id
+    let field = try #require(model.historyField)
+    #expect(field.id == "password")
+    #expect(model.fieldHistory("password").isEmpty)
+    model.beginEditing()
+    model.draft?.fields = model.draft?.fields.map { draft in
+        var draft = draft
+        if draft.id == "password" { draft.value = "fake-password-2" }
+        return draft
+    } ?? []
+    model.saveEditing()
+    let history = model.fieldHistory("password")
+    #expect(history.map(\.value) == ["fake-password-1"])
+    model.restore(try #require(history.first), field: "password")
+    #expect(model.fieldHistory("password").map(\.value) == ["fake-password-2"])
+}

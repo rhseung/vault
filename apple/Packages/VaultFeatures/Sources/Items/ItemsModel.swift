@@ -31,7 +31,7 @@ public final class ItemsModel {
     public private(set) var failure: String?
     public internal(set) var health = HealthReport.empty
     public internal(set) var checkingBreaches = false
-    private(set) var revealed: [String: String] = [:]
+    var revealed: [String: String] = [:]
     var draft: ItemDraft?
     var breachRanges: [String: String] = [:]
     var summaries: [String: ItemSummary] = [:]

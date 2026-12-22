@@ -3,8 +3,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::{ApprovalRequest, Caller, Env, OpError};
-use crate::model::{Effect, State};
+use super::{ApprovalRequest, Caller, Env, FieldKind, ItemTypeSpec, OpError};
+use crate::model::{Effect, Field, State};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -76,6 +76,10 @@ impl OpSpec {
             if let Effect::PutItem(item) = effect {
                 let before = state.record(&item.id);
                 item.stamp(before, &env.hlc);
+                if let Some(before) = before {
+                    let spec = super::item_type(&item.item_type);
+                    item.remember(before, |id, field| keeps_history(spec, id, field));
+                }
             }
         }
         Ok(outcome)
@@ -84,6 +88,24 @@ impl OpSpec {
     pub fn path(&self) -> impl Iterator<Item = &'static str> {
         self.id.split('.')
     }
+}
+
+fn keeps_history(spec: Option<&ItemTypeSpec>, id: &str, field: &Field) -> bool {
+    let kind = field
+        .kind
+        .as_deref()
+        .and_then(|k| k.parse::<FieldKind>().ok())
+        .or_else(|| spec.and_then(|s| s.field(id)).map(|f| f.kind));
+    matches!(
+        kind,
+        Some(
+            FieldKind::Password
+                | FieldKind::Concealed
+                | FieldKind::ConcealedMultiline
+                | FieldKind::Pin
+                | FieldKind::Totp
+        )
+    )
 }
 
 // serde_json의 오류 문구에는 입력 값이 그대로 들어가므로 바깥으로 넘기지 않는다.

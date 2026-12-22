@@ -230,6 +230,18 @@ export const OPS = [
     "summary": "Find weak, reused and breached passwords, missing 2FA, low recovery codes and expiring items"
   },
   {
+    "access": "reveal",
+    "id": "item.history",
+    "kind": "query",
+    "summary": "Show the earlier values of a password or other concealed field"
+  },
+  {
+    "access": "write",
+    "id": "item.history-restore",
+    "kind": "action",
+    "summary": "Put an earlier value of a field back"
+  },
+  {
     "access": "read",
     "id": "item.list",
     "kind": "query",

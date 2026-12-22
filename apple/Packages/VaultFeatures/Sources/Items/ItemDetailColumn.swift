@@ -76,9 +76,14 @@ struct ItemDetailColumn: View {
 struct ItemActionsMenu: View {
     let model: ItemsModel
     let trashed: Bool
+    @State private var history: ItemDetail.Field?
 
     var body: some View {
         Menu {
+            if let field = model.historyField, !trashed {
+                Button("\(field.label) 기록") { history = field }
+                Divider()
+            }
             if trashed {
                 Button("복원") { model.restore() }
                 Button("영구 삭제", role: .destructive) { model.purge() }
@@ -93,6 +98,11 @@ struct ItemActionsMenu: View {
         .menuIndicator(.hidden)
         .buttonStyle(.icon)
         .fixedSize()
+        #if os(macOS)
+        .sheet(item: $history) { field in
+            FieldHistorySheet(model: model, field: field) { history = nil }
+        }
+        #endif
     }
 }
 

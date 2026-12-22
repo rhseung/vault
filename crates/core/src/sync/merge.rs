@@ -7,7 +7,7 @@ use crate::model::stamp::{self, COLOR, DRAFT, FAVORITE, TAGS, TITLE, TRASHED, TY
 use crate::model::{Field, Hlc, Item, RecoveryCode, Revision, Secret, Section, Stamp};
 use crate::registry::{self, FieldKind, ItemTypeSpec, MergeRule};
 
-pub const HISTORY_PER_FIELD: usize = 20;
+pub use crate::model::stamp::HISTORY_PER_FIELD;
 
 // 같은 항목의 두 판을 합친다. 교환, 결합, 멱등이라 어느 기기에서 어떤 순서로 합쳐도 같은 결과가 나온다.
 // CKSyncEngine의 serverRecordChanged에서 서버 판과 내 판을 넣고, 결과를 다시 보낸다.
