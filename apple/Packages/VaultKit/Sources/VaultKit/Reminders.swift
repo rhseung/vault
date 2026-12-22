@@ -45,9 +45,20 @@ public final class ReminderScheduler {
     static var currentLead: Int { UserDefaults.standard.object(forKey: leadDaysKey) as? Int ?? 30 }
 
     // 설정에서 며칠 전에 알릴지 바꾸면 목록을 다시 읽지 않아도 바로 다시 건다.
+    // 잠긴 채 연 설정에서 "안 함"을 고르면 목록이 없어도 전에 걸어 둔 만료 알림을 지운다.
     private func leadChanged() {
-        guard Self.currentLead != lead, let latest else { return }
-        Task { await schedule(latest) }
+        guard Self.currentLead != lead else { return }
+        if let latest {
+            Task { await schedule(latest) }
+        } else if Self.currentLead < 0 {
+            lead = Self.currentLead
+            Task {
+                let center = UNUserNotificationCenter.current()
+                let expires = "\(Self.prefix)\(ItemReminder.Reason.expires.rawValue)."
+                let expiring = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(expires) }
+                center.removePendingNotificationRequests(withIdentifiers: expiring)
+            }
+        }
     }
 
     public struct Planned: Equatable, Sendable {
@@ -81,7 +92,7 @@ public final class ReminderScheduler {
                     case (.expires, _): "\(reminder.label) \(before)일 뒤 만료"
                     case (.remind, _): reminder.label
                     }
-                let id = "\(prefix)\(reminder.item).\(reminder.field).\(before)"
+                let id = "\(prefix)\(reminder.reason.rawValue).\(reminder.item).\(reminder.field).\(before)"
                 out.append(Planned(id: id, title: reminder.title, body: body, fire: fire))
             }
         }
