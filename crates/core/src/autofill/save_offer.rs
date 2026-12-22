@@ -8,7 +8,6 @@ use crate::items::structured::text;
 use crate::model::{ItemId, Secret, State};
 use crate::registry::{Env, OpError};
 use crate::saving::{FormKind, SaveOffer, Saved, Submission, decide};
-use crate::urls::{self, Strength};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
@@ -54,20 +53,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         });
     }
     // 잘 맞는 항목부터 넘겨, 같은 아이디가 여럿이면 가장 가까운 사이트의 항목을 고친다.
-    let mut items: Vec<_> = state
-        .items()
-        .filter(|i| i.in_use() && i.item_type == "login" && site::on_page(i, &input.url).is_some())
-        .collect();
-    items.sort_by_key(|i| std::cmp::Reverse(site::on_page(i, &input.url)));
-    // 도메인만 같은 항목(형제 하위 도메인, 공유 도메인)은 이 페이지에서 쓴 비밀번호가 같을 때만 같은 계정으로 본다.
-    // 아니면 save-login처럼 새로 만들게 한다.
-    items.retain(|i| {
-        site::on_page(i, &input.url) > Some(Strength::Domain)
-            || site::website_matches(i)
-                .iter()
-                .any(|(saved, _)| urls::same_host_ignoring_www(saved, &input.url))
-            || text(i, "password") == input.password.expose()
-    });
+    let items = site::save_candidates(state, &input.url, input.password.expose());
     let saved: Vec<Saved<'_>> = items
         .iter()
         .map(|i| Saved {
