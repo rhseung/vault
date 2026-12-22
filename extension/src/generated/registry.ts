@@ -171,6 +171,12 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "item.adopt",
+    "kind": "action",
+    "summary": "Take in an item moved from another vault"
+  },
+  {
+    "access": "write",
     "id": "item.archive",
     "kind": "action",
     "summary": "Archive an item, or take it out of the archive"
@@ -246,6 +252,12 @@ export const OPS = [
     "id": "item.env-unset",
     "kind": "action",
     "summary": "Remove a variable, or one profile's value, from an environment variable bundle"
+  },
+  {
+    "access": "reveal",
+    "id": "item.export",
+    "kind": "query",
+    "summary": "Hand over a whole item, history included, to move it to another vault"
   },
   {
     "access": "read",
@@ -360,6 +372,12 @@ export const OPS = [
     "id": "item.scan-text",
     "kind": "query",
     "summary": "Split text recognized in a card or ID photo into item fields"
+  },
+  {
+    "access": "write",
+    "id": "item.ssh-generate",
+    "kind": "action",
+    "summary": "Make a new Ed25519 SSH key and save it as an SSH key item"
   },
   {
     "access": "write",

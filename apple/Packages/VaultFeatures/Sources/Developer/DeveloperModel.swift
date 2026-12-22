@@ -87,10 +87,12 @@ public final class DeveloperModel {
     public private(set) var unavailable = false
     public private(set) var locked = false
     public private(set) var hookInstalled = false
+    public private(set) var agentAtLogin = false
     public internal(set) var projects: [Project] = []
     public internal(set) var projectProblem: String?
     public var selectedProject: Project.ID?
     public let agentSocket: String
+    private let loginAgent: AgentAtLogin
     private let zshrc: URL
     let call: @MainActor (String, JSONValue) throws -> JSONValue
     private let copier: @MainActor (String) -> Void
@@ -103,7 +105,8 @@ public final class DeveloperModel {
             agentSocket: home.path + "/.vault/ssh-agent.sock",
             zshrc: home.appendingPathComponent(".zshrc"),
             copier: copier,
-            terminal: Self.openInTerminal
+            terminal: Self.openInTerminal,
+            loginAgent: .system
         ) { op, input in
             try client.call(op, input: input)
         }
@@ -114,6 +117,7 @@ public final class DeveloperModel {
         zshrc: URL,
         copier: @escaping @MainActor (String) -> Void,
         terminal: @escaping @MainActor (String) -> Void = { _ in },
+        loginAgent: AgentAtLogin = .off,
         clock: @escaping @MainActor () -> Date = { Date() },
         call: @escaping @MainActor (String, JSONValue) throws -> JSONValue
     ) {
@@ -122,11 +126,18 @@ public final class DeveloperModel {
         self.copier = copier
         self.clock = clock
         self.terminal = terminal
+        self.loginAgent = loginAgent
         self.call = call
+    }
+
+    public func setAgentAtLogin(_ enabled: Bool) {
+        try? loginAgent.set(enabled)
+        agentAtLogin = loginAgent.get()
     }
 
     public func refresh() {
         refreshedAt = clock()
+        agentAtLogin = loginAgent.get()
         hookInstalled = (try? String(contentsOf: zshrc, encoding: .utf8))?.contains(Self.shellHook) ?? false
         do {
             let status = try call("daemon.status", .object([:]))
@@ -213,3 +224,16 @@ public final class DeveloperModel {
     }
 }
 #endif
+
+public struct AgentAtLogin: Sendable {
+    let get: @Sendable @MainActor () -> Bool
+    let set: @Sendable @MainActor (Bool) throws -> Void
+
+    static let off = AgentAtLogin(get: { false }, set: { _ in })
+
+    #if os(macOS)
+    static let system = AgentAtLogin(get: { SSHAgentService.isEnabled }, set: { try SSHAgentService.setEnabled($0) })
+    #else
+    static let system = off
+    #endif
+}
