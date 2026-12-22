@@ -1,4 +1,4 @@
-use crate::model::{EnvTable, PersonName, PostalAddress, Script};
+use crate::model::{EnvTable, PersonName, PostalAddress, RecoveryCodes, Script};
 use crate::registry::FieldKind;
 
 // 필드 하나가 폼의 여러 칸을 채울 수 있다(이름 → 성, 이름, 전체 이름). 폼 칸의 autocomplete 토큰과 표기로 값을 고른다.
@@ -43,6 +43,33 @@ pub fn display(kind: FieldKind, raw: &str) -> Vec<String> {
     }
 }
 
+// 숨김 필드라도 값이 아닌 겉모양(남은 복구 코드 수, 패스키 사용자 이름)은 목록과 상세에 보인다.
+pub fn outline(kind: FieldKind, raw: &str) -> Vec<String> {
+    match kind {
+        FieldKind::RecoveryCodes => {
+            let codes = RecoveryCodes::from_value(raw);
+            if codes.0.is_empty() {
+                Vec::new()
+            } else {
+                vec![format!("{} / {}", codes.remaining(), codes.0.len())]
+            }
+        }
+        FieldKind::Passkey => serde_json::from_str::<serde_json::Value>(raw)
+            .ok()
+            .and_then(|v| {
+                ["username", "userDisplayName", "rpId"].iter().find_map(|key| {
+                    v.get(key)
+                        .and_then(serde_json::Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                })
+            })
+            .into_iter()
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 fn dedupe(lines: Vec<String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::with_capacity(lines.len());
     for line in lines {
@@ -55,7 +82,7 @@ fn dedupe(lines: Vec<String>) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{display, value};
+    use super::{display, outline, value};
     use crate::model::Script;
     use crate::registry::FieldKind;
 
@@ -80,5 +107,14 @@ mod tests {
     #[test]
     fn shows_both_spellings_of_a_name() {
         assert_eq!(display(FieldKind::Name, NAME), ["류현승", "Hyunseung Ryu"]);
+    }
+
+    #[test]
+    fn outlines_concealed_fields_without_their_values() {
+        let codes = r#"[{"code":"aaaa1111","used":true},{"code":"bbbb2222"},{"code":"cccc3333"}]"#;
+        assert_eq!(outline(FieldKind::RecoveryCodes, codes), ["2 / 3"]);
+        let passkey = r#"{"rpId":"github.com","username":"octo","key":"secret"}"#;
+        assert_eq!(outline(FieldKind::Passkey, passkey), ["octo"]);
+        assert_eq!(outline(FieldKind::Password, "hunter2"), Vec::<String>::new());
     }
 }

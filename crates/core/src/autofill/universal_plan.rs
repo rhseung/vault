@@ -4,7 +4,7 @@ use vault_macros::query;
 
 use super::universal_memory::{self as memory, Method};
 use crate::items::layout;
-use crate::items::structured::text;
+use crate::items::structured::{text, websites};
 use crate::model::{Item, ItemId, State};
 use crate::registry::{Env, OpError, fill_kinds};
 
@@ -232,7 +232,12 @@ fn candidates(
     }
     if let Some(page) = input.url.as_deref().and_then(host) {
         let mut found: Vec<&Item> = live_logins(state)
-            .filter(|item| host(text(item, "website")).is_some_and(|h| same_site(&h, &page)))
+            .filter(|item| {
+                websites(item)
+                    .into_iter()
+                    .filter_map(host)
+                    .any(|h| same_site(&h, &page))
+            })
             .collect();
         found.sort_by(|a, b| a.title.cmp(&b.title));
         for item in found {

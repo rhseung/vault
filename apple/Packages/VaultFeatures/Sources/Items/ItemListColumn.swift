@@ -13,8 +13,10 @@ struct ItemListToolbar: View {
             searchField
             if staticRendering {
                 Image(systemName: "plus")
-                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
-                    .frame(width: Tokens.Size.control, height: Tokens.Size.control)
+                    .font(.system(size: 15))
+                    .foregroundStyle(.token(Tokens.Colors.text))
+                    .frame(width: ToolbarMetrics.button)
+                    .toolbarGroup()
                     .accessibilityHidden(true)
             } else {
                 NewItemMenu(model: model)
@@ -26,11 +28,11 @@ struct ItemListToolbar: View {
     private var searchField: some View {
         HStack(spacing: Tokens.Space.groupGap) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                .foregroundStyle(.token(Tokens.Colors.textSecondary))
                 .accessibilityHidden(true)
             if staticRendering {
                 Text("검색")
-                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                    .foregroundStyle(.token(Tokens.Colors.textSecondary))
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 TextField("검색", text: $model.query)
@@ -43,9 +45,7 @@ struct ItemListToolbar: View {
                 .accessibilityHidden(true)
         }
         .tokenFont(Tokens.Fonts.body)
-        .padding(.horizontal, Tokens.Space.grid * 2.5)
-        .frame(height: Tokens.Size.control)
-        .background(.token(Tokens.Colors.fill), in: Capsule())
+        .toolbarField()
         .background {
             Button("검색") { searching = true }
                 .keyboardShortcut("f", modifiers: .command)
@@ -82,9 +82,16 @@ struct ItemListColumn: View {
                 Button {
                     model.selection = item.id
                 } label: {
-                    let selected = model.selection == item.id
-                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: selected) {
+                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: model.selection == item.id) {
                         ItemIcon(type: item.type, title: item.title, color: item.color)
+                    } trailing: {
+                        if item.twoFactor && !staticRendering {
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                ListCountdown(date: context.date)
+                            }
+                        } else if item.twoFactor {
+                            ListCountdown(date: .now)
+                        }
                     }
                     .contentShape(Rectangle())
                 }
@@ -110,8 +117,19 @@ struct NewItemMenu: View {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(IconButtonStyle(filled: true))
+        .buttonStyle(.toolbar)
         .fixedSize()
+        .toolbarGroup()
+    }
+}
+// 목록에서는 코드를 꺼내지 않고 남은 시간만 보인다. 대부분의 사이트가 30초 주기라 그 기준으로 그린다.
+struct ListCountdown: View {
+    let date: Date
+
+    var body: some View {
+        let period = 30.0
+        let remaining = period - date.timeIntervalSince1970.truncatingRemainder(dividingBy: period)
+        CountdownRing(remaining: remaining, period: period, size: 14)
     }
 }
 #endif

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import VaultKit
+import VaultUI
 
 @testable import Items
 
@@ -108,6 +109,24 @@ final class Copies {
     #expect(model.revealed.isEmpty)
 }
 
+@Test @MainActor func showsAndCopiesTheCurrentOneTimeCode() throws {
+    let copies = Copies()
+    let model = try seededModel { text, concealed in
+        copies.texts.append(text)
+        copies.concealed.append(concealed)
+    }
+    model.selection = model.items.first { $0.title == "GitHub" }?.id
+    let code = try #require(model.oneTimeCode())
+    #expect(code.code.count == 6)
+    #expect(code.period == 30)
+    #expect((1...30).contains(code.remainingSeconds))
+    model.copyOneTimeCode()
+    #expect(copies.concealed.last == true)
+    #expect(copies.texts.last?.count == 6)
+    #expect(OneTimeCodeFormat.grouped("482913") == "482 913")
+    #expect(OneTimeCodeFormat.grouped("12345678") == "1234 5678")
+}
+
 @Test @MainActor func editsTitleAndFields() throws {
     let model = try seededModel()
     model.query = "AWS"
@@ -127,6 +146,20 @@ final class Copies {
     #expect(model.detail?.title == "AWS 콘솔")
     #expect(model.detail?.fields.first { $0.id == "username" }?.value == "admin")
     #expect(model.detail?.fields.contains { $0.label == "계정 번호" && $0.value == "123456789012" } == true)
+}
+
+@Test @MainActor func addsASecondWebsite() throws {
+    let model = try seededModel()
+    model.query = "AWS"
+    model.beginEditing()
+    model.addField(.website)
+    if let last = model.draft?.fields.indices.last {
+        model.draft?.fields[last].value = "https://signin.aws.amazon.com"
+    }
+    model.saveEditing()
+    let websites = model.detail?.fields.filter { $0.kind == "url" }.map(\.value)
+    #expect(websites?.last == "https://signin.aws.amazon.com")
+    #expect(model.detail?.fields.last?.label == "웹사이트")
 }
 
 @Test @MainActor func trashesAndRestores() throws {

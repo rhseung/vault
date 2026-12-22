@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vault_macros::query;
 
-use super::structured::text;
+use super::structured::{text, websites};
 use crate::crypto::Totp;
 use crate::import::draft::host;
 use crate::model::{ItemId, Secret, State};
@@ -45,20 +45,23 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         .items()
         .filter(|item| item.item_type == "login" && item.trashed_ms.is_none())
         .filter_map(|item| {
-            let item_host = host(text(item, "website"));
+            let hosts: Vec<String> = websites(item)
+                .into_iter()
+                .map(host)
+                .filter(|h| !h.is_empty())
+                .collect();
             let title = item.title.to_lowercase();
             let username = text(item, "username");
             let mut score = 0;
             if let Some(page) = &page
-                && !item_host.is_empty()
-                && (page == &item_host
-                    || page.ends_with(&format!(".{item_host}"))
-                    || item_host.ends_with(&format!(".{page}")))
+                && hosts.iter().any(|h| {
+                    page == h || page.ends_with(&format!(".{h}")) || h.ends_with(&format!(".{page}"))
+                })
             {
                 score += 4;
             }
             if let Some(issuer) = &issuer
-                && (title.contains(issuer.as_str()) || item_host.contains(issuer.as_str()))
+                && (title.contains(issuer.as_str()) || hosts.iter().any(|h| h.contains(issuer.as_str())))
             {
                 score += 2;
             }
@@ -84,4 +87,30 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         account: totp.account().map(str::to_owned),
         candidates: scored.into_iter().take(5).map(|(_, c)| c).collect(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::items::test_support::{apply, login};
+    use crate::registry::{Caller, Env};
+
+    #[test]
+    fn a_second_website_matches_the_qr_page() {
+        let (mut state, id) = login();
+        apply(
+            &mut state,
+            &crate::items::add_field::SPEC,
+            json!({ "item": id, "kind": "url", "label": "웹사이트", "value": "https://sso.example.com" }),
+        );
+        let matched = super::SPEC
+            .run(
+                &state,
+                json!({ "uri": "otpauth://totp/me?secret=JBSWY3DPEHPK3PXP", "website": "https://sso.example.com/2fa" }),
+                &Env::fixed(Caller::Human),
+            )
+            .map_or_default(|o| o.output);
+        assert_eq!(matched["candidates"][0]["id"], json!(id.0));
+    }
 }
