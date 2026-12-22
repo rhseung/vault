@@ -118,7 +118,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
 fn update(state: &State, id: &ItemId, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
     let item = state
         .item(id)
-        .filter(|i| i.trashed_ms.is_none() && i.item_type == "login")
+        .filter(|i| i.in_use() && i.item_type == "login")
         .ok_or_else(|| OpError::NotFound(id.clone()))?;
     let mut fields = BTreeMap::from([("password".to_owned(), input.password)]);
     if text(item, "username").is_empty() && !input.username.is_empty() {

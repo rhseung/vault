@@ -57,8 +57,9 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
     case "save": {
       await browser.storage.session.remove(offerKey(tab));
       const { offer } = request;
+      // 배너는 로그인 뒤 넘어간 페이지에 뜨므로 로그인한 페이지 주소로 저장한다.
       const reply = await call("autofill.save-login", {
-        url,
+        url: offer.url,
         username: offer.username,
         password: offer.password,
         title: request.title.trim() === "" ? offer.title : request.title.trim(),
@@ -67,8 +68,12 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
       return "ok" in reply ? reply.ok : undefined;
     }
     case "never": {
+      const stored = await browser.storage.session.get(offerKey(tab));
+      const offer = stored[offerKey(tab)] as Offer | undefined;
       await browser.storage.session.remove(offerKey(tab));
-      const reply = await call("autofill.never-save", { host: new URL(url).hostname });
+      const reply = await call("autofill.never-save", {
+        host: offer?.host ?? new URL(url).hostname,
+      });
       return "ok" in reply;
     }
     case "offer": {
@@ -85,10 +90,13 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
           ? (reply.ok as { offer: string; item?: string; title: string })
           : undefined;
       if (decided === undefined || decided.offer === "nothing") {
+        // 앞서 틀린 비밀번호로 남긴 제안이 다음 페이지에 뜨지 않게 지운다.
+        await browser.storage.session.remove(offerKey(tab));
         return false;
       }
       const offer: Offer = {
         host: new URL(url).hostname,
+        url,
         username: request.username,
         password,
         kind: decided.offer as Offer["kind"],

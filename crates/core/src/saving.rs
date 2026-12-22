@@ -66,6 +66,13 @@ pub fn decide(kind: FormKind, submission: &Submission<'_>, saved: &[Saved<'_>]) 
         };
     }
     let accounts: Vec<&Saved<'_>> = saved.iter().filter(|s| !s.draft).collect();
+    // 같은 아이디와 비밀번호가 이미 어딘가 있으면 묻지 않는다.
+    if accounts
+        .iter()
+        .any(|s| s.password == Some(secret) && (username.is_none() || same_user(s.username, username)))
+    {
+        return SaveOffer::Nothing;
+    }
     let target = accounts
         .iter()
         .find(|s| same_user(s.username, username))
@@ -172,5 +179,30 @@ mod tests {
             SaveOffer::FinishDraft { item: "d".into() }
         );
         assert_eq!(decide(FormKind::Signup, &signup, &SAVED), SaveOffer::SaveNew);
+    }
+
+    #[test]
+    fn any_account_with_the_same_password_is_enough() {
+        let saved = [
+            Saved {
+                item: "a",
+                username: Some("admin"),
+                password: Some("one"),
+                draft: false,
+            },
+            Saved {
+                item: "b",
+                username: Some("admin"),
+                password: Some("two"),
+                draft: false,
+            },
+        ];
+        let submission = Submission {
+            username: Some("admin"),
+            password: Some("two"),
+            new_password: None,
+            confirm: None,
+        };
+        assert_eq!(decide(FormKind::Login, &submission, &saved), SaveOffer::Nothing);
     }
 }
