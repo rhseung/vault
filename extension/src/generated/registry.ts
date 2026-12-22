@@ -159,6 +159,12 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "item.archive",
+    "kind": "action",
+    "summary": "Archive an item, or take it out of the archive"
+  },
+  {
+    "access": "write",
     "id": "item.create",
     "kind": "action",
     "summary": "Create an item"
@@ -174,6 +180,12 @@ export const OPS = [
     "id": "item.db-url",
     "kind": "query",
     "summary": "Build the connection URL of a database item"
+  },
+  {
+    "access": "write",
+    "id": "item.duplicate",
+    "kind": "action",
+    "summary": "Copy an item into a new one"
   },
   {
     "access": "write",
