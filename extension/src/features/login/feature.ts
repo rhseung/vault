@@ -189,7 +189,12 @@ let remembered: string | undefined;
 
 function capture() {
   const inputs = passwordInputs();
-  const fields = inputs.filter((field) => field.value !== "");
+  const code = codeInput();
+  const first = inputs.find((input) => input !== code && input.value !== "");
+  // 같은 폼의 칸만 본다. 일회용 코드나 PIN을 password 칸으로 받는 폼이 있어 코드 칸은 뺀다.
+  const fields = inputs.filter(
+    (input) => input !== code && input.value !== "" && input.form === first?.form,
+  );
   const field = fields[0];
   if (inputs.length === 0) {
     const identifier = identifierInput();
@@ -205,10 +210,14 @@ function capture() {
     return;
   }
   const username = usernameInput(field)?.value || remembered || "";
-  // 칸이 둘 이상이면 비밀번호 변경이다. 새 값과 확인 칸이 같을 때만 새 비밀번호로 본다.
+  // 칸이 셋이면 현재, 새, 확인 칸이고 새 값과 확인이 같을 때만 새 비밀번호로 본다.
+  // 칸이 둘뿐이면 변경 폼이라는 표시(new-password, 이름에 new)가 있을 때만 둘째를 새 비밀번호로 본다.
   const [current, next, confirm] = fields.map((f) => f.value);
+  const marked =
+    fields[1] !== undefined &&
+    /new/i.test(`${fields[1].autocomplete} ${fields[1].name} ${fields[1].id}`);
   const newPassword =
-    next !== undefined && next !== current && (confirm === undefined || confirm === next)
+    next !== undefined && next !== current && (confirm === undefined ? marked : confirm === next)
       ? next
       : undefined;
   if (
