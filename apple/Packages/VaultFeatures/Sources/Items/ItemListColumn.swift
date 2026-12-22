@@ -82,9 +82,9 @@ struct ItemListColumn: View {
         LazyVStack(spacing: Tokens.Space.listGap) {
             ForEach(model.items) { item in
                 Button {
-                    model.selection = item.id
+                    choose(item.id)
                 } label: {
-                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: model.selection == item.id) {
+                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: isSelected(item.id)) {
                         ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site, icon: item.icon)
                     } trailing: {
                         if item.twoFactor && !staticRendering {
@@ -99,6 +99,23 @@ struct ItemListColumn: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+    }
+
+    private func isSelected(_ id: String) -> Bool {
+        model.picked.isEmpty ? model.selection == id : model.picked.contains(id)
+    }
+
+    // Finder처럼 ⌘ 클릭은 하나씩 더하고 빼며, ⇧ 클릭은 지금 항목부터 범위로 고른다.
+    private func choose(_ id: String) {
+        let flags = NSEvent.modifierFlags
+        if flags.contains(.command) {
+            model.pick(id, mode: .toggle)
+        } else if flags.contains(.shift) {
+            model.pick(id, mode: .range)
+        } else {
+            model.selection = id
+            model.picked = []
         }
     }
 }
@@ -137,6 +154,7 @@ struct NewItemMenu: View {
                 }
             }
             Divider()
+            Button("새 SSH 키 만들기") { model.generateSSHKey() }
             Button("화면에서 QR 찾기") { model.findCodesOnScreen() }
             Button("Mac에 저장된 Wi-Fi 가져오기…") { importingWiFi = true }
         } label: {

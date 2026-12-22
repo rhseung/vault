@@ -100,7 +100,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
         .recent
         .as_ref()
         .and_then(|id| state.item(id))
-        .filter(|item| item.trashed_ms.is_none());
+        .filter(|item| item.in_use());
     let fill = fill(&input, recent);
     let linked: Vec<ItemId> = remembered.as_ref().map_or_default(|m| m.items.clone());
     let candidates = candidates(state, &input, &fill, recent, &linked);
@@ -198,9 +198,7 @@ fn same_site(a: &str, b: &str) -> bool {
 }
 
 fn live_logins(state: &State) -> impl Iterator<Item = &Item> {
-    state
-        .items()
-        .filter(|i| i.trashed_ms.is_none() && i.item_type == "login")
+    state.items().filter(|i| i.in_use() && i.item_type == "login")
 }
 
 fn candidate(item: &Item, reason: Reason) -> Candidate {
@@ -236,7 +234,7 @@ fn candidates(
         }
     }
     for id in linked {
-        if let Some(item) = state.item(id).filter(|i| i.trashed_ms.is_none()) {
+        if let Some(item) = state.item(id).filter(|i| i.in_use()) {
             push(item, Reason::Linked, &mut out);
         }
     }
@@ -274,7 +272,7 @@ fn candidates(
 fn by_kind(state: &State, kind: &str) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = state
         .items()
-        .filter(|i| i.trashed_ms.is_none())
+        .filter(|i| i.in_use())
         .filter(|item| {
             layout::spec(item).is_ok_and(|spec| {
                 layout::ordered(item, spec)
