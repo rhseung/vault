@@ -3,7 +3,7 @@ import VaultKit
 
 public struct ApprovalRequest: Identifiable, Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case op, grant, access, secret
+        case op, grant, access, secret, fill
     }
 
     public let id: String
@@ -33,6 +33,9 @@ public struct ApprovalRequest: Identifiable, Equatable, Sendable {
             return "\(name)\(Korean.objectParticle(after: name)) 넣어 주세요"
         case .op:
             return Self.opTitle(summary["op"]?.string ?? "")
+        case .fill:
+            let title = summary["title"]?.string ?? ""
+            return "\(title)\(Korean.objectParticle(after: title)) 채우려고 합니다"
         }
     }
 
@@ -52,7 +55,7 @@ public struct ApprovalRequest: Identifiable, Equatable, Sendable {
             if let description = summary["description"]?.string, !description.isEmpty {
                 rows.append(ApprovalRow(label: "용도", value: description))
             }
-        case .op:
+        case .op, .fill:
             if let site = summary["site"]?.string {
                 rows.append(ApprovalRow(label: "사이트", value: site))
             }
@@ -79,6 +82,8 @@ public struct ApprovalRequest: Identifiable, Equatable, Sendable {
             "item.env-set": "환경 변수를 바꾸려고 합니다",
             "import.apply": "가져오기를 하려고 합니다",
             "autofill.agent-login": "브라우저에서 로그인하려고 합니다",
+            "item.reveal": "값을 보려고 합니다",
+            "ref.read": "값을 읽으려고 합니다",
         ]
         return titles[op] ?? "\(op)\(Korean.objectParticle(after: op)) 실행하려고 합니다"
     }

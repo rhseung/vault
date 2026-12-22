@@ -34,4 +34,10 @@ func request(_ json: String) throws -> ApprovalRequest {
     #expect(op.title == "항목을 만들려고 합니다")
     #expect(op.rows.map(\.value) == ["Stripe", "password"])
 }
+
+@Test func asksBeforeFillingACard() throws {
+    let fill = try request(#"{"id":"c3","kind":"fill","at_ms":1,"op":"daemon.fill","title":"현대카드","site":"shop.example.com"}"#)
+    #expect(fill.title == "현대카드를 채우려고 합니다")
+    #expect(fill.rows.map(\.value) == ["shop.example.com", "현대카드"])
+}
 #endif

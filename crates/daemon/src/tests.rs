@@ -724,6 +724,64 @@ fn provider_and_lease_entries_follow_the_variable_they_fill() -> TestResult {
     Ok(())
 }
 
+// 맥 앱이 승인 창에서 확인을 누른 것처럼 답하고 결과를 돌려받는다.
+fn confirmed(daemon: &mut Daemon, asked: &Response) -> Value {
+    let Response::NeedsApproval { id: Some(id), .. } = asked else {
+        return Value::Null;
+    };
+    let decided = ok(daemon.handle(
+        request("daemon.decide", json!({ "id": id, "approve": true })),
+        10,
+        [0; 16],
+    ));
+    decided["result"].clone()
+}
+
+#[test]
+fn cards_and_fields_marked_for_reauth_are_confirmed_before_filling() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    seeded(&mut daemon, &fixture);
+    let card = ok(daemon.handle(request("item.list", json!({ "query": "Test Card" })), 3, [0; 16]));
+    let card = card["items"][0]["id"].clone();
+    let fields = json!([{ "autocomplete": "cc-number", "type": "text" }]);
+    let page = "https://shop.example.com/pay";
+    let asked = daemon.handle(
+        request(
+            "daemon.fill",
+            json!({ "page": page, "item": card, "fields": fields }),
+        ),
+        4,
+        [7; 16],
+    );
+    assert!(matches!(asked, Response::NeedsApproval { .. }));
+    assert!(!format!("{asked:?}").contains("4111"));
+    let filled = confirmed(&mut daemon, &asked);
+    assert_eq!(filled["values"][0]["text"], "4111111111111111");
+
+    let found = ok(daemon.handle(request("item.list", json!({ "query": "GitHub" })), 5, [0; 16]));
+    let github = found["items"][0]["id"].clone();
+    ok(daemon.handle(
+        request(
+            "item.edit-field",
+            json!({ "item": github, "field": "password", "reauth": true }),
+        ),
+        6,
+        [8; 16],
+    ));
+    let login = json!([{ "autocomplete": "current-password", "type": "password" }]);
+    let asked = daemon.handle(
+        request(
+            "daemon.fill",
+            json!({ "page": "https://github.com/login", "item": github, "fields": login }),
+        ),
+        7,
+        [9; 16],
+    );
+    assert_eq!(confirmed(&mut daemon, &asked)["values"][0]["text"], "fake-pass-1");
+    Ok(())
+}
+
 fn seeded(daemon: &mut Daemon, fixture: &Fixture) {
     ok(daemon.handle(fixture.unlock(&[]), 1, [0; 16]));
     let items = [
@@ -874,14 +932,15 @@ fn fill_splits_a_phone_number_across_korean_boxes() -> TestResult {
         [0; 16],
     ));
     assert_eq!(found["items"][0]["title"], "Me");
-    let filled = ok(daemon.handle(
+    let asked = daemon.handle(
         request(
             "daemon.fill",
             json!({ "page": page, "item": created["id"], "fields": fields }),
         ),
         4,
         [0; 16],
-    ));
+    );
+    let filled = confirmed(&mut daemon, &asked);
     assert_eq!(filled["values"][0]["pick"], 1);
     assert_eq!(filled["values"][1]["text"], "1234");
     assert_eq!(filled["values"][2]["text"], "5678");

@@ -65,6 +65,7 @@ public final class ItemsModel {
     // 앱이 넣는다. 목록을 새로 읽을 때마다 만료일과 알림 날짜를 넘긴다.
     public var remind: (@MainActor ([ItemReminder]) async -> Void)?
     let copier: @MainActor (String, Bool) -> Void
+    var confirm: @MainActor (String) async -> Bool = Authenticator.confirm
     let breaches: BreachRanges?
     let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -138,18 +139,37 @@ public final class ItemsModel {
     func toggleReveal(_ field: ItemDetail.Field) {
         if revealed[field.id] != nil {
             revealed[field.id] = nil
-        } else if let value = try? concealedValue(field.id) {
-            revealed[field.id] = value
+            return
+        }
+        reauthenticated(field, "\(field.label) 보기") { [weak self] approved in
+            if let value = try? self?.concealedValue(field.id, approved: approved) { self?.revealed[field.id] = value }
         }
     }
 
-    func copy(_ field: ItemDetail.Field) {
+    // 다시 확인할 칸은 Touch ID 뒤에 복사하므로, 실제로 복사했을 때만 done을 부른다.
+    func copy(_ field: ItemDetail.Field, then done: @escaping @MainActor () -> Void = {}) {
         guard field.concealed else {
             copier(field.text, false)
+            done()
             return
         }
-        if let value = try? concealedValue(field.id) {
-            copier(value, true)
+        reauthenticated(field, "\(field.label) 복사") { [weak self] approved in
+            guard let value = try? self?.concealedValue(field.id, approved: approved) else { return }
+            self?.copier(value, true)
+            done()
+        }
+    }
+
+    // "볼 때 다시 확인"을 켠 칸은 잠금이 풀려 있어도 매번 Touch ID나 기기 암호를 묻는다.
+    func reauthenticated(_ field: ItemDetail.Field, _ reason: String, then action: @escaping @MainActor (Bool) -> Void) {
+        guard field.reauth == true else {
+            action(false)
+            return
+        }
+        let item = selection
+        Task { @MainActor [weak self] in
+            guard let self, await confirm(reason), selection == item else { return }
+            action(true)
         }
     }
 
@@ -233,17 +253,17 @@ public final class ItemsModel {
         detail = try? decoder.decode(ItemDetail.self, from: engine.run("item.get", input: IdInput(id: selection)).output)
     }
 
-    private func concealedValue(_ field: String) throws -> String? {
-        try reveal(field: field)[field]
+    private func concealedValue(_ field: String, approved: Bool = false) throws -> String? {
+        try reveal(field: field, approved: approved)[field]
     }
 
-    func allConcealedValues() throws -> [String: String] {
-        try reveal(field: nil)
+    func allConcealedValues(approved: Bool = false) throws -> [String: String] {
+        try reveal(field: nil, approved: approved)
     }
 
-    private func reveal(field: String?) throws -> [String: String] {
+    private func reveal(field: String?, approved: Bool) throws -> [String: String] {
         guard let selection else { return [:] }
-        let result = try engine.run("item.reveal", input: RevealInput(id: selection, field: field))
+        let result = try engine.run("item.reveal", input: RevealInput(id: selection, field: field), approved: approved)
         return try decoder.decode(RevealOutput.self, from: result.output).values
     }
 }
@@ -255,8 +275,21 @@ extension ItemsModel {
         return oneTimeCode(for: selection)
     }
 
-    func copyOneTimeCode() {
-        if let code = oneTimeCode() { copier(code.code, true) }
+    func copyOneTimeCode(then done: @escaping @MainActor () -> Void = {}) {
+        guard let id = selection else { return }
+        let field = detail?.fields.first { $0.id == "otp" }
+        guard let field else {
+            if let code = oneTimeCode(for: id) {
+                copier(code.code, true)
+                done()
+            }
+            return
+        }
+        reauthenticated(field, "\(field.label) 복사") { [weak self] approved in
+            guard let code = self?.oneTimeCode(for: id, approved: approved) else { return }
+            self?.copier(code.code, true)
+            done()
+        }
     }
 
     func recoveryCodes(_ field: ItemDetail.Field) -> [RecoveryCode] {

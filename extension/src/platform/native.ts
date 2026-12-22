@@ -70,7 +70,7 @@ async function waitForApproval(id: string, deadline: number): Promise<Approved> 
 }
 
 // 값을 돌려주는 동작은 맥 앱이 Touch ID 창을 띄운다. 확장은 결과가 나올 때까지 기다린다.
-export async function callApproved(op: OpId, input: unknown): Promise<Approved> {
+export async function callApproved(op: OpId | HostOp, input: unknown): Promise<Approved> {
   let reply: Response;
   try {
     reply = await call(op, input);

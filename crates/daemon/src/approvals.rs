@@ -44,6 +44,10 @@ pub(crate) enum Pending {
         caller: Caller,
         claim: String,
     },
+    // 카드, 신분 정보, 다시 확인할 칸을 페이지에 넣는 것. 결과에 값이 들어가므로 사람 호출자만 읽는다.
+    Fill {
+        input: Value,
+    },
     // SSH 서명은 매번 사람이 확인한다. 서명할 데이터는 세션 해시라 비밀이 아니다.
     Sign {
         item: String,
@@ -63,6 +67,8 @@ pub(crate) struct Approval {
     pending: Pending,
     // 승인 처리 때 pending은 비워지므로 결과를 받을 열쇠는 따로 둔다.
     claim: Option<String>,
+    // 채울 값(카드 번호 등)과 승인받아 실행한 op의 결과(읽은 값)는 한 번 읽으면 지운다.
+    once: bool,
     result: Option<Value>,
 }
 
@@ -70,6 +76,7 @@ impl Approval {
     fn kind(&self) -> &'static str {
         match self.pending {
             Pending::Op { .. } | Pending::Login { .. } => "op",
+            Pending::Fill { .. } => "fill",
             Pending::Grant(_) => "grant",
             Pending::Access { .. } => "access",
             Pending::Secret => "secret",
@@ -160,6 +167,7 @@ impl Daemon {
             Pending::Login { claim, .. } => Some(claim.clone()),
             _ => None,
         };
+        let once = matches!(pending, Pending::Fill { .. } | Pending::Op { .. });
         self.approvals.push(Approval {
             id: id.clone(),
             agent: agent_name(caller),
@@ -169,6 +177,7 @@ impl Daemon {
             summary,
             pending,
             claim,
+            once,
             result: None,
         });
         id
@@ -302,6 +311,13 @@ impl Daemon {
         Ok(out)
     }
 
+    // 잠그면 승인 뒤 남은 결과(채울 값, 로그인 결과)도 지운다.
+    pub(crate) fn forget_approval_results(&mut self) {
+        for approval in &mut self.approvals {
+            approval.result = None;
+        }
+    }
+
     fn approval(&mut self, input: &Value, caller: &Caller, now_ms: u64) -> Result<Value, Response> {
         self.prune_approvals(now_ms);
         let id = input.get("id").and_then(Value::as_str).unwrap_or_default();
@@ -319,6 +335,7 @@ impl Daemon {
                 }
                 approval.result.take()
             }
+            None if approval.once => approval.result.take(),
             None => approval.result.clone(),
         };
         if let Some(result) = result {
@@ -347,7 +364,7 @@ impl Daemon {
                 grant::parse_duration(decision.duration.as_deref().unwrap_or("30d"))
                     .ok_or_else(|| error(ErrorCode::Input, "for takes 30d, 12h, 2w or until-revoked"))?
             }
-            (Pending::Op { .. } | Pending::Login { .. } | Pending::Sign { .. }, _)
+            (Pending::Op { .. } | Pending::Login { .. } | Pending::Sign { .. } | Pending::Fill { .. }, _)
                 if decision.approve && !self.is_unlocked() =>
             {
                 return Err(locked());
@@ -455,6 +472,7 @@ impl Daemon {
                 Some(self.ssh_signature(&item, &data, flags))
             }
             Pending::Login { input, caller, .. } => Some(self.login_values(input, caller, now_ms, seed)),
+            Pending::Fill { input } => Some(self.confirmed_fill(input, now_ms)),
             Pending::Secret => None,
         }
     }

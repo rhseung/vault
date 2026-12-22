@@ -16,7 +16,7 @@ use zeroize::Zeroizing;
 use crate::client::Socket;
 use crate::output;
 use crate::project::{self, EntryValue, Project};
-use crate::refs::{Failure, resolve};
+use crate::refs::{Failure, resolve, resolve_without_prompt};
 
 fn cwd() -> Result<PathBuf, Failure> {
     std::env::current_dir().map_err(Failure::Io)
@@ -645,13 +645,20 @@ fn collect(
                 out.secret_keys.push(key.to_owned());
                 let socket = daemon.socket.as_mut().filter(|_| daemon.unlocked);
                 if let Some(socket) = socket {
-                    if let Ok(value) = resolve(socket, reference) {
-                        out.desired
-                            .insert(key.to_owned(), Zeroizing::new(value.expose().to_owned()));
-                    } else {
-                        out.failed = true;
-                        out.skipped
-                            .push((key.to_owned(), "could not read the reference".into()));
+                    match resolve_without_prompt(socket, reference) {
+                        Ok(Some(value)) => {
+                            out.desired
+                                .insert(key.to_owned(), Zeroizing::new(value.expose().to_owned()));
+                        }
+                        Ok(None) => out.skipped.push((
+                            key.to_owned(),
+                            "asks again before it is read; use vault run".into(),
+                        )),
+                        Err(_) => {
+                            out.failed = true;
+                            out.skipped
+                                .push((key.to_owned(), "could not read the reference".into()));
+                        }
                     }
                 } else {
                     out.locked = true;

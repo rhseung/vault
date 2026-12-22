@@ -10,7 +10,17 @@ use vault_core::model::{Item, ItemId, Script};
 use vault_core::registry::{Caller, FieldKind};
 use vault_core::wire::{ErrorCode, Response};
 
+use crate::approvals::Pending;
 use crate::{Daemon, error, locked};
+
+const CONFIRMED_TYPES: &[&str] = &[
+    "card",
+    "identity",
+    "bank-account",
+    "passport",
+    "drivers-license",
+    "resident-card",
+];
 
 #[derive(Debug, Deserialize)]
 struct PageOption {
@@ -179,6 +189,7 @@ impl Daemon {
         input: Value,
         caller: &Caller,
         now_ms: u64,
+        seed: [u8; 16],
     ) -> Option<Response> {
         if !matches!(op, "fill-candidates" | "fill") {
             return None;
@@ -200,8 +211,14 @@ impl Daemon {
                 Err(e) => error(ErrorCode::Input, &e.to_string()),
             }
         } else {
-            match serde_json::from_value(input) {
-                Ok(input) => self.fill(&input, now_ms),
+            match serde_json::from_value::<FillInput>(input.clone()) {
+                // 넣을 값이 없으면 묻지 않는다(인증번호 칸인데 코드가 없는 항목 등).
+                Ok(parsed) => match self.needs_confirmation(&parsed) {
+                    Some(title) if has_values(&self.fill(&parsed, now_ms)) => {
+                        self.ask_fill(input, &parsed, &title, now_ms, seed)
+                    }
+                    _ => self.fill(&parsed, now_ms),
+                },
                 Err(e) => error(ErrorCode::Input, &e.to_string()),
             }
         })
@@ -277,6 +294,56 @@ impl Daemon {
             "items": found.into_iter().map(|f| f.3).collect::<Vec<_>>(),
             "lookalike": lookalike.map(|l| l.imitates),
         })
+    }
+
+    // 카드와 신분 정보, "볼 때 다시 확인"을 켠 칸은 페이지에 넣기 전에 맥 앱에서 확인받는다.
+    fn needs_confirmation(&self, input: &FillInput) -> Option<String> {
+        let item = self.state.item(&input.item)?;
+        let sensitive = CONFIRMED_TYPES.contains(&item.item_type.as_str());
+        let reauth = item
+            .fields
+            .values()
+            .any(|f| f.reauth && !f.value.expose().is_empty());
+        (sensitive || reauth).then(|| item.title.clone())
+    }
+
+    fn ask_fill(
+        &mut self,
+        raw: Value,
+        input: &FillInput,
+        title: &str,
+        now_ms: u64,
+        seed: [u8; 16],
+    ) -> Response {
+        let mut summary = serde_json::Map::new();
+        summary.insert("op".into(), json!("daemon.fill"));
+        summary.insert("item".into(), json!(input.item.0));
+        summary.insert("title".into(), json!(title));
+        let site = vault_core::import::draft::host(&input.page);
+        if !site.is_empty() {
+            summary.insert("site".into(), json!(site));
+        }
+        let id = self.ask(
+            &Caller::Human,
+            Pending::Fill { input: raw },
+            summary,
+            now_ms,
+            seed,
+        );
+        Response::NeedsApproval {
+            op: "daemon.fill".into(),
+            message: "confirm the fill in Vault".into(),
+            id: Some(id),
+        }
+    }
+
+    pub(crate) fn confirmed_fill(&self, input: Value, now_ms: u64) -> Value {
+        match serde_json::from_value::<FillInput>(input).map(|input| self.fill(&input, now_ms)) {
+            Ok(Response::Ok(out)) => out,
+            Ok(Response::Error { message, .. }) => json!({ "error": message }),
+            Ok(_) => json!({ "error": "the fill did not finish" }),
+            Err(e) => json!({ "error": e.to_string() }),
+        }
     }
 
     fn fill(&self, input: &FillInput, now_ms: u64) -> Response {
@@ -420,5 +487,12 @@ fn split_groups(
                 Fill::Skip => {}
             }
         }
+    }
+}
+
+fn has_values(response: &Response) -> bool {
+    match response {
+        Response::Ok(out) => out["values"].as_array().is_some_and(|v| !v.is_empty()),
+        _ => false,
     }
 }

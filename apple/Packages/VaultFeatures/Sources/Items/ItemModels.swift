@@ -34,6 +34,7 @@ public struct ItemDetail: Decodable, Equatable, Sendable {
         public let value: String?
         public let display: [String]
         public var urlMatch: String?
+        public var reauth: Bool?
 
         // 이름, 주소, env 묶음, 복구 코드, 패스키, 파일은 값이 구조라 편집 화면에서 줄 하나로 고치지 않는다.
         public var isStructured: Bool {
@@ -152,6 +153,8 @@ struct FieldDraft: Identifiable, Equatable {
     var isNew = false
     var urlMatch = URLMatch.domain
     var originalURLMatch = URLMatch.domain
+    var reauth = false
+    var originalReauth = false
 
     // 복구 코드와 env 묶음은 값을 통째로 고치지 않고 붙여넣은 글을 더한다. 패스키와 파일은 편집 화면에서 고치지 않는다.
     var editor: FieldEditor {

@@ -145,6 +145,7 @@ extension DaemonClient: DaemonCalling {}
 @MainActor
 public protocol FieldWriter: AnyObject {
     func fill(_ steps: [FillStep], with method: FillMethod) -> Bool
+    func stillFocused(on context: FocusContext) -> Bool
 }
 
 @MainActor
@@ -194,6 +195,8 @@ public final class UniversalAutofill {
             return .failed(String(describing: error))
         }
         guard !steps.isEmpty else { return .failed("nothing to fill") }
+        // 승인을 기다리는 동안 다른 앱이나 칸으로 옮겼으면 키 입력과 붙여넣기가 엉뚱한 곳에 값을 보낸다.
+        guard writer.stillFocused(on: context) else { return .failed("focus moved") }
 
         var outcome = FillOutcome.copied
         for method in plan.methods {

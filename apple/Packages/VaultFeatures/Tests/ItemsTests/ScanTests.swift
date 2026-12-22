@@ -29,14 +29,14 @@ import VaultKit
 }
 
 @MainActor
-@Test func shortcutsCopyByTitleAndWidgetsGetFavoriteCodes() throws {
+@Test func shortcutsCopyByTitleAndWidgetsGetFavoriteCodes() async throws {
     var copied: [(String, Bool)] = []
     let model = try seededModel { copied.append(($0, $1)) }
-    #expect(model.copyForShortcut("github", field: .password) == "GitHub")
-    #expect(model.copyForShortcut("Git", field: .username) == "GitHub")
+    #expect(await model.copyForShortcut("github", field: .password) == "GitHub")
+    #expect(await model.copyForShortcut("Git", field: .username) == "GitHub")
     #expect(copied.map(\.0) == ["fake-password-1", "rhseung"])
     #expect(copied.map(\.1) == [true, false])
-    #expect(model.copyForShortcut("없는 항목", field: .password) == nil)
+    #expect(await model.copyForShortcut("없는 항목", field: .password) == nil)
     let codes = model.favoriteCodes()
     #expect(codes.map(\.title) == ["GitHub"])
     #expect(codes.first?.uri.hasPrefix("otpauth://totp/") == true)

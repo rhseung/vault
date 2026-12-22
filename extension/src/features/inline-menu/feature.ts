@@ -34,6 +34,8 @@ const UNLOCK_WAIT_MS = 30_000;
 
 let open: Open | undefined;
 let filling = false;
+// 맥 앱의 승인 패널이 포커스를 가져가는 동안에는 메뉴를 닫거나 새로 열지 않는다. 그래야 승인 뒤 학습 단계가 이어진다.
+let waiting = false;
 
 function ok<T>(reply: Reply): T | undefined {
   return "ok" in reply ? (reply.ok as T) : undefined;
@@ -214,6 +216,10 @@ async function focus(target: Control) {
     close();
     return;
   }
+  // 코드 승인을 기다리는 동안 다른 칸으로 옮겼으면 떠난 칸에 메뉴를 열지 않는다.
+  if (document.activeElement !== target) {
+    return;
+  }
   const sure: MenuItem[] = [];
   const maybe: MenuItem[] = [];
   for (const item of found.items) {
@@ -236,11 +242,22 @@ async function focus(target: Control) {
 
 async function pick(item: MenuItem, guessed: boolean) {
   const current = open;
-  if (current === undefined) {
+  // 승인을 기다리는 동안 다시 누르면 같은 승인 창이 쌓인다.
+  if (current === undefined || waiting) {
     return;
   }
+  waiting = true;
+  try {
+    await picking(current, item, guessed);
+  } finally {
+    waiting = false;
+  }
+}
+
+async function picking(current: Open, item: MenuItem, guessed: boolean) {
   if (guessed && item.field !== undefined) {
-    await fillValues(
+    // 거절하거나 넣을 값이 없으면 그 칸을 이 사이트 규칙으로 기억하지 않는다.
+    const filled = await fillValues(
       current.controls,
       await ask({
         kind: "fill",
@@ -249,7 +266,7 @@ async function pick(item: MenuItem, guessed: boolean) {
         chosen: { index: current.index, field: item.field },
       }),
     );
-    if (current.plan?.signature !== null && current.plan?.signature !== undefined) {
+    if (filled > 0 && current.plan?.signature !== null && current.plan?.signature !== undefined) {
       current.picked = item;
       current.state = { kind: "learn" };
       render();
@@ -378,6 +395,9 @@ export const feature = defineFeature({
     document.addEventListener(
       "focusin",
       (event) => {
+        if (waiting) {
+          return;
+        }
         if (!filling && fillable(event.target)) {
           void focus(event.target);
         } else if (open !== undefined && !open.menu.contains(event.target)) {
@@ -390,6 +410,7 @@ export const feature = defineFeature({
       "focusout",
       (event) => {
         if (
+          !waiting &&
           open !== undefined &&
           event.target === open.target &&
           !open.menu.contains(event.relatedTarget)

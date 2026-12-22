@@ -4,13 +4,18 @@ use vault_macros::query;
 
 use crate::items::{layout, structured};
 use crate::model::{Item, Secret, State};
-use crate::registry::{Address, Env, OpError};
+use crate::registry::{Address, ApprovalRequest, Env, OpError};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
     #[serde(rename = "ref")]
     pub reference: String,
+    // 셸 훅처럼 사람이 직접 부르지 않은 읽기. 다시 확인할 칸이면 승인 요청을 만들지 않고 ASKS_FIRST로 거절한다.
+    #[serde(default)]
+    pub no_prompt: bool,
 }
+
+pub const ASKS_FIRST: &str = "this field asks again before it is read";
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Output {
@@ -22,11 +27,36 @@ pub struct Output {
     summary = "Read the value a vault:// reference points to",
     access = "reveal"
 )]
-pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
+pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     let address = Address::parse(&input.reference).map_err(|_| OpError::Input)?;
+    if !env.approved && guarded(state, &address) {
+        if input.no_prompt {
+            return Err(OpError::Invalid(ASKS_FIRST.into()));
+        }
+        return Err(OpError::NeedsApproval(ApprovalRequest {
+            op: "ref.read".into(),
+            caller: env.caller.clone(),
+        }));
+    }
     Ok(Output {
         value: value(state, &address)?,
     })
+}
+
+// 값을 만드는 원본 칸이 "볼 때 다시 확인"이면 승인을 받는다. env 묶음 변수는 variables, DB 주소는 비밀번호가 원본이다.
+// value()는 특수 주소를 라벨보다 먼저 풀므로, 라벨이 같은 다른 칸이 있어도 특수 주소의 원본을 함께 본다.
+fn guarded(state: &State, address: &Address) -> bool {
+    let reauth = |item: &Item, field: &str| item.fields.get(field).is_some_and(|f| f.reauth);
+    let located = locate(state, address).is_ok_and(|(item, field)| reauth(item, &field));
+    let (Some(name), Ok(Some(item))) = (&address.field, find_item(state, &address.item)) else {
+        return located;
+    };
+    let special = match item.item_type.as_str() {
+        "env-bundle" => !item.fields.contains_key(name.as_str()) && reauth(item, "variables"),
+        "database" if name == "url" => reauth(item, "password") || reauth(item, "ssh-password"),
+        _ => false,
+    };
+    located || special
 }
 
 // 필드에 그대로 있는 값 말고도, env 묶음의 변수(`KEY` 또는 `KEY@프로필`)와 DB 아이템의 `url`을 주소로 읽는다.

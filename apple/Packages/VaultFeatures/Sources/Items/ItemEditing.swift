@@ -2,9 +2,18 @@ import Foundation
 import VaultKit
 
 extension ItemsModel {
+    // 다시 확인할 칸이 있으면 그 값을 편집기에 꺼내기 전에 한 번 확인받는다.
     func beginEditing() {
         guard let detail else { return }
-        let values = (try? allConcealedValues()) ?? [:]
+        if let guarded = detail.fields.first(where: { $0.reauth == true }) {
+            reauthenticated(guarded, "\(detail.title) 편집") { [weak self] approved in self?.startEditing(detail, approved: approved) }
+        } else {
+            startEditing(detail, approved: false)
+        }
+    }
+
+    private func startEditing(_ detail: ItemDetail, approved: Bool) {
+        let values = (try? allConcealedValues(approved: approved)) ?? [:]
         let fields = detail.fields.map { field in
             let value = Self.draftValue(field, secret: values[field.id] ?? "")
             return FieldDraft(
@@ -18,7 +27,9 @@ extension ItemsModel {
                 originalKind: field.kind,
                 custom: field.custom,
                 urlMatch: URLMatch(rawValue: field.urlMatch ?? "") ?? .domain,
-                originalURLMatch: URLMatch(rawValue: field.urlMatch ?? "") ?? .domain
+                originalURLMatch: URLMatch(rawValue: field.urlMatch ?? "") ?? .domain,
+                reauth: field.reauth ?? false,
+                originalReauth: field.reauth ?? false
             )
         }
         var draft = ItemDraft(
@@ -154,6 +165,7 @@ struct ItemEditing {
                     label: field.label,
                     value: field.value,
                     concealed: field.concealed,
+                    reauth: field.reauth,
                     section: section
                 )
                 let output = try run("item.add-field", input)
@@ -192,10 +204,13 @@ struct ItemEditing {
 
     private func saveExisting(_ field: FieldDraft, before: ItemDetail.Field?, values: inout [String: String]) throws {
         guard let before else { return }
-        if field.label != before.label || field.kind != field.originalKind || field.urlMatch != field.originalURLMatch {
-            let kind = field.kind == field.originalKind ? nil : field.kind
-            let urlMatch = field.urlMatch == field.originalURLMatch ? nil : field.urlMatch.rawValue
-            _ = try run("item.edit-field", EditField(item: item, field: field.id, label: field.label, kind: kind, urlMatch: urlMatch))
+        let changedSettings = field.urlMatch != field.originalURLMatch || field.reauth != field.originalReauth
+        if field.label != before.label || field.kind != field.originalKind || changedSettings {
+            var edit = EditField(item: item, field: field.id, label: field.label, kind: nil, urlMatch: nil)
+            edit.kind = field.kind == field.originalKind ? nil : field.kind
+            edit.urlMatch = field.urlMatch == field.originalURLMatch ? nil : field.urlMatch.rawValue
+            edit.reauth = field.reauth == field.originalReauth ? nil : field.reauth
+            _ = try run("item.edit-field", edit)
         }
         guard field.value != field.original else { return }
         switch field.editor {
@@ -238,6 +253,7 @@ struct ItemEditing {
         let label: String
         let value: String
         let concealed: Bool
+        let reauth: Bool
         let section: String?
     }
 
@@ -288,11 +304,12 @@ private struct EditField: Encodable {
     let item: String
     let field: String
     let label: String?
-    let kind: String?
-    let urlMatch: String?
+    var kind: String?
+    var urlMatch: String?
+    var reauth: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case item, field, label, kind
+        case item, field, label, kind, reauth
         case urlMatch = "url_match"
     }
 }

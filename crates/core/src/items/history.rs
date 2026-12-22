@@ -31,10 +31,11 @@ pub struct Entry {
     summary = "Show the earlier values of a password or other concealed field",
     access = "reveal"
 )]
-pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
+pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     let item = state
         .item(&input.id)
         .ok_or_else(|| OpError::NotFound(input.id.clone()))?;
+    super::reveal::require_approval(item, &input.field, "item.history", env)?;
     let current = item.fields.get(&input.field).map(|f| f.value.expose());
     let mut revisions: Vec<_> = item.history.iter().filter(|r| r.field == input.field).collect();
     revisions.sort_by(|a, b| b.at.cmp(&a.at));

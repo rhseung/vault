@@ -49,18 +49,78 @@ impl Failure {
 }
 
 pub fn resolve(transport: &mut impl Transport, reference: &str) -> Result<Secret, Failure> {
+    read_ref(transport, reference, false)
+}
+
+// 셸 훅용. 다시 확인할 칸은 승인 창을 띄우지 않고 Ok(None)으로 건너뛴다. 훅은 프롬프트를 띄우지 않는다.
+pub fn resolve_without_prompt(
+    transport: &mut impl Transport,
+    reference: &str,
+) -> Result<Option<Secret>, Failure> {
+    match read_ref(transport, reference, true) {
+        Err(Failure::Response(Response::Error { message, .. }))
+            if message == vault_core::refs::read::ASKS_FIRST =>
+        {
+            Ok(None)
+        }
+        other => other.map(Some),
+    }
+}
+
+fn read_ref(transport: &mut impl Transport, reference: &str, no_prompt: bool) -> Result<Secret, Failure> {
     let request = Request {
         op: "ref.read".into(),
-        input: json!({ "ref": reference }),
+        input: if no_prompt {
+            json!({ "ref": reference, "no_prompt": true })
+        } else {
+            json!({ "ref": reference })
+        },
         caller: client::caller(),
     };
-    match transport.send(&request).map_err(|_| Failure::Daemon)? {
-        Response::Ok(Value::Object(mut out)) => match out.remove("value") {
+    let reply = transport.send(&request).map_err(|_| Failure::Daemon)?;
+    let out = match reply {
+        Response::Ok(out) => out,
+        // 사람이 부른 명령은 "볼 때 다시 확인" 칸의 승인을 기다렸다가 그 결과를 쓴다. 에이전트는 기다리지 않는다.
+        Response::NeedsApproval { id: Some(id), .. } if request.caller == Caller::Human && !no_prompt => {
+            wait_approved(transport, &id)?
+        }
+        other => return Err(Failure::Response(other)),
+    };
+    match out {
+        Value::Object(mut out) => match out.remove("value") {
             Some(Value::String(value)) => Ok(Secret::new(Zeroizing::new(value).as_str())),
             _ => Err(Failure::Usage("vaultd returned no value".into())),
         },
-        other => Err(Failure::Response(other)),
+        _ => Err(Failure::Usage("vaultd returned no value".into())),
     }
+}
+
+const APPROVAL_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
+
+fn wait_approved(transport: &mut impl Transport, id: &str) -> Result<Value, Failure> {
+    let _ = writeln!(io::stderr(), "vault: approve on your Mac");
+    let started = std::time::Instant::now();
+    while started.elapsed() < APPROVAL_WAIT {
+        let request = Request {
+            op: "daemon.approval".into(),
+            input: json!({ "id": id }),
+            caller: Caller::Human,
+        };
+        let Response::Ok(answer) = transport.send(&request).map_err(|_| Failure::Daemon)? else {
+            break;
+        };
+        match answer.get("status").and_then(Value::as_str) {
+            Some("approved") => {
+                return answer
+                    .get("result")
+                    .cloned()
+                    .ok_or_else(|| Failure::Usage("the approved value was already read".into()));
+            }
+            Some("pending") => thread::sleep(std::time::Duration::from_millis(300)),
+            _ => break,
+        }
+    }
+    Err(Failure::Usage("not approved".into()))
 }
 
 pub fn read(reference: &str, json: bool, newline: bool) -> Result<ExitCode, Failure> {
