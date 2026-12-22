@@ -41,6 +41,7 @@
   --color-sidebar-card-edge: #2826220F;
   --color-sidebar-edge: #28262214;
   --color-sidebar-selection: #1F7A6326;
+  --color-site-icon-background: #FFFFFF;
   --color-success: #1E7D4F;
   --color-success-soft: #E1F2E9;
   --color-text: #1F1E1C;
@@ -162,6 +163,7 @@
     --color-sidebar-card-edge: #FFFFFF0F;
     --color-sidebar-edge: #FFFFFF14;
     --color-sidebar-selection: #3FC49A26;
+    --color-site-icon-background: #E9E7E2;
     --color-success: #5CCB91;
     --color-success-soft: #5CCB9124;
     --color-text: #F2F0EC;
