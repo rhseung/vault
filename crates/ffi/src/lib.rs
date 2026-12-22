@@ -18,6 +18,7 @@ mod share;
 mod site_icon;
 mod sync;
 mod two_factor;
+mod url_match;
 
 uniffi::setup_scaffolding!();
 
