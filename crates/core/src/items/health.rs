@@ -375,7 +375,7 @@ pub fn days(ms: u64) -> i64 {
 }
 
 // 만료일 칸은 "2027-03-31", "2027-03", "03/27", "03/2027"으로 들어온다. 월만 있으면 그 달 마지막 날까지 쓴다.
-fn expiry_day(value: &str) -> Option<i64> {
+pub(crate) fn expiry_day(value: &str) -> Option<i64> {
     let value = value.trim();
     let parts: Vec<&str> = value.split(['-', '/', '.']).collect();
     let number = |s: &str| s.trim().parse::<i64>().ok();

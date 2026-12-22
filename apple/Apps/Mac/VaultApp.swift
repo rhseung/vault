@@ -143,6 +143,8 @@ final class AppServices {
         setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
         updater = AppUpdater(lock: session.lock)
         startBackground()
+        let reminders = ReminderScheduler()
+        model.remind = { await reminders.schedule($0) }
     }
 
     func rotateVaultKey() async throws {

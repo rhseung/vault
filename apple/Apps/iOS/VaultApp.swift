@@ -91,6 +91,8 @@ final class PhoneServices {
         sharedBox.shared = shared
         PhoneSceneDelegate.shared = shared
         Self.bindVaults(shared: shared, items: model)
+        let reminders = ReminderScheduler()
+        model.remind = { await reminders.schedule($0) }
     }
 
     // 열린 공유 금고를 목록 화면의 금고 고르기에 넣는다.
