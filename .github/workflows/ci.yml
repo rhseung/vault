@@ -119,6 +119,14 @@ jobs:
       - run: swift test --package-path apple/Packages/VaultFeatures
         env:
           VAULTUI_SNAPSHOTS: ${{ runner.temp }}/snapshots
+      # iOS 전용 화면은 맥 swift test가 컴파일하지 않는다. 시뮬레이터에서 테스트하고 스냅숏을 뽑는다.
+      - name: test VaultFeatures on iOS
+        working-directory: apple/Packages/VaultFeatures
+        env:
+          TEST_RUNNER_VAULTUI_SNAPSHOTS: ${{ runner.temp }}/snapshots
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -o 'iPhone [^(]*' | sed 's/ *$//')
+          xcodebuild test -scheme VaultFeatures-Package -destination "platform=iOS Simulator,name=$device" -only-testing:ItemsTests -quiet
       - run: swift test --package-path sdk/swift
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -147,3 +155,11 @@ jobs:
       - run: pnpm install --frozen-lockfile && pnpm --dir extension run build:safari
       - name: build Mac app
         run: xcodebuild -project apple/Vault.xcodeproj -scheme Vault -destination 'generic/platform=macOS' -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: build iOS app
+        run: xcodebuild -project apple/Vault.xcodeproj -scheme Vault-iOS -destination 'generic/platform=iOS Simulator' -configuration Debug ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: show embedded bundle ids
+        if: failure()
+        run: |
+          find ~/Library/Developer/Xcode/DerivedData -path '*Debug-*simulator*' -name Info.plist -maxdepth 8 | while read -r plist; do
+            echo "$plist $(plutil -extract CFBundleIdentifier raw "$plist" 2>/dev/null)"
+          done

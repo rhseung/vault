@@ -9,6 +9,15 @@ public struct RemoteApprovalRequest: Sendable, Equatable, Identifiable {
     public let summary: [String: JSONValue]
     public let at: Date
     public let mac: String
+
+    public init(id: String, kind: String, agent: String?, summary: [String: JSONValue], at: Date, mac: String) {
+        self.id = id
+        self.kind = kind
+        self.agent = agent
+        self.summary = summary
+        self.at = at
+        self.mac = mac
+    }
 }
 
 public struct StoredApproval: Sendable, Equatable {
@@ -30,6 +39,7 @@ public enum RemoteApprovalError: Error, Equatable {
 
 // 맥 쪽: 데몬의 대기 요청을 봉인해 CloudKit에 올리고, 아이폰·워치가 단 답을 데몬에 넘긴다.
 // 서명 확인은 데몬이 한다. 이 중계는 답을 믿지 않는다.
+#if os(macOS)
 @MainActor
 public final class ApprovalRelay {
     private let daemon: DaemonCalling
@@ -85,6 +95,7 @@ public final class ApprovalRelay {
         }
     }
 }
+#endif
 
 // 아이폰·워치 쪽: 봉인된 요청을 열어 보여 주고, 기기 서명 키로 서명한 답을 같은 레코드에 쓴다.
 @MainActor

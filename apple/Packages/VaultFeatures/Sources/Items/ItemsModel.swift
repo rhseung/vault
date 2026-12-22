@@ -38,7 +38,7 @@ public final class ItemsModel {
 
     let engine: VaultEngine
     private let record: @MainActor ([Data]) -> Void
-    private let copier: @MainActor (String, Bool) -> Void
+    let copier: @MainActor (String, Bool) -> Void
     let breaches: BreachRanges?
     let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -268,7 +268,7 @@ public final class ItemsModel {
 extension ItemsModel {
     func oneTimeCode() -> OneTimeCode? {
         guard let selection else { return nil }
-        return try? decoder.decode(OneTimeCode.self, from: engine.run("item.otp-code", input: IdInput(id: selection)).output)
+        return oneTimeCode(for: selection)
     }
 
     func copyOneTimeCode() {

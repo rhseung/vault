@@ -87,6 +87,8 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         NSUserActivityTypes: [ASCredentialExchangeActivityType]
+        NSFaceIDUsageDescription: 금고를 열 때 Face ID로 본인을 확인합니다.
+        VaultAppGroup: $(APP_GROUP)
     entitlements:
       path: Apps/iOS/Vault.entitlements
       properties:
@@ -103,6 +105,8 @@ targets:
     dependencies:
       - package: VaultFeatures
         product: Items
+      - package: VaultUI
+      - package: VaultKit
       - target: CredentialProvider_iOS
       - target: Vault-watchOS
 
@@ -114,6 +118,9 @@ targets:
       path: Apps/Watch/Info.plist
       properties:
         CFBundleDisplayName: Vault
+        # iOS 앱에 넣을 때 검사가 펼치지 않은 $(PRODUCT_BUNDLE_IDENTIFIER)를 읽어 실패한다.
+        CFBundleIdentifier: me.rhseung.vault.watchkitapp
+        WKApplication: true
         WKCompanionAppBundleIdentifier: me.rhseung.vault
     settings:
       base:
@@ -127,6 +134,7 @@ targets:
       path: Extensions/CredentialProvider/Info-${platform}.plist
       properties:
         CFBundleDisplayName: Vault
+        CFBundleIdentifier: me.rhseung.vault.credential-provider
         NSExtension:
           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
