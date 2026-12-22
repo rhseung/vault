@@ -22,6 +22,7 @@ mod agents;
 mod approvals;
 mod audit;
 mod fill;
+mod grant_cache;
 mod grants;
 mod login;
 mod peer;
@@ -50,6 +51,7 @@ pub struct Daemon {
     revision: u64,
     grants: Vec<Grant>,
     grants_file: Option<PathBuf>,
+    grant_cache: grant_cache::GrantCache,
     approvals: Vec<approvals::Approval>,
     // 잠겨 있어도 아이폰·워치 답을 확인하도록 마지막으로 풀었을 때의 공개 키를 들고 있다. 비밀은 아니다.
     approvers: Vec<vault_core::sync::remote_approval::Approver>,
@@ -79,6 +81,7 @@ impl Daemon {
             revision: 0,
             grants: Vec::new(),
             grants_file: None,
+            grant_cache: grant_cache::GrantCache::default(),
             approvals: Vec::new(),
             approvers: Vec::new(),
             audit: audit::Audit::default(),
@@ -294,6 +297,7 @@ impl Daemon {
                 "version": env!("CARGO_PKG_VERSION"),
                 "idle_lock_seconds": self.idle_lock_ms / 1000,
                 "unlock_requested": self.unlock_requested,
+                "grant_key": self.grant_cache.has_key(),
                 "revision": self.revision,
             })),
             "lock" => {
@@ -301,6 +305,10 @@ impl Daemon {
                 Response::Ok(json!({ "locked": true }))
             }
             "changes" => Response::Ok(self.changes()),
+            "grant-key" => {
+                let mut input = input;
+                self.set_grant_key(&mut input, caller, now_ms)
+            }
             "unlock" => match self.unlock(input, now_ms) {
                 Ok(items) => Response::Ok(json!({ "locked": false, "items": items })),
                 Err(response) => response,
@@ -315,7 +323,23 @@ impl Daemon {
     // 잠금 해제는 맥 앱이 Touch ID를 확인한 뒤 루트 키, 봉인한 키 묶음, 로컬 사본의 레코드를 넘겨서 한다.
     // 데몬은 생체 인증을 직접 묻지 않는다.
     fn unlock(&mut self, mut input: Value, now_ms: u64) -> Result<usize, Response> {
-        let Some(root) = take_bytes(&mut input, "root_key") else {
+        let keys = if let Some(copy) = take_bytes(&mut input, "device_copy") {
+            // 맥 앱이 Secure Enclave 사본으로 열었으면 루트 키가 없다. 그때는 연 키 묶음을 그대로 넘긴다.
+            KeyBundle::from_device_copy(&copy)
+                .map_err(|_| error(ErrorCode::Input, "device_copy is not a key bundle"))?
+        } else if let Some(root) = take_bytes(&mut input, "root_key") {
+            let root = RootKey::from_slice(&root)
+                .map_err(|_| error(ErrorCode::Input, "root_key must be 32 bytes"))?;
+            let account = input
+                .get("account")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let bundle = take_bytes(&mut input, "bundle")
+                .ok_or_else(|| error(ErrorCode::Input, "bundle is required"))?;
+            KeyBundle::open(&root, &account, &bundle)
+                .map_err(|_| error(ErrorCode::Denied, "the key bundle did not open"))?
+        } else {
             if self.is_unlocked() {
                 return Ok(self.state.items().count());
             }
@@ -323,17 +347,6 @@ impl Daemon {
             self.unlock_requested = true;
             return Err(locked());
         };
-        let root =
-            RootKey::from_slice(&root).map_err(|_| error(ErrorCode::Input, "root_key must be 32 bytes"))?;
-        let account = input
-            .get("account")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned();
-        let bundle =
-            take_bytes(&mut input, "bundle").ok_or_else(|| error(ErrorCode::Input, "bundle is required"))?;
-        let keys = KeyBundle::open(&root, &account, &bundle)
-            .map_err(|_| error(ErrorCode::Denied, "the key bundle did not open"))?;
         let vault = input
             .get("vault")
             .and_then(Value::as_str)
@@ -384,6 +397,7 @@ impl Daemon {
         self.unlock_requested = false;
         self.revision += 1;
         self.last_used_ms = now_ms;
+        self.refresh_grant_cache(now_ms);
         Ok(count)
     }
 
@@ -483,6 +497,7 @@ impl Daemon {
                 .mode(0o700)
                 .create(dir)?;
             self.load_grants(dir.join("grants.json"))?;
+            self.grant_cache.set_file(dir.join("grant-cache.bin"));
             self.audit.open(dir.join("audit.jsonl"))?;
         }
         match std::fs::remove_file(socket) {
