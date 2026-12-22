@@ -52,6 +52,8 @@ pub enum Fill {
     Password,
     OneTimeCode,
     Kind { kind: String },
+    // 입력 팔레트에서 필드 하나를 골라 넣는다.
+    Field { field: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -147,6 +149,13 @@ fn has_otp(item: &Item) -> bool {
     !text(item, "otp").is_empty()
 }
 
+// Apple Events로 입력을 받는 터미널. 프롬프트는 AX로 읽을 수 없어 비밀번호를 묻는 것으로 본다(sudo, ssh).
+pub const TERMINALS: [&str; 2] = ["com.apple.Terminal", "com.googlecode.iterm2"];
+
+fn is_terminal(app: &str) -> bool {
+    TERMINALS.contains(&app)
+}
+
 fn fill(input: &Input, recent: Option<&Item>) -> Fill {
     let kind = classify(&input.focus.label);
     if kind == Some("one-time-code") {
@@ -154,6 +163,9 @@ fn fill(input: &Input, recent: Option<&Item>) -> Fill {
     }
     if !input.focus.secure && kind.is_none() && recent.is_some_and(has_otp) {
         return Fill::OneTimeCode;
+    }
+    if is_terminal(input.app.trim()) && kind.is_none() {
+        return Fill::Password;
     }
     if input.focus.secure {
         return if input.focus.username_nearby {
@@ -283,7 +295,9 @@ fn by_kind(state: &State, kind: &str) -> Vec<Candidate> {
 
 fn methods(input: &Input, remembered: Option<&memory::AppMemory>) -> Vec<Method> {
     // Electron은 AX 값이 들어가도 앱 상태가 안 바뀌는 일이 많아 키 입력을 먼저 쓴다.
-    let mut order = if input.electron {
+    let mut order = if is_terminal(input.app.trim()) {
+        vec![Method::Terminal, Method::Paste]
+    } else if input.electron {
         vec![Method::Keys, Method::Ax, Method::Paste]
     } else {
         vec![Method::Ax, Method::Keys, Method::Paste]

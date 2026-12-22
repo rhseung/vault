@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 
 public struct PanelAction {
@@ -97,3 +98,4 @@ extension PanelCard where Content == EmptyView {
         self.init(title, subtitle: subtitle, primary: primary, secondary: secondary) { EmptyView() }
     }
 }
+#endif

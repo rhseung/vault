@@ -16,6 +16,7 @@ mod plugin;
 mod project;
 mod proxy;
 mod refs;
+mod scan;
 mod schema;
 mod sealed;
 mod session;
@@ -87,6 +88,7 @@ fn main() -> ExitCode {
         Some(("proxy", sub)) => proxy_command(sub),
         Some(("ssh", sub)) => ssh_command(sub),
         Some(("plugin", sub)) => plugin::command(sub).unwrap_or_else(refs::Failure::exit),
+        Some(("scan", sub)) => scan_command(sub),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(
@@ -163,9 +165,34 @@ fn ssh_command(matches: &clap::ArgMatches) -> ExitCode {
     match matches.subcommand() {
         Some(("agent", sub)) => ssh::agent(sub.get_one::<String>("socket").map(String::as_str)),
         Some(("list", _)) => ssh::list(),
+        Some(("import", sub)) => ssh::import(
+            arg(sub, "file"),
+            sub.get_one::<String>("title").map(String::as_str),
+            sub.get_flag("keep"),
+        ),
         Some(("git-setup", sub)) => ssh::git_setup(arg(sub, "item"), sub.get_flag("local")),
         _ => return output::fail("usage", "unknown ssh command", 2),
     }
+    .unwrap_or_else(refs::Failure::exit)
+}
+
+fn scan_command(matches: &clap::ArgMatches) -> ExitCode {
+    if matches.get_flag("install-hook") {
+        return std::env::current_dir()
+            .map_err(refs::Failure::Io)
+            .and_then(|cwd| scan::install_hook(&cwd))
+            .unwrap_or_else(refs::Failure::exit);
+    }
+    scan::run(&scan::Options {
+        paths: matches
+            .get_many::<String>("paths")
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+            .collect(),
+        staged: matches.get_flag("staged"),
+        home: matches.get_flag("home"),
+    })
     .unwrap_or_else(refs::Failure::exit)
 }
 

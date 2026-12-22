@@ -4,26 +4,6 @@ import Observation
 import VaultKit
 import VaultUI
 
-public enum ApprovalScope: String, CaseIterable, Sendable {
-    case once, hours8, days30
-
-    var title: String {
-        switch self {
-        case .once: "이번만"
-        case .hours8: "8시간"
-        case .days30: "30일"
-        }
-    }
-
-    var input: [String: JSONValue] {
-        switch self {
-        case .once: ["scope": .string("once")]
-        case .hours8: ["scope": .string("grant"), "for": .string("8h")]
-        case .days30: ["scope": .string("grant"), "for": .string("30d")]
-        }
-    }
-}
-
 // 데몬에 쌓인 승인 요청을 떠 있는 패널로 띄운다. 허용은 Touch ID를 거친다.
 @MainActor
 @Observable

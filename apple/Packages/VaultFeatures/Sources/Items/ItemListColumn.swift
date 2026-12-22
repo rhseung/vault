@@ -82,9 +82,16 @@ struct ItemListColumn: View {
                 Button {
                     model.selection = item.id
                 } label: {
-                    let selected = model.selection == item.id
-                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: selected) {
-                        ItemIcon(type: item.type, title: item.title, color: item.color)
+                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: model.selection == item.id) {
+                        ItemIcon(type: item.type, title: item.title, color: item.color, site: item.site)
+                    } trailing: {
+                        if item.twoFactor && !staticRendering {
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                ListCountdown(date: context.date)
+                            }
+                        } else if item.twoFactor {
+                            ListCountdown(date: .now)
+                        }
                     }
                     .contentShape(Rectangle())
                 }
@@ -96,6 +103,7 @@ struct ItemListColumn: View {
 
 struct NewItemMenu: View {
     let model: ItemsModel
+    @State private var importingWiFi = false
 
     var body: some View {
         Menu {
@@ -104,6 +112,8 @@ struct NewItemMenu: View {
                     model.create(type: type.id, title: "")
                 }
             }
+            Divider()
+            Button("Mac에 저장된 Wi-Fi 가져오기…") { importingWiFi = true }
         } label: {
             Image(systemName: "plus")
                 .accessibilityLabel("새 항목")
@@ -113,6 +123,19 @@ struct NewItemMenu: View {
         .buttonStyle(.toolbar)
         .fixedSize()
         .toolbarGroup()
+        .sheet(isPresented: $importingWiFi) {
+            MacWiFiImport(model: model) { importingWiFi = false }
+        }
+    }
+}
+// 목록에서는 코드를 꺼내지 않고 남은 시간만 보인다. 대부분의 사이트가 30초 주기라 그 기준으로 그린다.
+struct ListCountdown: View {
+    let date: Date
+
+    var body: some View {
+        let period = 30.0
+        let remaining = period - date.timeIntervalSince1970.truncatingRemainder(dividingBy: period)
+        CountdownRing(remaining: remaining, period: period, size: 14)
     }
 }
 #endif

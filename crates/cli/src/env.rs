@@ -87,7 +87,8 @@ pub fn import(options: &ImportOptions<'_>) -> Result<ExitCode, Failure> {
     let project = require(&dir)?;
     let source = dir.join(options.file);
     let text = Zeroizing::new(fs::read_to_string(&source).map_err(Failure::Io)?);
-    let pairs = dotenv::parse(&text).map_err(|e| Failure::Usage(format!("{}: {e}", source.display())))?;
+    let lines =
+        dotenv::parse_lines(&text).map_err(|e| Failure::Usage(format!("{}: {e}", source.display())))?;
     let existing = project
         .manifest
         .env_for(options.profile)
@@ -95,7 +96,27 @@ pub fn import(options: &ImportOptions<'_>) -> Result<ExitCode, Failure> {
     let mut socket = None;
     let mut imported = Vec::new();
     let mut skipped = Vec::new();
-    for pair in &pairs {
+    // 주석과 빈 줄은 다음에 쓰는 키 앞에 붙인다. 건너뛴 키의 주석도 버리지 않고 넘긴다.
+    let mut before = String::new();
+    for line in &lines {
+        let (pair, after) = match line {
+            dotenv::Line::Blank => {
+                before.push('\n');
+                continue;
+            }
+            dotenv::Line::Comment(comment) => {
+                before.push_str(comment);
+                before.push('\n');
+                continue;
+            }
+            // vault.toml은 커밋되므로 주석으로 막아 둔 값은 옮기지 않고 이름만 남긴다.
+            dotenv::Line::Disabled(name) => {
+                let _ = writeln!(before, "# {name}=");
+                skipped.push(json!({ "name": name, "reason": "commented out; value not copied" }));
+                continue;
+            }
+            dotenv::Line::Pair { pair, comment } => (pair, comment),
+        };
         if existing
             .get(pair.name.as_str())
             .is_some_and(|e| e.source() != Source::Missing)
@@ -107,12 +128,17 @@ pub fn import(options: &ImportOptions<'_>) -> Result<ExitCode, Failure> {
             skipped.push(json!({ "name": pair.name, "reason": "empty" }));
             continue;
         }
+        let notes = project::Notes {
+            before: std::mem::take(&mut before),
+            after: after.clone(),
+        };
         if dotenv::is_public(&pair.name) {
-            project::write_entry(
+            project::write_noted_entry(
                 &project.file,
                 options.profile,
                 &pair.name,
                 EntryValue::Plain(&pair.value),
+                Some(&notes),
             )?;
             imported.push(json!({ "name": pair.name, "as": "value" }));
             continue;
@@ -122,13 +148,17 @@ pub fn import(options: &ImportOptions<'_>) -> Result<ExitCode, Failure> {
             None => socket.insert(Socket::from_env().map_err(|_| Failure::Daemon)?),
         };
         let reference = project::create_secret(socket, &project.manifest, &pair.name, &pair.value)?;
-        project::write_entry(
+        project::write_noted_entry(
             &project.file,
             options.profile,
             &pair.name,
             EntryValue::Reference(&reference),
+            Some(&notes),
         )?;
         imported.push(json!({ "name": pair.name, "as": "ref", "ref": reference }));
+    }
+    if !before.trim().is_empty() {
+        project::append_trailing_notes(&project.file, options.profile, &before)?;
     }
     let removed = if options.keep {
         Value::Null
@@ -232,12 +262,42 @@ fn dotenv_text(profile: Option<&str>) -> Result<Zeroizing<String>, Failure> {
     if !missing.is_empty() {
         return Err(Failure::Usage(format!("no value for {}", missing.join(", "))));
     }
-    let values = resolve_all(&project.manifest, profile)?;
+    let mut values = resolve_all(&project.manifest, profile)?;
+    let layout = project::env_layout(&project.file, profile)?;
+    Ok(render_dotenv(&layout, &mut values))
+}
+
+// vault.toml의 순서와 주석을 따른다. vault.local.toml에만 있는 키는 뒤에 이름순으로 붙인다.
+fn render_dotenv(layout: &[project::Layout], values: &mut BTreeMap<String, Secret>) -> Zeroizing<String> {
     let mut text = Zeroizing::new(String::new());
-    for (name, value) in &values {
+    let mut pending = String::new();
+    for line in layout {
+        match line {
+            project::Layout::Raw(raw) => {
+                pending.push_str(raw);
+                pending.push('\n');
+            }
+            project::Layout::Key { name, comment } => {
+                let Some(value) = values.remove(name) else {
+                    continue;
+                };
+                text.push_str(&std::mem::take(&mut pending));
+                let _ = write!(text, "{name}={}", dotenv_quote(value.expose()).as_str());
+                if let Some(comment) = comment {
+                    let _ = write!(text, " {comment}");
+                }
+                text.push('\n');
+            }
+        }
+    }
+    for (name, value) in values.iter() {
         let _ = writeln!(text, "{name}={}", dotenv_quote(value.expose()).as_str());
     }
-    Ok(text)
+    text.push_str(pending.trim_end_matches('\n'));
+    if !pending.trim().is_empty() {
+        text.push('\n');
+    }
+    text
 }
 
 // .env 자리에 이름 있는 파이프를 두고, 누가 열 때마다 그때의 값을 한 번 써 준다. 잠겨 있으면 빈 내용만 준다.
@@ -636,5 +696,42 @@ fn report(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use vault_core::model::Secret;
+
+    use super::render_dotenv;
+    use crate::project::Layout;
+
+    #[test]
+    fn export_follows_the_manifest_order_and_comments() {
+        let layout = vec![
+            Layout::Raw("# Database".into()),
+            Layout::Key {
+                name: "DB".into(),
+                comment: Some("# local".into()),
+            },
+            Layout::Raw(String::new()),
+            Layout::Key {
+                name: "API".into(),
+                comment: None,
+            },
+            Layout::Raw("# end".into()),
+        ];
+        let mut values = BTreeMap::from([
+            ("API".to_owned(), Secret::new("a")),
+            ("DB".to_owned(), Secret::new("d")),
+            ("LOCAL".to_owned(), Secret::new("l")),
+        ]);
+        let text = render_dotenv(&layout, &mut values);
+        assert_eq!(
+            text.as_str(),
+            "# Database\nDB=\"d\" # local\n\nAPI=\"a\"\nLOCAL=\"l\"\n# end\n"
+        );
     }
 }

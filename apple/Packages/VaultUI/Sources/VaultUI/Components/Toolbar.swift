@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 
 // Folio의 툴바 줄 규칙: 줄 위의 것은 모두 같은 바탕, 테두리, 높이의 캡슐에 담는다. 유리 위에 불투명한 칸을 두면 혼자 떠 보이므로
@@ -64,3 +65,4 @@ private struct ToolbarButton: View {
 extension ButtonStyle where Self == ToolbarButtonStyle {
     public static var toolbar: ToolbarButtonStyle { ToolbarButtonStyle() }
 }
+#endif

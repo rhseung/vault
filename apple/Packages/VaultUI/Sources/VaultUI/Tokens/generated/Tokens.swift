@@ -8,6 +8,9 @@ public enum Tokens {
         public static let accentText = Token.Color(light: "#165C4A", dark: "#6FD8B2")
         public static let background = Token.Color(light: "#F4F3F0", dark: "#1A1917")
         public static let card = Token.Color(light: "#FFFFFF", dark: "#242321")
+        public static let countdownFresh = Token.Color(light: "#1F9A6E", dark: "#3FC49A")
+        public static let countdownLate = Token.Color(light: "#D9452B", dark: "#F2584A")
+        public static let countdownSoon = Token.Color(light: "#E08A1E", dark: "#F0A85A")
         public static let danger = Token.Color(light: "#A3341A", dark: "#F28C70")
         public static let dangerSoft = Token.Color(light: "#FBE4DD", dark: "#F28C7024")
         public static let fill = Token.Color(light: "#EEECE7", dark: "#2F2D2A")
@@ -38,6 +41,7 @@ public enum Tokens {
         public static let sidebarCardEdge = Token.Color(light: "#2826220F", dark: "#FFFFFF0F")
         public static let sidebarEdge = Token.Color(light: "#28262214", dark: "#FFFFFF14")
         public static let sidebarSelection = Token.Color(light: "#1F7A6326", dark: "#3FC49A26")
+        public static let siteIconBackground = Token.Color(light: "#FFFFFF", dark: "#E9E7E2")
         public static let success = Token.Color(light: "#1E7D4F", dark: "#5CCB91")
         public static let successSoft = Token.Color(light: "#E1F2E9", dark: "#5CCB9124")
         public static let text = Token.Color(light: "#1F1E1C", dark: "#F2F0EC")
@@ -82,6 +86,7 @@ public enum Tokens {
     }
 
     public enum Size {
+        public static let checkbox: Double = 16
         public static let control: Double = 28
         public static let controlTouch: Double = 44
         public static let headerIcon: Double = 40
@@ -103,6 +108,7 @@ public enum Tokens {
 
     public enum Radius {
         public static let card: Double = 12
+        public static let checkbox: Double = 4
         public static let field: Double = 8
         public static let headerIcon: Double = 8
         public static let listIcon: Double = 5

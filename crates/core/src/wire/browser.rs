@@ -3,16 +3,28 @@ use serde_json::{Value, json};
 use super::Request;
 use crate::registry::Caller;
 
-// 확장이 부를 수 있는 동작. 값을 돌려주는 동작은 맥 앱이 Touch ID로 확인하는 경로가 생기면 더한다.
+// 확장이 부를 수 있는 동작. 값을 돌려주는 동작은 맥 앱이 Touch ID로 확인한 뒤에만 답하는 것만 둔다.
 pub const ALLOWED: &[&str] = &[
     "daemon.status",
     "daemon.unlock",
     "daemon.lock",
+    "daemon.fill-candidates",
+    "daemon.fill",
     "item.list",
     "autofill.rules",
     "autofill.learn",
     "autofill.ignore",
     "autofill.forget",
+    // 패스키는 데몬이 승인 창(Touch ID)을 띄운 뒤에만 서명한다. 확장은 승인 결과를 기다려 받는다.
+    "autofill.passkey-create",
+    "autofill.passkey-get",
+    "daemon.approval",
+    "autofill.site-accounts",
+    "autofill.site-fill",
+    "autofill.save-login",
+    // 화면 QR: 탭에서 읽은 otpauth 주소를 항목에 붙인다. 코드는 돌려주지 않는다.
+    "item.otp-match",
+    "item.otp-set",
 ];
 
 #[derive(Debug)]

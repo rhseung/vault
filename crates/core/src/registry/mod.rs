@@ -13,7 +13,7 @@ mod shell_plugin;
 pub use address::{Address, AddressError};
 pub use approval::ApprovalRequest;
 pub use describe::{describe, describe_op};
-pub use env::{Caller, Env};
+pub use env::{Caller, Entropy, Env};
 pub use error::OpError;
 pub use field_kind::{FieldKind, MergeRule};
 pub use fill_kind::FillKindSpec;

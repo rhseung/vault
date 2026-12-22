@@ -13,7 +13,13 @@ export default defineConfig({
     ...(browser === "firefox"
       ? {
           browser_specific_settings: {
-            gecko: { id: identity.gecko_id, strict_min_version: "128.0" },
+            gecko: {
+              id: identity.gecko_id,
+              strict_min_version: "140.0",
+              // 값은 이 기기의 Vault 앱으로만 가고 확장이 밖으로 보내는 데이터는 없다.
+              data_collection_permissions: { required: ["none"] },
+            },
+            gecko_android: { strict_min_version: "142.0" },
           },
         }
       : {}),

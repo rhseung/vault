@@ -53,6 +53,7 @@ catalog/                        언어와 무관한 원본 데이터. 파일 하
   fill-kinds/                   채울 종류별 키워드(ko, en). 키는 HTML autocomplete 토큰
   plugins/<도구>.toml            CLI 플러그인
   password-rules/               Apple password-manager-resources 사본
+  secret-rules/                 평문 시크릿 탐지 규칙(vault scan)
   korea/                        은행 기관 코드, 면허 지역 코드
   design/tokens.toml            색, 간격, 모서리 → Swift와 CSS로 생성
 crates/                         Rust 워크스페이스
@@ -76,8 +77,9 @@ apple/
   Packages/VaultKit/            UI 없음: 코어 바인딩, 효과 해석기(CloudKit, 키체인, 클립보드), 잠금
   Packages/VaultUI/             디자인 시스템
   Packages/VaultFeatures/Sources/<영역>/   기능 하나 = 폴더 하나
+  Packages/WatchLink/           아이폰과 워치가 주고받는 묶음, 워치의 TOTP와 키체인. VaultCore 없음
   Apps/Mac/ Apps/iOS/ Apps/Watch/          기능을 조립만 하는 껍데기
-  Extensions/CredentialProvider/ Extensions/SafariWebExtension/
+  Extensions/CredentialProvider/ Extensions/SafariWebExtension/ Extensions/Widgets/ Extensions/WatchWidgets/
   Helpers/AutofillHelper/       샌드박스 밖 유니버설 자동완성
 extension/                      WXT + React
   src/entrypoints/              WXT 진입점. features를 모으기만 한다
@@ -96,8 +98,8 @@ assets/                         로고 원본
 
 의존성은 안쪽으로만 간다. 거꾸로 쓰면 빌드가 깨지도록 Cargo·SPM 타깃 의존성으로 막는다.
 
-- Rust: cli, daemon, native-host → core. wasm, cli → autofill → core(비밀번호 생성기는 autofill에 있다). cli → import → core. core 안에서는 영역 → registry → model, crypto.
-- Swift: Apps → VaultFeatures → VaultUI, VaultKit → ffi → core. 기능 폴더끼리는 서로 import하지 않는다.
+- Rust: cli, daemon, native-host → core. wasm, cli, ffi → autofill → core(비밀번호 생성기는 autofill에 있다. ffi는 iOS 가입 폼 비밀번호 생성에 쓴다). cli, ffi → import → core(맥 앱이 다른 관리자의 내보내기 파일을 읽는다). core 안에서는 영역 → registry → model, crypto.
+- Swift: Apps → VaultFeatures → VaultUI, VaultKit → ffi → core. 기능 폴더끼리는 서로 import하지 않는다. 워치 앱과 워치 위젯은 WatchLink, VaultUI만 쓴다.
 - 확장: entrypoints → features → platform, ui, generated. 기능 폴더끼리는 서로 import하지 않는다.
 
 core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`). 시각, 난수, 호출자는 `Env`로 받고, 효과는 daemon, VaultKit, 확장 platform이 실행한다.
@@ -131,12 +133,12 @@ core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`
 - `web`: oxfmt, oxlint, tsc (Linux)
 - `apple`: swift-format, SwiftLint, 패키지 셋의 `swift test`, `xcodegen generate` (`macos-26`)
 - `patch notes`: 코드(`crates/`, `apple/`, `extension/`)를 바꾼 PR은 패치 노트가 있거나 `no-patch-notes` 라벨이 있어야 한다
-- 리뷰 봇은 GitHub Copilot 자동 리뷰다. 리뷰 지침은 `.github/copilot-instructions.md`에 둔다. Copilot 리뷰는 승인으로 세지 않으므로 룰셋 승인 수는 0이다.
+- 리뷰 봇은 두지 않는다. 룰셋 승인 수는 0이다.
 
 ### 커밋과 PR
 
 - main에 직접 푸시하지 않는다. 브랜치(`feat/...`, `fix/...`, `chore/...`, `docs/...`)에서 PR을 열고 스쿼시 머지한다.
-- 머지는 저장소 주인이 허용한 뒤에만 한다. 에이전트는 자동 머지를 걸지 않는다. PR을 열면 CI를 통과시키고, Copilot 리뷰 지적은 확인해서 맞는 것은 고치고 아닌 것은 이유를 답한 뒤, 머지 대기 상태로 두고 기다린다.
+- 머지는 저장소 주인이 허용한 뒤에만 한다. 에이전트는 자동 머지를 걸지 않는다. PR을 열면 CI를 통과시킨 뒤 머지 대기 상태로 두고 기다린다.
 - 커밋과 PR 제목은 영어 Conventional 형식이다: `feat(core): derive master key`, `fix(extension): ...`, `docs: ...`, `chore: ...`. scope는 `area/*` 라벨 이름을 쓴다. PR 제목이 스쿼시 커밋 제목이 된다.
 - 커밋 작성자는 저장소 주인(`Hyunseung Ryu <ryu@rhseung.me>`)이다. AI 공동 작성자 줄(`Co-Authored-By`)이나 세션 링크를 넣지 않는다.
 - PR 본문은 한국어로 쓰고 `.github/pull_request_template.md`를 따른다. 이슈는 `Closes #N`으로 닫는다. 기능은 번호만 쓰지 않고 이름과 함께 쓴다("마스터 키 유도(#12)").
@@ -145,7 +147,7 @@ core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`
 
 ### main 룰셋
 
-PR 필수(스쿼시만, 승인 0. Copilot 자동 리뷰는 코멘트만 남긴다), 필수 검사 `rust`, `web`, `apple`, `patch notes` 통과, 강제 푸시·삭제 금지. 서명 커밋 규칙은 두지 않는다(클라우드 에이전트 커밋은 서명할 수 없고, 스쿼시 머지 커밋은 GitHub가 서명한다). 저장소 관리자는 PR을 거쳐서만 우회할 수 있다. 룰셋 원본은 `.github/rulesets/main.json`이고, 고치면 GitHub 설정의 Rulesets에서 같은 JSON을 다시 가져온다.
+PR 필수(스쿼시만, 승인 0), 필수 검사 `rust`, `web`, `apple`, `patch notes` 통과, 강제 푸시·삭제 금지. 서명 커밋 규칙은 두지 않는다(클라우드 에이전트 커밋은 서명할 수 없고, 스쿼시 머지 커밋은 GitHub가 서명한다). 저장소 관리자는 PR을 거쳐서만 우회할 수 있다. 룰셋 원본은 `.github/rulesets/main.json`이고, 고치면 GitHub 설정의 Rulesets에서 같은 JSON을 다시 가져온다.
 
 ### 이슈와 Projects
 

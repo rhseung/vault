@@ -8,9 +8,13 @@
     "build:firefox": "wxt build -b firefox",
     "build:safari": "wxt build -b safari --mv3",
     "postinstall": "wxt prepare",
-    "typecheck": "wxt prepare && tsc --noEmit"
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "lint:firefox": "web-ext lint --source-dir .output/firefox-mv2",
+    "zip:firefox": "wxt zip -b firefox",
+    "sign:firefox": "web-ext sign --channel unlisted --source-dir .output/firefox-mv2 --artifacts-dir .output"
   },
   "dependencies": {
+    "jsqr": "1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -18,6 +22,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@wxt-dev/module-react": "^1.2.2",
+    "web-ext": "10.10.0",
     "wxt": "^0.21.5"
   }
 }

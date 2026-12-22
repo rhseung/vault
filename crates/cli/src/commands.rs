@@ -43,6 +43,7 @@ pub fn command() -> Command {
                 .arg(Arg::new("topic").default_value("agent")),
         )
         .subcommand(agent_command())
+        .subcommand(scan_command())
         .subcommand(
             Command::new("read")
                 .about("Print the value a vault:// reference points to")
@@ -537,6 +538,18 @@ fn ssh_command() -> Command {
         )
         .subcommand(Command::new("list").about("List SSH key items and their public keys"))
         .subcommand(
+            Command::new("import")
+                .about("Move an SSH private key file into Vault, then delete the file")
+                .arg(Arg::new("file").required(true).value_name("FILE"))
+                .arg(Arg::new("title").long("title"))
+                .arg(
+                    Arg::new("keep")
+                        .long("keep")
+                        .help("Leave the key file on disk")
+                        .action(ArgAction::SetTrue),
+                ),
+        )
+        .subcommand(
             Command::new("git-setup")
                 .about("Make Git sign commits and tags with an SSH key item through the agent")
                 .arg(Arg::new("item").required(true).value_name("ITEM"))
@@ -583,6 +596,33 @@ fn plugin_command() -> Command {
                 .about("Run a tool with its credentials from Vault")
                 .arg(Arg::new("plugin").required(true).value_name("PLUGIN"))
                 .arg(Arg::new("command").num_args(0..).last(true).value_name("ARGS")),
+        )
+}
+
+fn scan_command() -> Command {
+    Command::new("scan")
+        .about("Find plaintext secrets in files, staged changes or your home folder without printing them")
+        .arg(Arg::new("paths").num_args(0..).value_name("PATH"))
+        .arg(
+            Arg::new("staged")
+                .long("staged")
+                .help("Check what the next commit would add")
+                .action(ArgAction::SetTrue)
+                .conflicts_with_all(["paths", "home", "install-hook"]),
+        )
+        .arg(
+            Arg::new("home")
+                .long("home")
+                .help("Find .env files and SSH keys without a passphrase under your home folder")
+                .action(ArgAction::SetTrue)
+                .conflicts_with_all(["paths", "install-hook"]),
+        )
+        .arg(
+            Arg::new("install-hook")
+                .long("install-hook")
+                .help("Check every commit in this repository with a Git pre-commit hook")
+                .action(ArgAction::SetTrue)
+                .conflicts_with("paths"),
         )
 }
 
