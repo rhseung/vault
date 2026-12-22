@@ -32,6 +32,10 @@ toml.workspace = true
 percent-encoding.workspace = true
 ssh-key.workspace = true
 signature.workspace = true
+url.workspace = true
+idna.workspace = true
+psl.workspace = true
+regex-lite.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

@@ -183,7 +183,7 @@ flowchart LR
 
 ### 3.2 매칭 규칙
 
-- URL 매칭은 기본 도메인, 호스트, 정확히 일치, 정규식 중 아이템별로 고른다(Bitwarden 방식).
+- URL 매칭은 웹사이트 칸마다 같은 도메인(기본), 같은 호스트, 주소 전체, 정규식, 제안 안 함 중에서 고른다. 판정은 vault-core `urls` 하나가 하고 확장, 팔레트, 유니버설 자동완성, 시스템 자동완성 목록이 모두 따른다. 같은 도메인에는 한 회사가 여러 도메인에서 같은 계정을 쓰는 경우(Apple password-manager-resources `shared-credentials.json`)도 들어간다.
 - 여러 계정이 맞으면 최근 사용 순으로 보여 준다.
 - iOS 앱은 Associated Domains로, macOS 앱은 번들 ID(`app://<bundle id>` URI)로 아이템을 연결한다.
 - 피싱 의심(저장된 도메인과 비슷하지만 다른 도메인)에서는 채우기를 막고 경고한다.

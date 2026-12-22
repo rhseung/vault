@@ -33,6 +33,12 @@ pub struct Output {
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
     let page = host(&input.url);
+    // 열기 버튼이 바로 쓰이도록 스킴까지 저장한다. 경로는 로그인 화면마다 달라 남기지 않는다.
+    let origin = url::Url::parse(input.url.trim())
+        .ok()
+        .map(|u| u.origin())
+        .filter(url::Origin::is_tuple)
+        .map_or_else(|| page.clone(), |o| o.ascii_serialization());
     if page.is_empty() || input.password.expose().is_empty() {
         return Err(OpError::Invalid("a page and a password are needed".into()));
     }
@@ -78,7 +84,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
             fields: BTreeMap::from([
                 ("username".to_owned(), Secret::new(input.username)),
                 ("password".to_owned(), input.password),
-                ("website".to_owned(), Secret::new(page)),
+                ("website".to_owned(), Secret::new(origin)),
             ]),
             draft: false,
         },
@@ -113,7 +119,7 @@ mod tests {
         let accounts = apply(
             &mut state,
             &super::super::site_accounts::SPEC,
-            json!({ "url": "https://example.com" }),
+            json!({ "url": "https://example.net" }),
         );
         assert!(accounts.is_none_or(|o| o["accounts"].as_array().map(Vec::len) == Some(0)));
         let accounts = apply(
@@ -138,6 +144,13 @@ mod tests {
         );
         assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
         assert_eq!(state.items().count(), 1);
+        assert_eq!(
+            state
+                .items()
+                .next()
+                .map(|i| i.fields["website"].value.expose().to_owned()),
+            Some("https://login.example.com".to_owned())
+        );
 
         let id = first.map_or_default(|o| o["item"].clone());
         apply(

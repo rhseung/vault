@@ -231,7 +231,7 @@ struct WebsiteRow: View {
             Text(host)
                 .foregroundStyle(.token(Tokens.Colors.accentText))
         } actions: {
-            if let url = URL(string: value), url.scheme != nil {
+            if let url = Self.openable(value) {
                 Link(destination: url) {
                     Image(systemName: "globe")
                 }
@@ -243,6 +243,16 @@ struct WebsiteRow: View {
 
     private var host: String {
         URL(string: value)?.host() ?? value
+    }
+
+    // 브라우저에서 저장한 로그인처럼 "github.com"만 적힌 주소도 https로 연다. 앱 번들 ID(app://)는 열 곳이 없다.
+    static func openable(_ value: String) -> URL? {
+        let text = value.trimmingCharacters(in: .whitespaces)
+        if let url = URL(string: text), let scheme = url.scheme?.lowercased() {
+            return ["http", "https"].contains(scheme) ? url : nil
+        }
+        guard text.contains("."), !text.contains(" ") else { return nil }
+        return URL(string: "https://" + text)
     }
 }
 

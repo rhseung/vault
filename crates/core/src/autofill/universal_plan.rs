@@ -4,7 +4,7 @@ use vault_macros::query;
 
 use super::universal_memory::{self as memory, Method};
 use crate::items::layout;
-use crate::items::structured::{text, websites};
+use crate::items::structured::text;
 use crate::model::{Item, ItemId, State};
 use crate::registry::{Env, OpError, fill_kinds};
 
@@ -184,19 +184,6 @@ fn fill(input: &Input, recent: Option<&Item>) -> Fill {
     }
 }
 
-fn host(url: &str) -> Option<String> {
-    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let authority = rest.split(['/', '?', '#']).next()?;
-    let host = authority.rsplit('@').next()?.split(':').next()?;
-    (!host.is_empty()).then(|| host.trim_end_matches('.').to_lowercase())
-}
-
-// 등록 도메인 판별(공개 접미사 목록)은 autofill 크레이트에 있다. 여기서는 점 경계 접미사로만 맞춘다.
-fn same_site(a: &str, b: &str) -> bool {
-    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
-    long == short || long.ends_with(&format!(".{short}"))
-}
-
 fn live_logins(state: &State) -> impl Iterator<Item = &Item> {
     state
         .items()
@@ -240,14 +227,9 @@ fn candidates(
             push(item, Reason::Linked, &mut out);
         }
     }
-    if let Some(page) = input.url.as_deref().and_then(host) {
+    if let Some(page) = input.url.as_deref().filter(|u| !u.trim().is_empty()) {
         let mut found: Vec<&Item> = live_logins(state)
-            .filter(|item| {
-                websites(item)
-                    .into_iter()
-                    .filter_map(host)
-                    .any(|h| same_site(&h, &page))
-            })
+            .filter(|item| super::site::on_page(item, page).is_some())
             .collect();
         found.sort_by(|a, b| a.title.cmp(&b.title));
         for item in found {

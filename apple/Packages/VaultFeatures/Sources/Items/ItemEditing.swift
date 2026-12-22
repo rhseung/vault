@@ -16,7 +16,9 @@ extension ItemsModel {
                 concealed: field.concealed,
                 kind: field.kind,
                 originalKind: field.kind,
-                custom: field.custom
+                custom: field.custom,
+                urlMatch: URLMatch(rawValue: field.urlMatch ?? "") ?? .domain,
+                originalURLMatch: URLMatch(rawValue: field.urlMatch ?? "") ?? .domain
             )
         }
         var draft = ItemDraft(
@@ -150,7 +152,12 @@ struct ItemEditing {
                     section: section
                 )
                 let output = try run("item.add-field", input)
-                placed[field.id] = (try? JSONDecoder().decode(AddedField.self, from: output))?.field
+                let added = (try? JSONDecoder().decode(AddedField.self, from: output))?.field
+                placed[field.id] = added
+                if let added, field.urlMatch != .domain {
+                    let mode = EditField(item: item, field: added, label: nil, kind: nil, urlMatch: field.urlMatch.rawValue)
+                    _ = try run("item.edit-field", mode)
+                }
                 continue
             }
             try saveExisting(field, before: detail.fields.first { $0.id == field.id }, values: &values)
@@ -180,9 +187,10 @@ struct ItemEditing {
 
     private func saveExisting(_ field: FieldDraft, before: ItemDetail.Field?, values: inout [String: String]) throws {
         guard let before else { return }
-        if field.label != before.label || field.kind != field.originalKind {
+        if field.label != before.label || field.kind != field.originalKind || field.urlMatch != field.originalURLMatch {
             let kind = field.kind == field.originalKind ? nil : field.kind
-            _ = try run("item.edit-field", EditField(item: item, field: field.id, label: field.label, kind: kind))
+            let urlMatch = field.urlMatch == field.originalURLMatch ? nil : field.urlMatch.rawValue
+            _ = try run("item.edit-field", EditField(item: item, field: field.id, label: field.label, kind: kind, urlMatch: urlMatch))
         }
         guard field.value != field.original else { return }
         switch field.editor {
@@ -250,8 +258,14 @@ struct ItemEditing {
     private struct EditField: Encodable {
         let item: String
         let field: String
-        let label: String
+        let label: String?
         let kind: String?
+        let urlMatch: String?
+
+        enum CodingKeys: String, CodingKey {
+            case item, field, label, kind
+            case urlMatch = "url_match"
+        }
     }
 
     private struct MoveSection: Encodable {

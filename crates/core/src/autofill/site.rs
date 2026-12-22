@@ -1,22 +1,69 @@
-use crate::import::draft::host;
-use crate::items::structured::websites;
+use crate::items::layout;
 use crate::model::{Item, State};
+use crate::registry::FieldKind;
+use crate::urls::{self, Strength, UrlMatch};
 
-// 페이지 호스트가 항목 웹사이트와 같거나 그 하위 도메인이면 같은 사이트로 본다(login.github.com → github.com).
-pub fn same_site(item_host: &str, page_host: &str) -> bool {
-    !item_host.is_empty()
-        && (item_host == page_host
-            || page_host
-                .strip_suffix(item_host)
-                .is_some_and(|rest| rest.ends_with('.')))
+pub fn website_matches(item: &Item) -> Vec<(&str, UrlMatch)> {
+    let Ok(spec) = layout::spec(item) else {
+        return Vec::new();
+    };
+    layout::ordered(item, spec)
+        .into_iter()
+        .filter(|f| f.kind == FieldKind::Url)
+        .map(|f| {
+            let mode = f
+                .field
+                .url_match
+                .as_deref()
+                .and_then(|m| m.parse().ok())
+                .unwrap_or_default();
+            (f.field.value.expose().trim(), mode)
+        })
+        .filter(|(v, _)| !v.is_empty())
+        .collect()
+}
+
+pub fn on_page(item: &Item, url: &str) -> Option<Strength> {
+    website_matches(item)
+        .into_iter()
+        .filter_map(|(saved, mode)| urls::strength(saved, mode, url))
+        .max()
 }
 
 pub fn logins<'a>(state: &'a State, url: &str) -> impl Iterator<Item = &'a Item> + 'a {
-    let page = host(url);
+    let url = url.to_owned();
     state.items().filter(move |item| {
-        item.trashed_ms.is_none()
-            && !item.draft
-            && item.item_type == "login"
-            && websites(item).into_iter().any(|w| same_site(&host(w), &page))
+        item.trashed_ms.is_none() && !item.draft && item.item_type == "login" && on_page(item, &url).is_some()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::on_page;
+    use crate::model::{Field, Item, ItemId};
+    use crate::urls::Strength;
+
+    fn login(url: &str, mode: Option<&str>) -> Item {
+        let mut item = Item::new(ItemId("i1".into()), "login", "GitHub", 0);
+        let mut field = Field::new(url);
+        field.url_match = mode.map(str::to_owned);
+        item.fields.insert("website".into(), field);
+        item
+    }
+
+    #[test]
+    fn follows_the_match_mode_of_each_website() {
+        let page = "https://gist.github.com/new";
+        assert_eq!(on_page(&login("github.com", None), page), Some(Strength::Domain));
+        assert_eq!(on_page(&login("github.com", Some("host")), page), None);
+        assert_eq!(
+            on_page(&login("gist.github.com", Some("host")), page),
+            Some(Strength::Host)
+        );
+        assert_eq!(
+            on_page(&login("https://gist.github.com/new", Some("exact")), page),
+            Some(Strength::Exact)
+        );
+        assert_eq!(on_page(&login("github.com", Some("never")), page), None);
+    }
 }

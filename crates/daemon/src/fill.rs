@@ -102,19 +102,7 @@ struct Shape<'a> {
 fn shape(item: &Item) -> Option<Shape<'_>> {
     let spec = layout::spec(item).ok()?;
     let fields = layout::ordered(item, spec);
-    let urls = fields
-        .iter()
-        .filter(|f| f.kind == FieldKind::Url && !f.field.value.expose().trim().is_empty())
-        .map(|f| {
-            let mode = f
-                .field
-                .url_match
-                .as_deref()
-                .and_then(|m| m.parse().ok())
-                .unwrap_or_default();
-            (f.field.value.expose(), mode)
-        })
-        .collect();
+    let urls = vault_core::autofill::site::website_matches(item);
     Some(Shape { item, fields, urls })
 }
 

@@ -7,6 +7,7 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
     public struct Password: Decodable, Equatable, Sendable {
         public let item: String
         public let service: String
+        public let match: String
         public let user: String
     }
 
@@ -21,6 +22,7 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
     public struct Code: Decodable, Equatable, Sendable {
         public let item: String
         public let service: String
+        public let match: String
         public let label: String
     }
 
@@ -35,15 +37,13 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
         return try decoder.decode(ProviderIdentities.self, from: output)
     }
 
-    // 확장이 받는 서비스 식별자(도메인이나 URL)에 맞는 것만 고른다. 하위 도메인도 같은 사이트로 본다.
+    // 확장이 받는 서비스 식별자(도메인이나 URL)에 맞는 것만 고른다. 항목 웹사이트에 정한 일치 방식을 따른다.
     public func passwords(for services: [String]) -> [Password] {
-        let hosts = services.map(Self.host)
-        return passwords.filter { password in hosts.contains { Self.matches($0, password.service) } }
+        passwords.filter { password in services.contains { Self.matches($0, password.service, match: password.match) } }
     }
 
     public func codes(for services: [String]) -> [Code] {
-        let hosts = services.map(Self.host)
-        return codes.filter { code in hosts.contains { Self.matches($0, code.service) } }
+        codes.filter { code in services.contains { Self.matches($0, code.service, match: code.match) } }
     }
 
     static func host(_ identifier: String) -> String {
@@ -52,14 +52,32 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
         return lowered.hasPrefix("www.") ? String(lowered.dropFirst(4)) : lowered
     }
 
-    static func matches(_ host: String, _ service: String) -> Bool {
-        host == service || host.hasSuffix(".\(service)") || service.hasSuffix(".\(host)")
+    static func matches(_ identifier: String, _ service: String, match: String) -> Bool {
+        let page = host(identifier)
+        switch match {
+        case "exact":
+            return trimmed(identifier) == trimmed(service)
+        case "host":
+            return page == host(service)
+        default:
+            return page == service || page.hasSuffix(".\(service)") || service.hasSuffix(".\(page)")
+        }
+    }
+
+    private static func trimmed(_ url: String) -> String {
+        var text = url.lowercased()
+        while text.hasSuffix("/") { text.removeLast() }
+        return text
+    }
+
+    private static func type(_ match: String) -> ASCredentialServiceIdentifier.IdentifierType {
+        match == "domain" ? .domain : .URL
     }
 
     var credentialIdentities: [any ASCredentialIdentity] {
         var out: [any ASCredentialIdentity] = []
         for password in passwords {
-            let service = ASCredentialServiceIdentifier(identifier: password.service, type: .domain)
+            let service = ASCredentialServiceIdentifier(identifier: password.service, type: Self.type(password.match))
             out.append(ASPasswordCredentialIdentity(serviceIdentifier: service, user: password.user, recordIdentifier: password.item))
         }
         for passkey in passkeys {
@@ -75,7 +93,7 @@ public struct ProviderIdentities: Decodable, Equatable, Sendable {
             )
         }
         for code in codes {
-            let service = ASCredentialServiceIdentifier(identifier: code.service, type: .domain)
+            let service = ASCredentialServiceIdentifier(identifier: code.service, type: Self.type(code.match))
             out.append(ASOneTimeCodeCredentialIdentity(serviceIdentifier: service, label: code.label, recordIdentifier: code.item))
         }
         return out
