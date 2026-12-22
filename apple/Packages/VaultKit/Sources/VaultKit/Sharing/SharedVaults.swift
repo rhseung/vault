@@ -109,8 +109,9 @@ public final class SharedVaults {
             where zone.zoneID.zoneName.hasPrefix(CloudKitSchema.zonePrefix) {
                 try attach(zone.zoneID, scope: .sharedWithMe(owner: zone.zoneID.ownerName))
             }
-            for sync in syncs.values {
-                try? await sync.syncNow()
+            for (vault, sync) in syncs {
+                guard let engine = engines[vault] else { continue }
+                await TrashSweeper.sweep(engine, after: sync)
             }
             try await announceMyself()
             try await acceptKnownSenders()

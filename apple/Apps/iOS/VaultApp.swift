@@ -49,14 +49,7 @@ final class PhoneServices {
             ?? URL.applicationSupportDirectory.appendingPathComponent("Vault", isDirectory: true)
         let container = CKContainer(identifier: CloudKitSchema.container)
         let box = syncBox
-        let items = ItemsModel(
-            engine: engine,
-            record: { effects in
-                Task { @MainActor in await box.sync?.record(effects: effects) }
-            },
-            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
-            breaches: BreachRanges()
-        )
+        let items = Self.makeItems(engine: engine, box: box)
         model = items
         approvals = RemoteApprovalsModel(responder: PhoneApprovalResponder(engine: engine))
         let sharedBox = PhoneSharedBox()
@@ -67,6 +60,7 @@ final class PhoneServices {
             bundles: KeyBundleFile(directory: directory),
             cloud: KeyBundleCloud(container: container),
             onUnlock: { engine in
+                defer { items.sweepTrash(syncing: box.sync) }
                 guard box.sync == nil else { return }
                 let started = try? VaultSync(
                     engine: engine,
@@ -78,7 +72,6 @@ final class PhoneServices {
                 items.personalFiles = started
                 await started?.start()
                 await started?.loadCache()
-                Task { await items.sweepTrash { try await started?.syncNow() } }
                 await PhoneDevice.register(engine: engine, sync: started)
                 await sharedBox.shared?.discover()
             }
@@ -94,6 +87,17 @@ final class PhoneServices {
         sharedBox.shared = shared
         PhoneSceneDelegate.shared = shared
         Self.bindVaults(shared: shared, items: model)
+    }
+
+    private static func makeItems(engine: VaultEngine, box: PhoneSyncBox) -> ItemsModel {
+        ItemsModel(
+            engine: engine,
+            record: { effects in
+                Task { @MainActor in await box.sync?.record(effects: effects) }
+            },
+            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
+            breaches: BreachRanges()
+        )
     }
 
     // 열린 공유 금고를 목록 화면의 금고 고르기에 넣는다.

@@ -116,6 +116,7 @@ final class AppServices {
             slots: RecoverySlotFile(directory: directory),
             slotCloud: RecoverySlotCloud(container: container),
             onUnlock: { engine in
+                defer { items.sweepTrash(syncing: box.sync) }
                 guard box.sync == nil else { return }
                 let started = try? VaultSync(
                     engine: engine,
@@ -127,7 +128,6 @@ final class AppServices {
                 items.personalFiles = started
                 await started?.start()
                 await started?.loadCache()
-                Task { await items.sweepTrash { try await started?.syncNow() } }
                 await CredentialIdentities.refresh(from: engine)
                 box.startRelay(engine: engine)
                 await sharedBox.shared?.discover()

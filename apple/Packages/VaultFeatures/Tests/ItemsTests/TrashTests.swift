@@ -1,4 +1,5 @@
 import Testing
+import VaultKit
 
 @testable import Items
 
@@ -29,8 +30,7 @@ import Testing
     model.selection = model.items.first?.id
     model.trash()
     #expect(model.trashCount == 1)
-    model.sweepOldTrash()
-    #expect(model.trashCount == 1)
+    #expect(TrashSweeper.oldTrash(in: model.engine).isEmpty)
     model.emptyTrash()
     #expect(model.trashCount == 0)
     #expect(model.allCount == before - 1)
