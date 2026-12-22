@@ -76,12 +76,13 @@ struct ItemDetailColumn: View {
 struct ItemActionsMenu: View {
     let model: ItemsModel
     let trashed: Bool
+    @State private var confirmingPurge = false
 
     var body: some View {
         Menu {
             if trashed {
                 Button("복원") { model.restore() }
-                Button("영구 삭제", role: .destructive) { model.purge() }
+                Button("영구 삭제…", role: .destructive) { confirmingPurge = true }
             } else {
                 Button("휴지통으로 옮기기", role: .destructive) { model.trash() }
             }
@@ -93,6 +94,9 @@ struct ItemActionsMenu: View {
         .menuIndicator(.hidden)
         .buttonStyle(.icon)
         .fixedSize()
+        .confirmationDialog("이 항목을 영구 삭제할까요?", isPresented: $confirmingPurge) {
+            Button("영구 삭제", role: .destructive) { model.purge() }
+        }
     }
 }
 

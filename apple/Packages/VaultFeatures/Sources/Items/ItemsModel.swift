@@ -67,6 +67,7 @@ public final class ItemsModel {
     public var isEditing: Bool { draft != nil }
 
     public func reload() {
+        sweepOldTrash()
         do {
             let active = try list(trashed: false)
             let trashed = try list(trashed: true)
@@ -128,6 +129,7 @@ public final class ItemsModel {
             filter = .all
             selection = id
             beginEditing()
+            draft?.isNew = true
         }
     }
 

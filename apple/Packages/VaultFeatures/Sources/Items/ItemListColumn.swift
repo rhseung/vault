@@ -18,6 +18,8 @@ struct ItemListToolbar: View {
                     .frame(width: ToolbarMetrics.button)
                     .toolbarGroup()
                     .accessibilityHidden(true)
+            } else if model.filter == .trash {
+                EmptyTrashButton(model: model)
             } else {
                 NewItemMenu(model: model)
             }
@@ -97,6 +99,28 @@ struct ItemListColumn: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+    }
+}
+
+struct EmptyTrashButton: View {
+    let model: ItemsModel
+    @State private var confirming = false
+
+    var body: some View {
+        Button {
+            confirming = true
+        } label: {
+            Image(systemName: "trash.slash")
+                .accessibilityLabel("휴지통 비우기")
+        }
+        .buttonStyle(.toolbar)
+        .fixedSize()
+        .toolbarGroup()
+        .disabled(model.trashCount == 0)
+        .help("휴지통 비우기")
+        .confirmationDialog("휴지통의 항목 \(model.trashCount)개를 영구 삭제할까요?", isPresented: $confirming) {
+            Button("휴지통 비우기", role: .destructive) { model.emptyTrash() }
         }
     }
 }
