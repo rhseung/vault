@@ -59,7 +59,8 @@ pub fn save_candidates<'a>(state: &'a State, url: &str, password: &str) -> Vec<&
                 || (strength.is_some() && text(i, "password") == password)
         })
         .collect();
-    items.sort_by_key(|i| std::cmp::Reverse((on_page(i, url), same_host(i, url), under_host(i, url))));
+    // 같은 호스트를 맨 먼저 본다. 주소 전체 항목은 강도가 없어도 상위 도메인 항목보다 앞선다.
+    items.sort_by_key(|i| std::cmp::Reverse((same_host(i, url), on_page(i, url), under_host(i, url))));
     items
 }
 
