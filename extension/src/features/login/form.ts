@@ -59,7 +59,8 @@ export function codeInput(root: ParentNode = document): HTMLInputElement | undef
   });
 }
 
-const SUBMIT = 'button[type="submit"], input[type="submit"], button:not([type])';
+// 사이트가 onclick으로 로그인을 거는 type="button"과 role="button"까지 버튼으로 본다.
+const BUTTONS = 'button, input[type="submit"], input[type="button"], [role="button"]';
 const LOGIN = /^(log ?in|sign ?in|로그인|로그인하기)$/i;
 const REVEAL = /show|hide|reveal|toggle|보기|숨기/i;
 
@@ -110,7 +111,7 @@ function looseButton(password: HTMLInputElement): HTMLElement | undefined {
   if (scope === null || scope === document.body || scope === document.documentElement) {
     return undefined;
   }
-  return [...scope.querySelectorAll<HTMLElement>('button, input[type="submit"], [role="button"]')]
+  return [...scope.querySelectorAll<HTMLElement>(BUTTONS)]
     .filter((b) => shown(b) && (b as HTMLButtonElement).disabled !== true)
     .find((b) => labelled(b, LOGIN));
 }
@@ -130,7 +131,7 @@ export function submitAfterFill(password: HTMLInputElement, rememberedUser: bool
       looseButton(password)?.click();
       return;
     }
-    const buttons = [...form.querySelectorAll<HTMLElement>(SUBMIT)].filter(shown);
+    const buttons = [...form.querySelectorAll<HTMLElement>(BUTTONS)].filter(shown);
     // "확인", "계속" 같은 범용 라벨은 탈퇴, 결제 재확인, 가입 폼에도 있어 누르지 않는다.
     const chosen = buttons.find((b) => labelled(b, LOGIN));
     if (chosen !== undefined) {
