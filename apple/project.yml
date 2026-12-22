@@ -64,8 +64,6 @@ targets:
         product: Approvals
       - package: VaultFeatures
         product: Activity
-      - package: VaultFeatures
-        product: Developer
       - package: VaultUI
       - package: VaultKit
       - target: CredentialProvider_macOS
