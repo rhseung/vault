@@ -10,7 +10,8 @@ type HostOp =
   | "daemon.unlock"
   | "daemon.lock"
   | "daemon.fill-candidates"
-  | "daemon.fill";
+  | "daemon.fill"
+  | "daemon.approval";
 
 export type Response =
   | { ok: unknown }

@@ -78,7 +78,8 @@ final class AppServices {
             record: { effects in
                 Task { @MainActor in await box.sync?.record(effects: effects) }
             },
-            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) }
+            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
+            breaches: BreachRanges()
         )
         session = VaultSession(
             engine: engine,

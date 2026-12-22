@@ -18,17 +18,24 @@ public struct VaultWindow: View {
         GlassWindow(opaque: staticRendering, sidebarOpen: $sidebarOpen) {
             VaultSidebar(model: model)
         } toolbar: {
-            ItemListToolbar(model: model, staticRendering: staticRendering)
-                .padding(.leading, sidebarOpen ? 0 : Tokens.Size.panelInset)
+            if model.filter != .atRisk {
+                ItemListToolbar(model: model, staticRendering: staticRendering)
+                    .padding(.leading, sidebarOpen ? 0 : Tokens.Size.panelInset)
+            }
         } content: {
-            HStack(spacing: 0) {
-                ItemListColumn(model: model, staticRendering: staticRendering)
-                    .frame(width: ItemListColumn.width)
-                Rectangle()
-                    .fill(.token(Tokens.Colors.separator))
-                    .frame(width: 1)
-                ItemDetailColumn(model: model, staticRendering: staticRendering)
+            if model.filter == .atRisk {
+                SecurityView(model: model, staticRendering: staticRendering)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HStack(spacing: 0) {
+                    ItemListColumn(model: model, staticRendering: staticRendering)
+                        .frame(width: ItemListColumn.width)
+                    Rectangle()
+                        .fill(.token(Tokens.Colors.separator))
+                        .frame(width: 1)
+                    ItemDetailColumn(model: model, staticRendering: staticRendering)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
     }
@@ -46,7 +53,7 @@ struct VaultSidebar: View {
                 }
                 GridRow {
                     card("2단계 인증", systemImage: "checkmark.shield.fill", tint: "#2F7BEF", count: model.twoFactorCount, filter: .twoFactor)
-                    card("보안 점검", systemImage: "exclamationmark.triangle.fill", tint: "#E5484D", count: model.atRiskCount, filter: .atRisk)
+                    card("보안 점검", systemImage: "shield.fill", tint: "#E5484D", count: model.atRiskCount, filter: .atRisk)
                 }
             }
             SidebarSection("종류")

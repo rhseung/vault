@@ -15,6 +15,10 @@ pub const ALLOWED: &[&str] = &[
     "autofill.learn",
     "autofill.ignore",
     "autofill.forget",
+    // 패스키는 데몬이 승인 창(Touch ID)을 띄운 뒤에만 서명한다. 확장은 승인 결과를 기다려 받는다.
+    "autofill.passkey-create",
+    "autofill.passkey-get",
+    "daemon.approval",
 ];
 
 #[derive(Debug)]

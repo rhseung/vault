@@ -15,6 +15,7 @@ export default defineConfig({
           browser_specific_settings: {
             gecko: { id: identity.gecko_id, strict_min_version: "128.0" },
           },
+          web_accessible_resources: ["webauthn-page.js"],
         }
       : {}),
   }),
