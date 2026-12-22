@@ -98,7 +98,7 @@ pub fn command() -> Command {
                 .arg(Arg::new("stdin").long("stdin").action(ArgAction::SetTrue)),
         )
         .subcommands(env_commands())
-        .subcommand(Command::new("status").about("Show whether vaultd is locked"))
+        .subcommands(health_commands())
         .subcommand(Command::new("lock").about("Lock vaultd now"))
         .subcommand(
             Command::new("unlock")
@@ -687,6 +687,13 @@ fn scan_command() -> Command {
                 .action(ArgAction::SetTrue)
                 .conflicts_with("paths"),
         )
+}
+
+fn health_commands() -> [Command; 2] {
+    [
+        Command::new("status").about("Show whether vaultd is locked"),
+        Command::new("doctor").about("Check vaultd, the app, the shell hook, this project and plugins"),
+    ]
 }
 
 fn grant_command() -> Command {

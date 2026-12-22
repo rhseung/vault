@@ -57,6 +57,34 @@ import VaultUI
 
 @MainActor
 func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
+    }
+}
+
+@MainActor
+@Test func writesIconPickerSnapshot() async throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let icons = await prefetchedIcons(["github.com"])
+    try writeView("mac-item-icon", to: folder) {
+        ItemIconPicker(
+            item: ItemIconPicker.Item(type: "login", title: "GitHub", color: "indigo", icon: "emoji:🐙"),
+            choices: IconChoices(
+                sites: ["github.com", "gist.github.com"],
+                apps: ["com.apple.Safari", "com.apple.Terminal"],
+                icon: "emoji:🐙"
+            ),
+            paint: { _ in },
+            choose: { _ in },
+            staticRendering: true
+        )
+        .environment(\.siteIcons, icons)
+        .background(.token(Tokens.Colors.card))
+    }
+}
+
+@MainActor
+private func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua

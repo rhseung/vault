@@ -64,6 +64,7 @@ public final class VaultSession {
         self.slotCloud = slotCloud
         self.onUnlock = onUnlock
         self.onRestore = onRestore
+        lock.whenLocked { try? engine.lock() }
     }
 
     // 이 기기에 KeyBundle이 없으면 처음부터 금고 만들기를 보여 준다. 그전에는 물어볼 기기 사본이 없어 생체 인증이 뜨지 않는다.
@@ -164,6 +165,14 @@ public final class VaultSession {
     func resealBundle(_ change: (Data, String) throws -> Data) async throws {
         guard let root = try rootKeys.load() else { throw VaultSessionError.noRootKey }
         try await saveRotatedBundle(try change(root, account))
+    }
+
+    // 기기를 목록에서 빼도 그 기기는 받은 금고 키를 갖고 있다. 새 키로 바꿔야 앞으로의 변경을 못 연다.
+    public func rotateVaultKey(with sync: VaultSync) async throws {
+        let (root, account) = try rootKeyAndAccount()
+        try await sync.rotateVaultKey(rootKey: root, account: account) { sealed in
+            try await self.saveRotatedBundle(sealed)
+        }
     }
 
     func rootKeyAndAccount() throws -> (Data, String) {
