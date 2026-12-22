@@ -115,7 +115,9 @@ export function submitAfterFill(password: HTMLInputElement, rememberedUser: bool
       return;
     }
     const buttons = [...form.querySelectorAll<HTMLElement>(SUBMIT)].filter(shown);
-    const only = buttons.length === 1 && !OTHER.test(label(buttons[0])) ? buttons[0] : undefined;
+    const first = buttons[0];
+    const only =
+      buttons.length === 1 && first !== undefined && !OTHER.test(label(first)) ? first : undefined;
     const chosen = buttons.find(isLogin) ?? only;
     if (chosen !== undefined) {
       if ((chosen as HTMLButtonElement).disabled !== true) {
