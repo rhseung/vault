@@ -47,6 +47,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     // 도메인만 같은 항목(portal.univ.ac.kr과 lms.univ.ac.kr)은 비밀번호가 다를 수 있어 덮지 않고 새로 만든다.
     // 저장 제안은 로그인 다음 페이지에서 오므로 "주소 전체"나 "제안 안 함" 항목도 호스트가 같으면 후보로 본다.
     // 저장한 호스트의 하위 도메인 페이지(naver.com 항목, nid.naver.com 로그인)도 같은 사이트로 보되 같은 호스트보다 뒤에 고른다.
+    // 같은 호스트를 맨 먼저 본다. 주소 전체 항목은 강도가 없어도 상위 도메인 항목보다 앞선다.
     let same_host = |i: &Item| {
         site::website_matches(i)
             .iter()
@@ -68,7 +69,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
                 || under_host(i)
                 || (strength.is_some() && text(i, "password") == input.password.expose())
         })
-        .max_by_key(|i| (site::on_page(i, &input.url), same_host(i), under_host(i)));
+        .max_by_key(|i| (same_host(i), site::on_page(i, &input.url), under_host(i)));
     if let Some(item) = existing {
         if text(item, "password") == input.password.expose() {
             return Ok(Change {
@@ -296,5 +297,32 @@ mod tests {
         );
         assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
         assert_eq!(state.items().count(), 1);
+    }
+
+    #[test]
+    fn an_exact_same_host_login_beats_a_parent_domain_login() {
+        let mut state = State::default();
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://example.com", "username": "octo", "password": "not-real-1" }),
+        );
+        let admin = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://admin.example.com/login", "username": "octo", "password": "not-real-2" }),
+        );
+        let id = admin.map_or_default(|o| o["item"].clone());
+        apply(
+            &mut state,
+            &crate::items::edit_field::SPEC,
+            json!({ "item": id, "field": "website", "value": "https://admin.example.com/login", "url_match": "exact" }),
+        );
+        let changed = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://admin.example.com/home", "username": "octo", "password": "not-real-3" }),
+        );
+        assert_eq!(changed.map(|o| o["item"].clone()), Some(id));
     }
 }
