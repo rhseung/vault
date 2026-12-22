@@ -69,6 +69,6 @@ final class ShortcutInbox {
         }
         guard !services.session.lock.isLocked else { return nil }
         services.model.reload()
-        return services.model.copyForShortcut(name, field: field)
+        return await services.model.copyForShortcut(name, field: field)
     }
 }

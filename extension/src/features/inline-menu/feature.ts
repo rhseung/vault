@@ -33,6 +33,8 @@ const UNLOCK_WAIT_MS = 30_000;
 
 let open: Open | undefined;
 let filling = false;
+// 맥 앱의 승인 패널이 포커스를 가져가는 동안에는 메뉴를 닫거나 새로 열지 않는다. 그래야 승인 뒤 학습 단계가 이어진다.
+let waiting = false;
 
 function ok<T>(reply: Reply): T | undefined {
   return "ok" in reply ? (reply.ok as T) : undefined;
@@ -235,6 +237,15 @@ async function pick(item: MenuItem, guessed: boolean) {
   if (current === undefined) {
     return;
   }
+  waiting = true;
+  try {
+    await picking(current, item, guessed);
+  } finally {
+    waiting = false;
+  }
+}
+
+async function picking(current: Open, item: MenuItem, guessed: boolean) {
   if (guessed && item.field !== undefined) {
     await fillValues(
       current.controls,
@@ -374,6 +385,9 @@ export const feature = defineFeature({
     document.addEventListener(
       "focusin",
       (event) => {
+        if (waiting) {
+          return;
+        }
         if (!filling && fillable(event.target)) {
           void focus(event.target);
         } else if (open !== undefined && !open.menu.contains(event.target)) {
@@ -386,6 +400,7 @@ export const feature = defineFeature({
       "focusout",
       (event) => {
         if (
+          !waiting &&
           open !== undefined &&
           event.target === open.target &&
           !open.menu.contains(event.relatedTarget)
