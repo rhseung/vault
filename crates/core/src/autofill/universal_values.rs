@@ -67,6 +67,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
         Fill::Kind { kind } => vec![by_kind(item, kind)?],
         Fill::Field { field } => vec![by_field(item, field, env)?],
     };
+    for step in &steps {
+        crate::items::reveal::require_approval(item, &step.field, "autofill.universal-values", env)?;
+    }
     Ok(Output { item: id, steps })
 }
 
