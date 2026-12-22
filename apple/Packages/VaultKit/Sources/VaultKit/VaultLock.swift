@@ -38,8 +38,8 @@ public final class VaultLock {
         lockOnSleep: Bool = true,
         lockOnScreenLock: Bool = true,
         store: UserDefaults? = nil,
-        idleTime: @escaping @MainActor () -> TimeInterval? = { nil },
-        now: @escaping @MainActor () -> Date = { Date() }
+        now: @escaping @MainActor () -> Date = { Date() },
+        idleTime: @escaping @MainActor () -> TimeInterval? = { nil }
     ) {
         self.autoLockAfter = store?.object(forKey: Keys.autoLockAfter) as? TimeInterval ?? autoLockAfter
         self.lockOnSleep = store?.object(forKey: Keys.lockOnSleep) as? Bool ?? lockOnSleep
