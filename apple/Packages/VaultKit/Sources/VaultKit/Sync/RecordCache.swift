@@ -64,9 +64,11 @@ public struct RecordCache: Sendable {
     }
 
     public func record(for id: CKRecord.ID) -> CKRecord? {
-        guard let data = entry(id.recordName)?.systemFields,
-            let coder = try? NSKeyedUnarchiver(forReadingFrom: data)
-        else { return nil }
+        entry(id.recordName)?.systemFields.flatMap(Self.record(fromSystemFields:))
+    }
+
+    public static func record(fromSystemFields data: Data) -> CKRecord? {
+        guard let coder = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
         coder.requiresSecureCoding = true
         defer { coder.finishDecoding() }
         return CKRecord(coder: coder)
