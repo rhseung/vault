@@ -112,6 +112,11 @@ struct FieldDraft: Identifiable, Equatable {
     var concealed: Bool
     var structured = false
     var isNew = false
+    var website = false
+}
+
+enum NewFieldKind {
+    case text, concealed, website
 }
 
 struct ItemDraft: Equatable {

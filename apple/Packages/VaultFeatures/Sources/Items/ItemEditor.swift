@@ -21,12 +21,17 @@ struct ItemEditor: View {
                         EditableFieldRow(field: $field) { model.removeField(field.id) }
                     }
                 }
-                Button {
-                    model.addField()
+                Menu {
+                    Button("텍스트") { model.addField(.text) }
+                    Button("숨긴 값") { model.addField(.concealed) }
+                    Button("웹사이트") { model.addField(.website) }
                 } label: {
                     Label("칸 추가", systemImage: "plus")
                 }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
                 .buttonStyle(.capsule(.plain))
+                .fixedSize()
             }
         }
     }
@@ -47,6 +52,8 @@ struct EditableFieldRow: View {
                         .lineLimit(1)
                 } else if field.concealed {
                     SecureField("값", text: $field.value)
+                } else if field.website {
+                    TextField("https://", text: $field.value)
                 } else {
                     TextField("값", text: $field.value)
                 }
