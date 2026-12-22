@@ -3389,6 +3389,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "uniffi",
+ "vault-autofill",
  "vault-core",
  "vault-import",
  "zeroize",

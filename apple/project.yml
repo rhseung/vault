@@ -175,6 +175,9 @@ targets:
               ProvidesPasswords: true
               ProvidesPasskeys: true
               ProvidesOneTimeCodes: true
+              ProvidesTextToInsert: true
+              SupportsSavePasswordCredentials: true
+              SupportsGeneratePasswordCredentials: true
               ShowsConfigurationUI: true
               SupportsCredentialExchange: true
               SupportedCredentialExchangeVersions: ["1.0"]
@@ -191,6 +194,8 @@ targets:
     dependencies:
       - package: VaultKit
       - package: VaultUI
+      - package: VaultFeatures
+        product: TextInsert
 
   SafariWebExtension:
     type: app-extension
