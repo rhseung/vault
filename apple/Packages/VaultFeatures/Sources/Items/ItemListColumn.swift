@@ -82,9 +82,16 @@ struct ItemListColumn: View {
                 Button {
                     model.selection = item.id
                 } label: {
-                    let selected = model.selection == item.id
-                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: selected) {
+                    ListRow(item.title.isEmpty ? "제목 없음" : item.title, subtitle: item.subtitle, selected: model.selection == item.id) {
                         ItemIcon(type: item.type, title: item.title, color: item.color)
+                    } trailing: {
+                        if item.twoFactor && !staticRendering {
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                ListCountdown(date: context.date)
+                            }
+                        } else if item.twoFactor {
+                            ListCountdown(date: .now)
+                        }
                     }
                     .contentShape(Rectangle())
                 }
@@ -113,6 +120,16 @@ struct NewItemMenu: View {
         .buttonStyle(.toolbar)
         .fixedSize()
         .toolbarGroup()
+    }
+}
+// 목록에서는 코드를 꺼내지 않고 남은 시간만 보인다. 대부분의 사이트가 30초 주기라 그 기준으로 그린다.
+struct ListCountdown: View {
+    let date: Date
+
+    var body: some View {
+        let period = 30.0
+        let remaining = period - date.timeIntervalSince1970.truncatingRemainder(dividingBy: period)
+        CountdownRing(remaining: remaining, period: period, size: 14)
     }
 }
 #endif
