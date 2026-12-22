@@ -63,7 +63,7 @@ extension ItemsModel {
         } else {
             throw AttachmentError.tooLarge
         }
-        let json = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+        let json = String(bytes: try JSONEncoder().encode(value), encoding: .utf8) ?? ""
         let input = AddFileField(item: item, label: value.name, value: json)
         record(try engine.run("item.add-field", input: input).effects)
     }

@@ -290,7 +290,11 @@ public actor VaultSync: CKSyncEngineDelegate {
             engine?.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
         }
     }
+}
 
+// MARK: Failed saves
+
+extension VaultSync {
     private typealias FailedSave = CKSyncEngine.Event.SentRecordZoneChanges.FailedRecordSave
 
     private func failed(_ failure: FailedSave, syncEngine: CKSyncEngine) {

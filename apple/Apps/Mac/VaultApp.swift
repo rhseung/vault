@@ -93,14 +93,7 @@ final class AppServices {
         let container = CKContainer(identifier: CloudKitSchema.container)
         let box = SyncBox()
         syncBox = box
-        let items = ItemsModel(
-            engine: engine,
-            record: { effects in
-                Task { @MainActor in await box.sync?.record(effects: effects) }
-            },
-            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
-            breaches: BreachRanges()
-        )
+        let items = Self.makeItems(engine: engine, box: box)
         model = items
         let sharedBox = SharedBox()
         let session = VaultSession(
@@ -154,6 +147,17 @@ final class AppServices {
                 try? await Task.sleep(for: .seconds(15 * 60))
             }
         }
+    }
+
+    private static func makeItems(engine: VaultEngine, box: SyncBox) -> ItemsModel {
+        ItemsModel(
+            engine: engine,
+            record: { effects in
+                Task { @MainActor in await box.sync?.record(effects: effects) }
+            },
+            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
+            breaches: BreachRanges()
+        )
     }
 
     private static func makeShared(

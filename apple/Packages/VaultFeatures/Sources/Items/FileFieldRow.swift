@@ -36,7 +36,6 @@ struct FileFieldRow: View {
         } actions: {
             if let thumbnail {
                 Self.image(thumbnail)
-                    .resizable()
                     .scaledToFill()
                     .frame(width: Tokens.Size.listIcon, height: Tokens.Size.listIcon)
                     .background(.token(Tokens.Colors.fill), in: .rect(cornerRadius: Tokens.Radius.listIcon))
@@ -57,11 +56,11 @@ struct FileFieldRow: View {
         }
     }
 
-    private static func image(_ image: PlatformImage) -> Image {
+    private static func image(_ image: PlatformImage) -> some View {
         #if os(macOS)
-        Image(nsImage: image)
+        Image(nsImage: image).resizable().accessibilityHidden(true)
         #else
-        Image(uiImage: image)
+        Image(uiImage: image).resizable().accessibilityHidden(true)
         #endif
     }
 }
