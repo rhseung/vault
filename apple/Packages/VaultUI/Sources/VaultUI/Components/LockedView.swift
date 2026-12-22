@@ -26,7 +26,7 @@ public struct LockedView<Alternatives: View>: View {
                 Button(action: unlock) {
                     Image(systemName: "touchid")
                         .foregroundStyle(.token(Tokens.Colors.onAccent))
-                        .frame(width: Tokens.Size.control, height: Tokens.Size.control)
+                        .frame(width: Tokens.Size.button, height: Tokens.Size.button)
                         .background(.token(Tokens.Colors.accent), in: Circle())
                 }
                 .buttonStyle(.plain)
