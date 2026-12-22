@@ -43,6 +43,9 @@ public final class ItemsModel {
     public internal(set) var checkingBreaches = false
     var revealed: [String: String] = [:]
     var draft: ItemDraft?
+    #if os(macOS)
+    var importReview: ImportReview?
+    #endif
     var breachRanges: [String: String] = [:]
     var siteBreaches: [SiteBreach] = []
     var summaries: [String: ItemSummary] = [:]
@@ -257,7 +260,7 @@ extension ItemsModel {
     }
 }
 
-private struct IdInput: Codable {
+struct IdInput: Codable {
     let id: String
 }
 
