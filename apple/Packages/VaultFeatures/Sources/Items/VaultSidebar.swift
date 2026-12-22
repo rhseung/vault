@@ -6,6 +6,19 @@ struct VaultSidebar: View {
 
     var body: some View {
         SidebarColumn {
+            // 태그와 금고가 많으면 휴지통이 창 밖으로 밀리므로 넘칠 때만 스크롤한다.
+            ViewThatFits(in: .vertical) {
+                sections
+                PaneScroll { sections }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            row("휴지통", systemImage: "trash.fill", count: model.trashCount == 0 ? nil : model.trashCount, filter: .trash)
+                .padding(.bottom, Tokens.Space.listPadding)
+        }
+    }
+
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: 2) {
             Grid(horizontalSpacing: Tokens.Size.panelInset, verticalSpacing: Tokens.Size.panelInset) {
                 GridRow {
                     card("모든 항목", systemImage: "square.grid.2x2.fill", tint: "#1F8A6B", count: model.allCount, filter: .all)
@@ -33,9 +46,6 @@ struct VaultSidebar: View {
                     row(tag, systemImage: "folder.fill", count: nil, filter: .tag(tag))
                 }
             }
-            Spacer(minLength: 0)
-            row("휴지통", systemImage: "trash.fill", count: model.trashCount == 0 ? nil : model.trashCount, filter: .trash)
-                .padding(.bottom, Tokens.Space.listPadding)
         }
     }
 
@@ -44,7 +54,7 @@ struct VaultSidebar: View {
         case .login: solid("#4C6EF5")
         case .payment: solid("#F06A28")
         case .identity: solid("#9B5DE5")
-        case .developer: solid("#475569")
+        case .developer: Token.Color(light: "#475569", dark: "#94A3B8")
         case .wifi: solid("#12A4D9")
         case .note: solid("#B7852B")
         }

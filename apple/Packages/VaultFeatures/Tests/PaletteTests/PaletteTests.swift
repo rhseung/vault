@@ -56,6 +56,17 @@ final class FakeDaemon: DaemonCalling, @unchecked Sendable {
 }
 
 @MainActor
+@Test func theSelectedRowStaysVisible() {
+    let rows = (0..<20).map { PaletteRow(item: "\($0)", type: "login", title: "항목", subtitle: "", kind: .item) }
+    for selected in rows.indices {
+        let visible = PaletteView.visible(rows, selected: selected)
+        #expect(visible.count == 7)
+        #expect(visible.contains(rows[selected]))
+    }
+    #expect(PaletteView.visible(Array(rows.prefix(3)), selected: 2).count == 3)
+}
+
+@MainActor
 private func settle() async {
     for _ in 0..<5 { await Task.yield() }
 }

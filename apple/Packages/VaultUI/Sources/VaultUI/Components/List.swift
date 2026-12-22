@@ -8,11 +8,13 @@ public struct ListSurface<Content: View>: View {
     }
 
     public var body: some View {
-        VStack(spacing: Tokens.Space.listGap) {
-            content
+        Group(subviews: content) { rows in
+            if !rows.isEmpty {
+                VStack(spacing: Tokens.Space.listGap) { rows }
+                    .padding(Tokens.Space.listPadding)
+                    .cardSurface()
+            }
         }
-        .padding(Tokens.Space.listPadding)
-        .cardSurface()
     }
 }
 
@@ -46,7 +48,7 @@ public struct ListRow<Icon: View, Trailing: View>: View {
                 Text(title)
                     .tokenFont(Tokens.Fonts.bodyStrong)
                     .foregroundStyle(.token(Tokens.Colors.text))
-                if let subtitle {
+                if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .tokenFont(Tokens.Fonts.secondary)
                         .foregroundStyle(.token(Tokens.Colors.textSecondary))

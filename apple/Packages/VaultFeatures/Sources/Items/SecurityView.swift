@@ -27,12 +27,7 @@ struct SecurityView: View {
             }
             .padding(.horizontal, Tokens.Space.rowLeading)
             .frame(height: Tokens.Space.toolbar)
-            if staticRendering {
-                content
-                Spacer(minLength: 0)
-            } else {
-                ScrollView { content }
-            }
+            PaneScroll(scrolls: !staticRendering) { content }
         }
         .task {
             guard !staticRendering else { return }
@@ -64,8 +59,9 @@ struct SecurityView: View {
     }
 
     private func row(_ issue: HealthReport.Issue) -> some View {
-        ListRow(issue.title.isEmpty ? "제목 없음" : issue.title, subtitle: model.summary(issue.item)?.subtitle) {
-            ItemIcon(type: issue.type, title: issue.title)
+        let item = model.summary(issue.item)
+        return ListRow(issue.title.isEmpty ? "제목 없음" : issue.title, subtitle: item?.subtitle) {
+            ItemIcon(type: issue.type, title: issue.title, color: item?.color, site: item?.site, icon: item?.icon)
         } trailing: {
             HStack(spacing: Tokens.Space.grid * 2) {
                 Text(Self.status(issue))

@@ -11,12 +11,7 @@ struct ItemDetailColumn: View {
             toolbar
                 .padding(.horizontal, Tokens.Space.rowLeading)
                 .frame(height: Tokens.Space.toolbar)
-            if staticRendering {
-                content
-                Spacer(minLength: 0)
-            } else {
-                ScrollView { content }
-            }
+            PaneScroll(scrolls: !staticRendering) { content }
         }
     }
 
@@ -109,6 +104,7 @@ struct ItemDetailView: View {
                     Text(detail.title.isEmpty ? "제목 없음" : detail.title)
                         .tokenFont(Tokens.Fonts.itemTitle)
                         .foregroundStyle(.token(Tokens.Colors.text))
+                        .lineLimit(2)
                     if let website = detail.website {
                         Text(website)
                             .tokenFont(Tokens.Fonts.secondary)
@@ -128,7 +124,7 @@ struct ItemDetailView: View {
                 WiFiPanel(model: model, staticRendering: staticRendering)
             }
             if !detail.tags.isEmpty {
-                HStack(spacing: Tokens.Space.groupGap) {
+                FlowRow {
                     ForEach(detail.tags, id: \.self) { Tag($0) }
                 }
             }
@@ -159,6 +155,9 @@ struct DetailFieldRow: View {
     let field: ItemDetail.Field
     var staticRendering = false
 
+    // 한 줄로 줄이면 뜻이 사라지는 값. 나머지는 가운데를 줄여 행 높이를 지킨다.
+    private static let wrapping: Set<String> = ["multiline", "address"]
+
     var body: some View {
         switch field.kind {
         case "totp":
@@ -181,7 +180,7 @@ struct DetailFieldRow: View {
                 let shown = model.revealed[field.id]
                 ConcealedFieldRow(label: field.label, value: shown, copy: { model.copy(field) }, toggle: { model.toggleReveal(field) })
             } else {
-                CopyFieldRow(field.label, value: field.text) { model.copy(field) }
+                CopyFieldRow(field.label, value: field.text, multiline: Self.wrapping.contains(field.kind)) { model.copy(field) }
             }
         }
     }
@@ -333,6 +332,7 @@ struct ConcealedFieldRow: View {
     var body: some View {
         FieldRow(copied ? "복사됨" : label, highlighted: copied) {
             Text(value ?? String(repeating: "•", count: 10))
+                .lineLimit(value == nil ? 1 : nil)
         } actions: {
             if let value {
                 Button {

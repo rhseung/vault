@@ -1,5 +1,5 @@
 #if os(macOS)
-import Foundation
+import AppKit
 import SwiftUI
 import Testing
 import VaultKit
@@ -62,6 +62,49 @@ func stressModel(empty: Bool = false) throws -> ItemsModel {
 @MainActor
 private func window(_ model: ItemsModel) -> some View {
     VaultWindow(model: model, opaque: true)
+}
+
+// 내용이 가운데로 밀리거나 옆으로 넘치면 상세 칸의 좌우 여백에 무언가 그려진다.
+@MainActor
+@Test(arguments: [Tokens.Size.windowMinWidth, Tokens.Size.windowWidth])
+func detailKeepsItsMargins(windowWidth: Double) throws {
+    let model = try stressModel()
+    let width = windowWidth - Tokens.Size.sidebar - ItemListColumn.width - 1 - Tokens.Size.panelInset
+    #expect(model.items.count == 4)
+    for item in model.items {
+        model.selection = item.id
+        try expectMargins(model, width: width, "\(item.title) 상세")
+        model.beginEditing()
+        try expectMargins(model, width: width, "\(item.title) 편집")
+        model.cancelEditing()
+    }
+}
+
+@MainActor
+private func expectMargins(_ model: ItemsModel, width: Double, _ name: String) throws {
+    let size = CGSize(width: width, height: 480)
+    let view = ItemDetailColumn(model: model, staticRendering: false).background(.token(Tokens.Colors.background))
+    let image = try liveRender(view, size: size, scheme: .light, scale: 1)
+    let ink = try #require(inkColumns(image, from: Int(Tokens.Space.toolbar)), "\(name): 아무것도 그려지지 않음")
+    let margin = Int(Tokens.Space.sectionGap)
+    #expect(abs(ink.lowerBound - margin) <= 2, "\(name): 왼쪽 \(ink.lowerBound)")
+    #expect(ink.upperBound < Int(width) - margin + 2, "\(name): 오른쪽 \(ink.upperBound) / \(Int(width))")
+}
+
+// 바탕과 다른 픽셀이 있는 가장 왼쪽과 오른쪽 열.
+private func inkColumns(_ image: NSBitmapImageRep, from top: Int) -> ClosedRange<Int>? {
+    guard let data = image.bitmapData else { return nil }
+    let pixel = image.bitsPerPixel / 8
+    let base = (image.pixelsHigh - 1) * image.bytesPerRow
+    func inked(_ x: Int) -> Bool {
+        (top..<image.pixelsHigh)
+            .contains { y in
+                (0..<3).contains { abs(Int(data[y * image.bytesPerRow + x * pixel + $0]) - Int(data[base + $0])) > 6 }
+            }
+    }
+    let columns = 0..<image.pixelsWide
+    guard let left = columns.first(where: inked), let right = columns.last(where: inked) else { return nil }
+    return left...right
 }
 
 @MainActor

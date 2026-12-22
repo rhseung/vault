@@ -15,7 +15,7 @@ struct PhoneScanSheet: View {
         NavigationStack {
             Group {
                 if let draft {
-                    ScrollView {
+                    PaneScroll {
                         ScanReviewView(
                             draft: draft,
                             save: { draft in

@@ -8,9 +8,8 @@ struct EditableFieldRow: View {
     let actions: FieldRowActions
 
     var body: some View {
-        HStack(alignment: .top, spacing: Tokens.Space.grid * 2) {
+        FieldEditorLayout {
             TextField("이름", text: $field.label)
-                .frame(width: 120)
             FieldValueEditor(field: $field)
                 .frame(maxWidth: .infinity, alignment: .leading)
             FieldRowMenu(field: $field, sections: sections, actions: actions)
@@ -20,6 +19,43 @@ struct EditableFieldRow: View {
         .padding(.leading, Tokens.Space.rowLeading)
         .padding(.trailing, Tokens.Space.rowTrailing)
         .padding(.vertical, Tokens.Space.rowVertical)
+    }
+}
+
+// 창이 좁으면 값 칸이 몇 글자 너비로 눌리므로 이름과 메뉴를 윗줄로 올리고 값에 한 줄을 다 준다.
+// HStack과 VStack을 바꿔 끼우면 창 크기를 바꾸는 동안 입력 중인 칸이 포커스를 잃어 한 레이아웃으로 둔다.
+struct FieldEditorLayout: Layout {
+    private static let label = 120.0
+    private static let wide = 360.0
+    private static let gap = Tokens.Space.grid * 2
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: Self.wide, height: 0)).width
+        let frames = frames(subviews, width: width)
+        return CGSize(width: width, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    // 자식은 이름, 값, 메뉴 순서다.
+    private func frames(_ subviews: Subviews, width: Double) -> [CGRect] {
+        guard subviews.count == 3 else { return [] }
+        let menu = subviews[2].sizeThatFits(.unspecified)
+        let wide = width >= Self.wide
+        let label = wide ? Self.label : max(width - menu.width - Self.gap, 0)
+        let value = wide ? max(width - label - menu.width - Self.gap * 2, 0) : width
+        let labelHeight = subviews[0].sizeThatFits(ProposedViewSize(width: label, height: nil)).height
+        let valueHeight = subviews[1].sizeThatFits(ProposedViewSize(width: value, height: nil)).height
+        let top = max(labelHeight, menu.height)
+        return [
+            CGRect(x: 0, y: 0, width: label, height: labelHeight),
+            CGRect(x: wide ? label + Self.gap : 0, y: wide ? 0 : top + Self.gap, width: value, height: valueHeight),
+            CGRect(x: width - menu.width, y: 0, width: menu.width, height: menu.height),
+        ]
     }
 }
 
@@ -163,7 +199,7 @@ struct AddressEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.grid * 2) {
-            HStack(spacing: Tokens.Space.grid * 2) {
+            FlowRow(spacing: Tokens.Space.grid * 2) {
                 TextField("나라", text: country)
                     .frame(width: 56)
                 TextField("우편번호", text: JSONFields.binding($value, "postalCode"))
@@ -220,7 +256,7 @@ struct AddressSearchPanel: View {
             if failed {
                 Text("찾지 못함").foregroundStyle(.token(Tokens.Colors.danger))
             }
-            ScrollView {
+            PaneScroll {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(matches, id: \.road) { match in
                         Button {

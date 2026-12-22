@@ -34,7 +34,7 @@ struct PhoneItemList: View {
     @State private var scanning = false
 
     var body: some View {
-        ScrollView {
+        PaneScroll {
             PhoneItemsContent(model: model)
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
@@ -217,7 +217,7 @@ struct PhoneCodes: View {
     }
 
     var body: some View {
-        ScrollView {
+        PaneScroll {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 PhoneCodesContent(model: model, items: items)
             }
@@ -272,7 +272,7 @@ struct PhoneSearch: View {
     @Bindable var model: ItemsModel
 
     var body: some View {
-        ScrollView {
+        PaneScroll {
             ListSurface {
                 ForEach(model.items) { item in
                     NavigationLink(value: item.id) {
@@ -319,7 +319,7 @@ struct PhoneSettings: View {
     ]
 
     var body: some View {
-        ScrollView {
+        PaneScroll {
             VStack(spacing: Tokens.Space.sectionGap) {
                 FieldGroup("잠금") {
                     FieldRow("자동 잠금") {
