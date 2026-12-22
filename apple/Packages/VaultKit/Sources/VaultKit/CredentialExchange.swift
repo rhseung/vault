@@ -23,7 +23,9 @@ public enum CredentialExchange {
         case merge, skip, keep
     }
 
-    // 다른 앱이 이 앱을 골라 내보내면 시스템이 ASCredentialExchangeActivityType 활동으로 앱을 연다.
+    // 다른 앱이 이 앱을 골라 내보내면 시스템이 이 활동으로 앱을 연다. 문서의 ASCredentialExchangeActivityType 상수가 macOS SDK에 없어 값을 직접 쓴다.
+    public static let activityType = "ASCredentialExchangeActivity"
+
     @MainActor
     public static func receive(token: UUID) async throws -> Received {
         let data = try await ASCredentialImportManager().importCredentials(token: token)

@@ -297,7 +297,10 @@ struct PhoneFilter {
             Self(title: "보안 점검", systemImage: "exclamationmark.triangle", filter: .atRisk),
         ]
         + ItemCategory.allCases.map { Self(title: $0.title, systemImage: $0.systemImage, filter: .category($0)) }
-        + [Self(title: "휴지통", systemImage: "trash", filter: .trash)]
+        + [
+            Self(title: "보관함", systemImage: "archivebox", filter: .archive),
+            Self(title: "휴지통", systemImage: "trash", filter: .trash),
+        ]
 
     static func title(_ filter: ItemFilter) -> String {
         all.first { $0.filter == filter }?.title ?? "모든 항목"

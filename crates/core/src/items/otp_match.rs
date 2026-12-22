@@ -43,7 +43,7 @@ pub fn run(state: &State, input: Input, _env: &Env) -> Result<Output, OpError> {
     let page = input.website.as_deref().map(host).filter(|h| !h.is_empty());
     let mut scored: Vec<(u32, Candidate)> = state
         .items()
-        .filter(|item| item.item_type == "login" && item.trashed_ms.is_none())
+        .filter(|item| item.item_type == "login" && item.in_use())
         .filter_map(|item| {
             let hosts: Vec<String> = websites(item)
                 .into_iter()
