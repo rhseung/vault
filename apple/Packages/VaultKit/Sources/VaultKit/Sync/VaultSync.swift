@@ -296,7 +296,11 @@ public actor VaultSync: CKSyncEngineDelegate {
             break
         }
     }
+}
 
+// MARK: Account
+
+extension VaultSync {
     // 다른 Apple 계정의 레코드가 섞이지 않게, 로그아웃이나 계정 전환이면 사본과 키를 모두 버린다.
     private func accountChanged(_ change: CKSyncEngine.Event.AccountChange) {
         switch change.changeType {
