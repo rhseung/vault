@@ -56,11 +56,6 @@ import VaultUI
 }
 
 @MainActor
-func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
-    }
-}
-
-@MainActor
 @Test func writesIconPickerSnapshot() async throws {
     guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
@@ -84,7 +79,7 @@ func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some
 }
 
 @MainActor
-private func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
+func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
