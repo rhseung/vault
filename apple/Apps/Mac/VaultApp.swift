@@ -4,6 +4,7 @@ import AutofillSetup
 import CloudKit
 import Developer
 import Items
+import Setup
 import SwiftUI
 import VaultKit
 import VaultUI
@@ -23,6 +24,11 @@ struct VaultApp: App {
             VaultCopyCommands()
             ActivityCommands()
         }
+
+        Window(SetupView.title, id: "setup") {
+            SetupView(model: services.setup)
+        }
+        .windowResizability(.contentSize)
 
         Window("활동 기록", id: "activity") {
             ActivityView(model: services.activity)
@@ -60,13 +66,14 @@ final class AppServices {
     let session: VaultSession
     let approvals = ApprovalsModel()
     let activity = ActivityModel()
+    let setup: SetupModel
     let autofillSetup = AutofillSetupModel { url in NSWorkspace.shared.open(url) }
     let developer = DeveloperModel { text in Clipboard.shared.copy(text, concealed: false) }
     private let syncBox: SyncBox
 
     init() {
         AutofillHelperItem.register()
-        let engine = VaultEngine(device: DeviceName.current)
+        let engine = VaultEngine(device: SharedDevice.id(appGroup: Self.appGroup))
         let directory =
             FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
             ?? URL.applicationSupportDirectory.appendingPathComponent("Vault", isDirectory: true)
@@ -81,9 +88,10 @@ final class AppServices {
             copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
             breaches: BreachRanges()
         )
-        session = VaultSession(
+        let session = VaultSession(
             engine: engine,
             account: "default",
+            deviceCopy: DeviceKeyCache(methods: UnlockMethods.load(appGroup: Self.appGroup)),
             bundles: KeyBundleFile(directory: directory),
             cloud: KeyBundleCloud(container: container),
             onUnlock: { engine in
@@ -97,13 +105,30 @@ final class AppServices {
                 box.sync = started
                 await started?.start()
                 await started?.loadCache()
+                await CredentialIdentities.refresh(from: engine)
                 box.startRelay(engine: engine)
             }
         )
+        self.session = session
+        setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
         // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
         let watcher = self.approvals
         Task { await watcher.watch() }
         DaemonAgent.register()
+    }
+
+    private static func makeSetup(engine: VaultEngine, box: SyncBox, items: ItemsModel, session: VaultSession) -> SetupModel {
+        SetupModel(
+            appGroup: appGroup,
+            importer: { name, data, password in
+                let received = try CredentialExchange.received(file: name, data: data, password: password)
+                let result = try CredentialExchange.apply(received, engine: engine)
+                Task { @MainActor in await box.sync?.record(effects: result.effects) }
+                items.reload()
+                return CredentialExchange.imported(result)
+            },
+            apply: { methods in try? session.useUnlockMethods(methods) }
+        )
     }
 }
 
@@ -116,6 +141,9 @@ private struct ActivityCommands: Commands {
                 .keyboardShortcut("y", modifiers: [.command, .shift])
             Button("개발자") { openWindow(id: "developer") }
                 .keyboardShortcut("d", modifiers: [.command, .option])
+        }
+        CommandGroup(after: .appSettings) {
+            Button("\(SetupView.title)…") { openWindow(id: "setup") }
         }
     }
 }
@@ -140,16 +168,5 @@ private final class SyncBox {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-    }
-}
-
-// 기기 목록에서 이 맥을 가리키는 고정 아이디. 처음 실행할 때 만들어 둔다.
-enum DeviceName {
-    static var current: String {
-        let key = "deviceID"
-        if let id = UserDefaults.standard.string(forKey: key) { return id }
-        let id = UUID().uuidString.lowercased()
-        UserDefaults.standard.set(id, forKey: key)
-        return id
     }
 }

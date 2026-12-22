@@ -29,7 +29,7 @@ public final class VaultSession {
 
     private let account: String
     private let rootKeys: RootKeyStore
-    private let deviceCopy: DeviceKeyCache
+    private var deviceCopy: DeviceKeyCache
     private let bundles: KeyBundleFile
     private let cloud: KeyBundleCloud?
     private let onUnlock: @MainActor (VaultEngine) async -> Void
@@ -117,6 +117,16 @@ public final class VaultSession {
     public func saveRotatedBundle(_ sealed: Data) async throws {
         try await cloud?.save(sealed)
         try bundles.save(sealed)
+        try deviceCopy.store(try engine.deviceCopy())
+    }
+
+    // 여는 방법을 바꾸면 사본을 새 조건으로 다시 감싼다. 잠겨 있으면 다음에 열 때 만든다.
+    public func useUnlockMethods(_ methods: UnlockMethods) throws {
+        deviceCopy = DeviceKeyCache(methods: methods)
+        guard engine.isUnlocked else {
+            try deviceCopy.reset()
+            return
+        }
         try deviceCopy.store(try engine.deviceCopy())
     }
 

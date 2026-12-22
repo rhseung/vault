@@ -28,11 +28,15 @@ pub struct User {
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
     /// The page origin the browser reports, e.g. `https://login.example.com`.
+    #[serde(default)]
     pub origin: String,
     pub rp: Rp,
     pub user: User,
     /// The challenge as base64url.
+    #[serde(default)]
     pub challenge: String,
+    /// Set by the system credential provider, which hashes clientDataJSON itself and has already checked the origin.
+    pub client_data_hash: Option<String>,
     /// `pubKeyCredParams` algorithms. Empty means any.
     #[serde(default)]
     pub algorithms: Vec<i64>,
@@ -56,7 +60,11 @@ pub struct Output {
     access = "write"
 )]
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpError> {
-    let rp_id = passkey::relying_party(&input.origin, input.rp.id.as_deref())?;
+    let rp_id = passkey::rp_for(
+        &input.origin,
+        input.rp.id.as_deref(),
+        input.client_data_hash.as_deref(),
+    )?;
     if !input.algorithms.is_empty() && !input.algorithms.contains(&ES256) {
         return Err(OpError::Invalid(
             "NotSupportedError: Vault makes ES256 passkeys".into(),
@@ -68,7 +76,14 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         ));
     }
     passkey::unb64(&input.user.id)?;
-    passkey::unb64(&input.challenge)?;
+    match &input.client_data_hash {
+        Some(given) => {
+            passkey::hash32(given)?;
+        }
+        None => {
+            passkey::unb64(&input.challenge)?;
+        }
+    }
     passkey::verified("autofill.passkey-create", env)?;
 
     let mut rng = EntropyRng::new(env)?;
@@ -140,7 +155,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         effects: vec![Effect::PutItem(Box::new(item))],
         output: Output {
             item: item_id,
-            credential,
+            credential: passkey::without_client_data(credential, input.client_data_hash.is_some()),
         },
     })
 }

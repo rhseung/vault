@@ -255,7 +255,11 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
   - 헬퍼(AutofillHelper)가 띄우는 떠 있는 패널이다. 검색 결과에서 로그인은 ↩로 아이디, 비밀번호를 넣고, 2FA가 있으면 바로 아래 "인증 코드" 줄이 따로 붙는다(⌥↩로도 코드). ⌘C는 비밀번호 복사.
   - 로그인이 아닌 항목은 ↩(또는 →)로 열어 필드를 고른다. 필드 줄에서 ↩는 그 필드 하나만 넣고(`autofill.universal-values`의 `fill: "field"`), ⌘L은 가상 키패드용으로 값을 크게 띄운다. ←로 돌아간다.
   - 넣는 방법은 유니버설 자동완성과 같다(AX, 키 입력, 붙여넣기 순서로 시도하고 확인). 입력란을 못 읽으면 복사만 한다.
-- **Apple 암호 앱 대체**: 시스템 설정의 자동 완성 및 암호에서 Vault를 켜고 Apple 암호를 끄면 Safari와 모든 앱의 비밀번호·패스키·인증 코드 제안이 Vault로 온다. 첫 실행 때 단계별로 안내하고(`ASSettingsHelper`로 켜기 요청), 상태가 잘못되면 경고한다.
+- **이 Mac을 Vault로**: 지금 어느 관리자를 쓰든(Apple 암호, 1Password, Bitwarden, Chrome·Arc·Brave·Edge·Vivaldi, Firefox) 이 Mac의 비밀번호 관리를 Vault로 옮기는 창. 첫 실행 때와 앱 설정 메뉴에서 연다.
+  - 옮겨 오기: 깔린 앱만 보여 준다. 줄마다 가져오기(Apple 암호는 CXP, 나머지는 그 앱의 내보내기 파일을 고르면 형식을 알아서 읽는다), 가져온 뒤에는 그 관리자의 자동 채우기 끄기(시스템 제공자는 시스템 설정의 자동완성 제공자 목록, 브라우저는 자기 비밀번호 설정 페이지).
+  - Vault로 채우기: 시스템 자동완성 제공자 켜기(`ASSettingsHelper`), Safari 확장, 깔린 Chromium·Firefox 브라우저마다 네이티브 메시징 호스트 연결(`vault browser install`과 같은 매니페스트), 인증 코드 기본 앱.
+  - 잠금 해제: Touch ID, Apple Watch.
+  - 진행 고리는 위 단계 수(깔린 앱에 따라 달라짐) 중 끝낸 것.
 - **유니버설 자동완성**: 4.2 참고.
 - Touch ID·Apple Watch로 잠금 해제.
 - 개발자 창(윈도 메뉴, ⌥⌘D): SSH 키 목록(공개키 복사, `vault ssh git-setup` 복사), SSH 에이전트 소켓(`SSH_AUTH_SOCK` 줄 복사), 데몬을 부른 에이전트(`daemon.agents`: 이름, 마지막 동작, 5분 안이면 연결됨, 데몬이 켜진 동안만 기억), CLI·Claude Code·MCP·셸 훅 명령. 활성 grant와 감사 기록은 활동 기록 창(⇧⌘Y)에 있다.

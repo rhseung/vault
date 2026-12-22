@@ -40,6 +40,33 @@ public enum CredentialExchange {
         return Received(input: converted.inputJson, skipped: converted.skipped.map(Skipped.init))
     }
 
+    public enum FileProblem: Error, Equatable {
+        case unknown, needsPassword, wrongPassword, unreadable
+    }
+
+    // 다른 관리자가 내보낸 파일(CSV, 1PUX, Bitwarden JSON 등). 형식은 내용으로 알아낸다.
+    public static func received(file name: String, data: Data, password: String? = nil) throws -> Received {
+        let imported = fileImportInput(name: name, bytes: data, password: password, format: nil)
+        switch imported.problem {
+        case .unknown: throw FileProblem.unknown
+        case .needsPassword: throw FileProblem.needsPassword
+        case .wrongPassword: throw FileProblem.wrongPassword
+        case .unreadable: throw FileProblem.unreadable
+        case nil: return Received(input: imported.inputJson, skipped: imported.skipped.map(Skipped.init))
+        }
+    }
+
+    public static func guide(format: String) -> String {
+        importFormats().first { $0.id == format }?.guide ?? ""
+    }
+
+    public static func imported(_ result: OpResult) -> Int {
+        let output = (try? JSONSerialization.jsonObject(with: result.output)) as? [String: Any] ?? [:]
+        let created = (output["created"] as? [Any])?.count ?? 0
+        let merged = (output["merged"] as? [Any])?.count ?? 0
+        return created + merged + (output["unchanged"] as? Int ?? 0)
+    }
+
     public static func preview(_ received: Received, engine: VaultEngine) throws -> OpResult {
         try engine.run("import.preview", json: received.input)
     }

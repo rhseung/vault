@@ -47,6 +47,7 @@ targets:
         com.apple.developer.icloud-container-identifiers: [iCloud.me.rhseung.vault]
         com.apple.developer.icloud-services: [CloudKit]
         com.apple.developer.aps-environment: development
+        com.apple.developer.authentication-services.autofill-credential-provider: true
         com.apple.security.application-groups: [$(APP_GROUP)]
         keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault]
     settings:
@@ -64,6 +65,8 @@ targets:
         product: Approvals
       - package: VaultFeatures
         product: Activity
+      - package: VaultFeatures
+        product: Setup
       - package: VaultFeatures
         product: AutofillSetup
       - package: VaultFeatures
@@ -99,6 +102,7 @@ targets:
         com.apple.developer.icloud-services: [CloudKit]
         aps-environment: development
         com.apple.developer.networking.HotspotConfiguration: true
+        com.apple.developer.authentication-services.autofill-credential-provider: true
         com.apple.security.application-groups: [$(APP_GROUP)]
         keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault]
     settings:
@@ -162,6 +166,7 @@ targets:
       properties:
         CFBundleDisplayName: Vault
         CFBundleIdentifier: me.rhseung.vault.credential-provider
+        VaultAppGroup: $(APP_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
@@ -170,12 +175,14 @@ targets:
               ProvidesPasswords: true
               ProvidesPasskeys: true
               ProvidesOneTimeCodes: true
+              ShowsConfigurationUI: true
               SupportsCredentialExchange: true
               SupportedCredentialExchangeVersions: ["1.0"]
     entitlements:
       path: Extensions/CredentialProvider/CredentialProvider-${platform}.entitlements
       properties:
         com.apple.security.app-sandbox: true
+        com.apple.developer.authentication-services.autofill-credential-provider: true
         com.apple.security.application-groups: [$(APP_GROUP)]
         keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault]
     settings:
@@ -183,6 +190,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.credential-provider
     dependencies:
       - package: VaultKit
+      - package: VaultUI
 
   SafariWebExtension:
     type: app-extension

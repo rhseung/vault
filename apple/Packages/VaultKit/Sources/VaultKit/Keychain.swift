@@ -55,6 +55,37 @@ public struct RootKeyStore: Sendable {
     }
 }
 
+// 사본을 여는 방법. 기기 암호는 늘 마지막 수단으로 남긴다.
+public struct UnlockMethods: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    public static let biometry = UnlockMethods(rawValue: 1)
+    public static let watch = UnlockMethods(rawValue: 2)
+    public static let all: UnlockMethods = [.biometry, .watch]
+
+    static let key = "unlockMethods"
+
+    public static func load(appGroup: String) -> UnlockMethods {
+        let defaults = UserDefaults(suiteName: appGroup)
+        guard let raw = defaults?.object(forKey: key) as? Int else { return .all }
+        return UnlockMethods(rawValue: raw)
+    }
+
+    public func save(appGroup: String) {
+        UserDefaults(suiteName: appGroup)?.set(rawValue, forKey: Self.key)
+    }
+
+    var flags: SecAccessControlCreateFlags {
+        var flags: SecAccessControlCreateFlags = [.privateKeyUsage, .or, .devicePasscode]
+        if contains(.biometry) { flags.insert(.biometryCurrentSet) }
+        #if os(macOS)
+        if contains(.watch) { flags.insert(.companion) }
+        #endif
+        return flags
+    }
+}
+
 // 금고 키 묶음을 이 기기의 Secure Enclave P-256 키로 감싼 사본. 열 때마다 Face ID, Touch ID(또는 기기 암호)를 거친다.
 public struct DeviceKeyCache: Sendable {
     public static let service = "me.rhseung.vault.cache"
@@ -62,9 +93,16 @@ public struct DeviceKeyCache: Sendable {
     static let algorithm = SecKeyAlgorithm.eciesEncryptionCofactorVariableIVX963SHA256AESGCM
 
     private let allowPasscode: Bool
+    private let methods: UnlockMethods?
 
     public init(allowPasscode: Bool = false) {
         self.allowPasscode = allowPasscode
+        methods = nil
+    }
+
+    public init(methods: UnlockMethods) {
+        allowPasscode = true
+        self.methods = methods
     }
 
     var sealedQuery: [String: Any] {
@@ -86,7 +124,8 @@ public struct DeviceKeyCache: Sendable {
     }
 
     var accessFlags: SecAccessControlCreateFlags {
-        allowPasscode ? [.privateKeyUsage, .userPresence] : [.privateKeyUsage, .biometryCurrentSet]
+        if let methods { return methods.flags }
+        return allowPasscode ? [.privateKeyUsage, .userPresence] : [.privateKeyUsage, .biometryCurrentSet]
     }
 
     public func store(_ bundle: Data) throws {

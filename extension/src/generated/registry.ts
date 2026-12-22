@@ -32,6 +32,24 @@ export const OPS = [
     "summary": "Sign in to a site with a passkey after the person confirms"
   },
   {
+    "access": "write",
+    "id": "autofill.passkey-signal",
+    "kind": "action",
+    "summary": "Apply a site's report that a passkey was removed or its user renamed"
+  },
+  {
+    "access": "read",
+    "id": "autofill.provider-identities",
+    "kind": "query",
+    "summary": "List the user names, passkeys and code labels the system autofill shows"
+  },
+  {
+    "access": "reveal",
+    "id": "autofill.provider-password",
+    "kind": "query",
+    "summary": "Give the system autofill a login's user name and password"
+  },
+  {
     "access": "read",
     "id": "autofill.rules",
     "kind": "query",

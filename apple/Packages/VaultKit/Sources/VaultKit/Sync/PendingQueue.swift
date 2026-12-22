@@ -27,6 +27,17 @@ public struct PendingQueue: Sendable {
         try PropertyListEncoder().encode(entry).write(to: directory.appending(path: name), options: .atomic)
     }
 
+    // 지우지 않고 읽기만 한다. 확장이 본 앱보다 먼저 자기 변경을 다시 읽을 때 쓴다.
+    public func peek(_ handle: (SealedItem) -> Void) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) ?? []
+        for name in names.sorted() where name.hasSuffix(".plist") {
+            guard let data = try? Data(contentsOf: directory.appending(path: name)),
+                let entry = try? PropertyListDecoder().decode(Entry.self, from: data)
+            else { continue }
+            handle(SealedItem(id: entry.id, schema: entry.schema, key: entry.key, content: entry.content))
+        }
+    }
+
     // 넘겨준 함수가 성공한 것만 지운다. 잠겨 있어 못 연 것은 다음에 다시 시도한다.
     public func drain(_ handle: (SealedItem) throws -> Void) {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) ?? []
