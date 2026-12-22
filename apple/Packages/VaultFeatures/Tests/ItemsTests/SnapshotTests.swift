@@ -21,6 +21,17 @@ import VaultUI
         model.selection = model.items.first { $0.title == "GitHub" }?.id
         try write(model, scene: scene, icons: icons, to: folder)
     }
+    model.filter = .category(.wifi)
+    model.selection = model.items.first { $0.title == "GIST-5G" }?.id
+    try write(model, scene: "mac-wifi", icons: icons, to: folder)
+    let saved = [
+        SavedWiFi(ssid: "GIST-5G", security: "wpa3"),
+        SavedWiFi(ssid: "Home", security: "wpa2"),
+        SavedWiFi(ssid: "Starbucks", security: "none"),
+    ]
+    try writeView("mac-wifi-import", to: folder) {
+        MacWiFiImport(model: model, initial: saved, initialPicks: ["Home"]) {}
+    }
     let last = Date(timeIntervalSince1970: 1_797_552_000)
     try writeView("mac-backup", to: folder) {
         BackupSettingsForm(

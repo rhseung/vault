@@ -1,3 +1,4 @@
+#if !os(watchOS)
 import SwiftUI
 
 public struct SidebarColumn<Content: View>: View {
@@ -259,3 +260,4 @@ public struct SidebarRow: View {
             .accessibilityHidden(true)
     }
 }
+#endif
