@@ -37,6 +37,13 @@ pub(crate) enum Pending {
         command: Option<String>,
     },
     Secret,
+    // 승인 결과에 로그인 값이 들어간다. 요청 id만 아는 에이전트가 값을 가져가지 못하게,
+    // 결과는 vault login이 만든 claim을 대야 한 번만 내준다.
+    Login {
+        input: Value,
+        caller: Caller,
+        claim: String,
+    },
     // SSH 서명은 매번 사람이 확인한다. 서명할 데이터는 세션 해시라 비밀이 아니다.
     Sign {
         item: String,
@@ -54,13 +61,15 @@ pub(crate) struct Approval {
     decided_ms: Option<u64>,
     summary: Map<String, Value>,
     pending: Pending,
+    // 승인 처리 때 pending은 비워지므로 결과를 받을 열쇠는 따로 둔다.
+    claim: Option<String>,
     result: Option<Value>,
 }
 
 impl Approval {
     fn kind(&self) -> &'static str {
         match self.pending {
-            Pending::Op { .. } => "op",
+            Pending::Op { .. } | Pending::Login { .. } => "op",
             Pending::Grant(_) => "grant",
             Pending::Access { .. } => "access",
             Pending::Secret => "secret",
@@ -113,13 +122,22 @@ fn agent_name(caller: &Caller) -> Option<String> {
 }
 
 // 승인 창에 보일 것만 남긴다. 필드 값은 빼고 이름만.
-fn op_summary(op: &str, input: &Value) -> Map<String, Value> {
+pub(crate) fn op_summary(op: &str, input: &Value) -> Map<String, Value> {
     let mut out = Map::new();
     out.insert("op".into(), json!(op));
     for key in ["id", "item", "ref", "type", "title", "section", "field"] {
         if let Some(Value::String(v)) = input.get(key) {
             out.insert(key.into(), json!(v));
         }
+    }
+    if let Some(host) = input
+        .get("url")
+        .and_then(Value::as_str)
+        .and_then(|u| u.split_once("://").map(|(_, rest)| rest))
+        .and_then(|rest| rest.split(['/', '?', '#', ':']).next())
+        .filter(|h| !h.is_empty())
+    {
+        out.insert("site".into(), json!(host));
     }
     if let Some(Value::Object(fields)) = input.get("fields") {
         out.insert("fields".into(), json!(fields.keys().collect::<Vec<_>>()));
@@ -138,6 +156,10 @@ impl Daemon {
     ) -> String {
         self.prune_approvals(now_ms);
         let id = hex_id(seed);
+        let claim = match &pending {
+            Pending::Login { claim, .. } => Some(claim.clone()),
+            _ => None,
+        };
         self.approvals.push(Approval {
             id: id.clone(),
             agent: agent_name(caller),
@@ -146,6 +168,7 @@ impl Daemon {
             decided_ms: None,
             summary,
             pending,
+            claim,
             result: None,
         });
         id
@@ -285,12 +308,21 @@ impl Daemon {
         let agent = agent_name(caller);
         let approval = self
             .approvals
-            .iter()
+            .iter_mut()
             .find(|a| a.id == id && (agent.is_none() || a.agent == agent))
             .ok_or_else(|| error(ErrorCode::NotFound, &format!("no request `{id}`")))?;
         let mut out = json!({ "id": approval.id, "kind": approval.kind(), "status": approval.status });
-        if let Some(result) = &approval.result {
-            out["result"] = result.clone();
+        let result = match &approval.claim {
+            Some(claim) => {
+                if input.get("claim").and_then(Value::as_str) != Some(claim.as_str()) {
+                    return Ok(out);
+                }
+                approval.result.take()
+            }
+            None => approval.result.clone(),
+        };
+        if let Some(result) = result {
+            out["result"] = result;
         }
         Ok(out)
     }
@@ -315,7 +347,9 @@ impl Daemon {
                 grant::parse_duration(decision.duration.as_deref().unwrap_or("30d"))
                     .ok_or_else(|| error(ErrorCode::Input, "for takes 30d, 12h, 2w or until-revoked"))?
             }
-            (Pending::Op { .. } | Pending::Sign { .. }, _) if decision.approve && !self.is_unlocked() => {
+            (Pending::Op { .. } | Pending::Login { .. } | Pending::Sign { .. }, _)
+                if decision.approve && !self.is_unlocked() =>
+            {
                 return Err(locked());
             }
             (Pending::Sign { .. }, Scope::Grant) => {
@@ -420,6 +454,7 @@ impl Daemon {
                 }
                 Some(self.ssh_signature(&item, &data, flags))
             }
+            Pending::Login { input, caller, .. } => Some(self.login_values(input, caller, now_ms, seed)),
             Pending::Secret => None,
         }
     }
