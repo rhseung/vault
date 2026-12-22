@@ -31,7 +31,7 @@ macro_rules! key_type {
 
         impl fmt::Debug for $name {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                write!(f, "{}({:02x?})", stringify!($name), self.expose())
+                f.write_str(concat!(stringify!($name), "(***)"))
             }
         }
     };
