@@ -10,7 +10,7 @@ use crate::items::structured::text;
 use crate::items::{create, edit};
 use crate::model::{Item, ItemId, Secret, State};
 use crate::registry::{Change, Env, OpError};
-use crate::urls::{self, Strength};
+use crate::urls::{self, Strength, UrlMatch};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct Input {
@@ -56,7 +56,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     let under_host = |i: &Item| {
         site::website_matches(i)
             .iter()
-            .any(|(saved, _)| urls::page_under_saved_host(saved, &input.url))
+            .any(|(saved, mode)| *mode == UrlMatch::Domain && urls::page_under_saved_host(saved, &input.url))
     };
     let existing = state
         .items()
@@ -302,11 +302,6 @@ mod tests {
     #[test]
     fn an_exact_same_host_login_beats_a_parent_domain_login() {
         let mut state = State::default();
-        apply(
-            &mut state,
-            &super::SPEC,
-            json!({ "url": "https://example.com", "username": "octo", "password": "not-real-1" }),
-        );
         let admin = apply(
             &mut state,
             &super::SPEC,
@@ -318,11 +313,41 @@ mod tests {
             &crate::items::edit_field::SPEC,
             json!({ "item": id, "field": "website", "value": "https://admin.example.com/login", "url_match": "exact" }),
         );
+        apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://example.com", "username": "octo", "password": "not-real-1" }),
+        );
+        assert_eq!(state.items().count(), 2);
         let changed = apply(
             &mut state,
             &super::SPEC,
             json!({ "url": "https://admin.example.com/home", "username": "octo", "password": "not-real-3" }),
         );
         assert_eq!(changed.map(|o| o["item"].clone()), Some(id));
+        assert_eq!(state.items().count(), 2);
+    }
+
+    #[test]
+    fn a_host_only_parent_login_is_left_alone_by_its_subdomains() {
+        let mut state = State::default();
+        let first = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://example.com", "username": "octo", "password": "not-real-1" }),
+        );
+        let id = first.map_or_default(|o| o["item"].clone());
+        apply(
+            &mut state,
+            &crate::items::edit_field::SPEC,
+            json!({ "item": id, "field": "website", "value": "https://example.com", "url_match": "host" }),
+        );
+        let admin = apply(
+            &mut state,
+            &super::SPEC,
+            json!({ "url": "https://admin.example.com", "username": "octo", "password": "not-real-2" }),
+        );
+        assert_eq!(admin.map(|o| o["created"].clone()), Some(json!(true)));
+        assert_eq!(state.items().count(), 2);
     }
 }
