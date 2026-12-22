@@ -50,10 +50,12 @@ public enum ScreenScanner {
         }
         let observations = text.results ?? []
         let lines = observations.compactMap { $0.topCandidates(1).first?.string }
-        findings.website = observations.lazy
-            .filter { $0.boundingBox.minY > addressBarZone }
-            .compactMap { $0.topCandidates(1).first.flatMap { host(in: $0.string) } }
-            .first
+        for observation in observations where observation.boundingBox.minY > addressBarZone {
+            if let line = observation.topCandidates(1).first?.string, let site = host(in: line) {
+                findings.website = site
+                break
+            }
+        }
         for line in lines {
             if let key = setupKey(in: line), !findings.setupKeys.contains(key) {
                 findings.setupKeys.append(key)
