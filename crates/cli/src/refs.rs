@@ -16,7 +16,8 @@ use vault_core::wire::{Request, Response};
 use zeroize::Zeroizing;
 
 use crate::client::{self, Socket, Transport};
-use crate::{output, project, sealed};
+use crate::runtime::store::{Session, Want};
+use crate::{output, project, runtime, sealed};
 
 #[derive(Debug)]
 pub enum Failure {
@@ -116,6 +117,60 @@ pub fn inject(input: Option<&str>, out: Option<&str>) -> Result<ExitCode, Failur
 pub struct Prepared {
     pub plain: BTreeMap<String, String>,
     pub secrets: BTreeMap<String, Secret>,
+    pub session: Session,
+}
+
+fn want(name: &str, source: &Source<'_>) -> Option<Want> {
+    match source {
+        Source::Provider { provider, key } => Some(Want {
+            env: name.to_owned(),
+            provider: Some(((*provider).to_owned(), key.unwrap_or(name).to_owned())),
+            lease: None,
+        }),
+        Source::Lease(lease) => Some(Want {
+            env: name.to_owned(),
+            provider: None,
+            lease: Some((*lease).to_owned()),
+        }),
+        _ => None,
+    }
+}
+
+fn runtime_failure(error: &runtime::RuntimeError) -> Failure {
+    Failure::Usage(error.to_string())
+}
+
+fn names<'a>(wants: &'a [Want], what: fn(&'a Want) -> Option<&'a str>) -> Vec<&'a str> {
+    wants.iter().filter_map(what).collect()
+}
+
+// provider·lease 설정의 vault:// 참조는 그 변수를 쓰는 실행에 딸린 것으로 데몬에 묻는다. 에이전트는 그 변수의 grant로 받는다.
+fn config_entries(
+    manifest: &vault_core::env::manifest::Manifest,
+    wants: &[Want],
+    policy: &BTreeMap<&str, Value>,
+) -> Vec<Value> {
+    let providers = names(wants, |w| w.provider.as_ref().map(|(p, _)| p.as_str()));
+    let leases = names(wants, |w| w.lease.as_deref());
+    let mut out: Vec<Value> = Vec::new();
+    for config in runtime::configs(manifest, &providers, &leases) {
+        let owner = wants
+            .iter()
+            .find(|w| {
+                w.provider.as_ref().is_some_and(|(p, _)| p == config.name) && config.what == "provider"
+                    || w.lease.as_deref() == Some(config.name) && config.what == "lease"
+            })
+            .map_or("", |w| w.env.as_str());
+        for (slot, reference) in config.references() {
+            out.push(json!({
+                "name": slot,
+                "ref": reference,
+                "policy": policy.get(owner).cloned().unwrap_or_else(|| json!("exec")),
+                "for": owner,
+            }));
+        }
+    }
+    out
 }
 
 impl Prepared {
@@ -145,6 +200,7 @@ pub fn prepare(
 ) -> Result<Prepared, Failure> {
     let mut prepared = Prepared::default();
     let mut entries: Vec<Value> = Vec::new();
+    let mut wants: Vec<Want> = Vec::new();
     let cwd = std::env::current_dir().map_err(Failure::Io)?;
     let found = project::find(&cwd)?;
     if let Some(found) = &found {
@@ -173,9 +229,19 @@ pub fn prepare(
                 Source::Sealed(armored) => {
                     entries.push(json!({ "name": name, "sealed": armored, "policy": entry.agent }));
                 }
+                source @ (Source::Provider { .. } | Source::Lease(_)) => {
+                    wants.extend(want(name, &source));
+                    entries.push(json!({ "name": name, "policy": entry.agent, "external": true }));
+                }
                 Source::Missing => {}
             }
         }
+        let policy: BTreeMap<&str, Value> = entries
+            .iter()
+            .filter_map(|e| Some((e["name"].as_str()?, e["policy"].clone())))
+            .collect();
+        let config = config_entries(manifest, &wants, &policy);
+        entries.extend(config);
     }
     for (name, reference) in std::env::vars().filter(|(_, value)| template::is_reference(value)) {
         entries.retain(|e| e["name"] != name.as_str());
@@ -208,22 +274,61 @@ pub fn prepare(
                     }
                 }
             }
-            Ok(prepared)
         }
-        other => Err(Failure::Response(other)),
+        other => return Err(Failure::Response(other)),
     }
+    if let Some(found) = &found {
+        open_session(&mut prepared, found, &cwd, &wants, command_line)?;
+    }
+    Ok(prepared)
+}
+
+fn open_session(
+    prepared: &mut Prepared,
+    found: &project::Project,
+    cwd: &std::path::Path,
+    wants: &[Want],
+    command_line: &[String],
+) -> Result<(), Failure> {
+    if wants.is_empty() {
+        return Ok(());
+    }
+    let slots: Vec<String> = prepared
+        .secrets
+        .keys()
+        .filter(|k| k.starts_with("__vault."))
+        .cloned()
+        .collect();
+    let filled: BTreeMap<String, Secret> = slots
+        .into_iter()
+        .filter_map(|k| prepared.secrets.remove(&k).map(|v| (k, v)))
+        .collect();
+    let root = project::root(Some(found), cwd);
+    let (values, session) = Session::open(
+        std::path::Path::new(&root),
+        &found.manifest,
+        wants,
+        &filled,
+        &command_line.join(" "),
+    )
+    .map_err(|e| runtime_failure(&e))?;
+    prepared.secrets.extend(values);
+    prepared.session = session;
+    Ok(())
 }
 
 // 데몬 없이 sealed와 value만으로 실행한다. Linux, CI, Vault가 없는 팀원이 쓰는 길이다.
 fn prepare_locally(
     identities: &[Box<dyn age::Identity>],
     profile: Option<&str>,
+    command: &str,
 ) -> Result<Prepared, Failure> {
     let mut prepared = Prepared::default();
     let cwd = std::env::current_dir().map_err(Failure::Io)?;
     let Some(found) = project::find(&cwd)? else {
         return Ok(prepared);
     };
+    let mut wants = Vec::new();
     for (name, entry) in found
         .manifest
         .env_for(profile)
@@ -244,8 +349,22 @@ fn prepare_locally(
                     "`{name}` lives in Vault and vaultd is not running here; seal it with `vault env seal {name}`"
                 )));
             }
+            source @ (Source::Provider { .. } | Source::Lease(_)) => wants.extend(want(name, &source)),
             Source::Missing => {}
         }
+    }
+    if !wants.is_empty() {
+        let root = project::root(Some(&found), &cwd);
+        let (values, session) = Session::open(
+            std::path::Path::new(&root),
+            &found.manifest,
+            &wants,
+            &BTreeMap::new(),
+            command,
+        )
+        .map_err(|e| runtime_failure(&e))?;
+        prepared.secrets.extend(values);
+        prepared.session = session;
     }
     Ok(prepared)
 }
@@ -290,7 +409,7 @@ pub fn run_with(
     let mut prepared = match Socket::from_env().and_then(|socket| socket.ping().map(|()| socket)) {
         Ok(mut socket) => prepare(&mut socket, caller, command_line, profile, &refs)?,
         Err(_) if refs.is_empty() => match sealed::local_identities()? {
-            Some(identities) => prepare_locally(&identities, profile)?,
+            Some(identities) => prepare_locally(&identities, profile, &command_line.join(" "))?,
             None => return Err(Failure::Daemon),
         },
         Err(_) => return Err(Failure::Daemon),
@@ -312,8 +431,10 @@ pub fn run_with(
         temporary.push(path);
     }
     prepared.apply(&mut command);
+    let mut session = std::mem::take(&mut prepared.session);
     drop(prepared);
-    let code = spawn(command, &masker);
+    let code = spawn(command, &masker, &mut session);
+    session.close();
     for path in temporary {
         let _ = fs::remove_file(path);
     }
@@ -353,13 +474,44 @@ fn write_temporary(file: &ExtraFile, value: &Secret) -> Result<std::path::PathBu
     Err(Failure::Usage("could not create a temporary file".into()))
 }
 
-fn spawn(mut command: Command, masker: &Arc<Masker>) -> Result<ExitCode, Failure> {
+// lease가 있으면 vault가 먼저 죽지 않도록 신호를 받아 자식에게 넘기고, 자식이 끝난 뒤 회수한다.
+fn forward_signals(child: u32) -> Option<signal_hook::iterator::Handle> {
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    let mut signals = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP]).ok()?;
+    let handle = signals.handle();
+    let pid = nix::unistd::Pid::from_raw(i32::try_from(child).ok()?);
+    thread::spawn(move || {
+        for signal in signals.forever() {
+            // Ctrl-C는 같은 프로세스 그룹의 자식도 이미 받았다.
+            if signal != SIGINT
+                && let Ok(signal) = nix::sys::signal::Signal::try_from(signal)
+            {
+                let _ = nix::sys::signal::kill(pid, signal);
+            }
+        }
+    });
+    Some(handle)
+}
+
+fn spawn(mut command: Command, masker: &Arc<Masker>, session: &mut Session) -> Result<ExitCode, Failure> {
     if masker.is_empty() {
-        let status = command.status().map_err(Failure::Io)?;
-        return Ok(exit_code(status.code()));
+        let mut child = command.spawn().map_err(Failure::Io)?;
+        let signals = (!session.is_empty())
+            .then(|| forward_signals(child.id()))
+            .flatten();
+        session.started(child.id());
+        let status = child.wait().map_err(Failure::Io);
+        if let Some(signals) = signals {
+            signals.close();
+        }
+        return Ok(exit_code(status?.code()));
     }
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(Failure::Io)?;
+    let signals = (!session.is_empty())
+        .then(|| forward_signals(child.id()))
+        .flatten();
+    session.started(child.id());
     let pipes = [
         child
             .stdout
@@ -370,11 +522,14 @@ fn spawn(mut command: Command, masker: &Arc<Masker>) -> Result<ExitCode, Failure
             .take()
             .map(|p| relay(p, io::stderr(), Arc::clone(masker))),
     ];
-    let status = child.wait().map_err(Failure::Io)?;
+    let status = child.wait().map_err(Failure::Io);
+    if let Some(signals) = signals {
+        signals.close();
+    }
     for pipe in pipes.into_iter().flatten() {
         let _ = pipe.join();
     }
-    Ok(exit_code(status.code()))
+    Ok(exit_code(status?.code()))
 }
 
 pub struct Captured {
@@ -395,13 +550,23 @@ pub fn capture(
     let Some((program, args)) = command_line.split_first() else {
         return Err(Failure::Usage("run needs a command".into()));
     };
-    let prepared = prepare(transport, caller, command_line, profile, &BTreeMap::new())?;
+    let mut prepared = prepare(transport, caller, command_line, profile, &BTreeMap::new())?;
     let mut command = Command::new(program);
-    command.args(args).stdin(Stdio::null());
+    command
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     prepared.apply(&mut command);
     let masker = prepared.masker();
+    let mut session = std::mem::take(&mut prepared.session);
     drop(prepared);
-    let output = command.output().map_err(Failure::Io)?;
+    let output = command.spawn().and_then(|child| {
+        session.started(child.id());
+        child.wait_with_output()
+    });
+    session.close();
+    let output = output.map_err(Failure::Io)?;
     let tail = |bytes: &[u8]| {
         let text = masker.mask(&String::from_utf8_lossy(bytes));
         let cut = text.len().saturating_sub(CAPTURE_LIMIT);

@@ -14,8 +14,10 @@ mod mcp;
 mod output;
 mod plugin;
 mod project;
+mod providers;
 mod proxy;
 mod refs;
+mod runtime;
 mod schema;
 mod sealed;
 mod session;
@@ -87,6 +89,7 @@ fn main() -> ExitCode {
         Some(("proxy", sub)) => proxy_command(sub),
         Some(("ssh", sub)) => ssh_command(sub),
         Some(("plugin", sub)) => plugin::command(sub).unwrap_or_else(refs::Failure::exit),
+        Some(("lease", sub)) => providers::lease_command(sub),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(

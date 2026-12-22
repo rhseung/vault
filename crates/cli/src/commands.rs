@@ -36,6 +36,7 @@ pub fn command() -> Command {
         .subcommand(proxy_command())
         .subcommand(ssh_command())
         .subcommand(plugin_command())
+        .subcommand(lease_command())
         .subcommand(browser_command())
         .subcommand(
             Command::new("docs")
@@ -553,15 +554,24 @@ fn plugin_command() -> Command {
     Command::new("plugin")
         .about("Give CLI tools like gh and aws their tokens from Vault")
         .subcommand_required(true)
-        .subcommand(Command::new("list").about("List shell plugins and which are set up"))
+        .subcommand(
+            Command::new("list")
+                .visible_alias("ls")
+                .about("List shell plugins and this project's provider and lease plugins"),
+        )
         .subcommand(
             Command::new("add")
-                .about("Set up a plugin; `vault activate` then wraps the tool")
+                .about("Set up a shell plugin, or add a Lua plugin from owner/repo#tag to vault.toml")
                 .arg(Arg::new("plugin").required(true).value_name("PLUGIN"))
+                .arg(
+                    Arg::new("name")
+                        .long("name")
+                        .value_name("NAME")
+                        .help("Name in [plugins]"),
+                )
                 .arg(
                     Arg::new("item")
                         .long("item")
-                        .required(true)
                         .value_name("vault://VAULT/ITEM")
                         .help("The item that holds the tool's credentials"),
                 )
@@ -579,10 +589,45 @@ fn plugin_command() -> Command {
                 .arg(Arg::new("plugin").required(true).value_name("PLUGIN")),
         )
         .subcommand(
+            Command::new("link")
+                .about("Add a local Lua plugin to vault.toml")
+                .arg(Arg::new("path").required(true).value_name("PATH"))
+                .arg(Arg::new("name").long("name").value_name("NAME")),
+        )
+        .subcommand(Command::new("fetch").about("Download the git plugins pinned in vault.toml"))
+        .subcommand(
+            Command::new("test")
+                .about("Check a provider, or mint and revoke a lease once")
+                .arg(Arg::new("name").required(true).value_name("PROVIDER|LEASE")),
+        )
+        .subcommand(
+            Command::new("put")
+                .about("Store the value on stdin in a provider")
+                .arg(Arg::new("provider").required(true))
+                .arg(Arg::new("key").required(true)),
+        )
+        .subcommand(
+            Command::new("encrypt")
+                .about("Encrypt the value on stdin with a provider")
+                .arg(Arg::new("provider").required(true)),
+        )
+        .subcommand(
             Command::new("run")
                 .about("Run a tool with its credentials from Vault")
                 .arg(Arg::new("plugin").required(true).value_name("PLUGIN"))
                 .arg(Arg::new("command").num_args(0..).last(true).value_name("ARGS")),
+        )
+}
+
+fn lease_command() -> Command {
+    Command::new("lease")
+        .about("Short-lived tokens minted for `vault run`")
+        .subcommand_required(true)
+        .subcommand(Command::new("ls").about("List leases held by running commands"))
+        .subcommand(
+            Command::new("revoke")
+                .about("Stop the command holding a lease; it revokes the token on exit")
+                .arg(Arg::new("id").required(true)),
         )
 }
 
