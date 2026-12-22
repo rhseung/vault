@@ -60,20 +60,51 @@ export function codeInput(root: ParentNode = document): HTMLInputElement | undef
 }
 
 const SUBMIT = 'button[type="submit"], input[type="submit"], button:not([type])';
+const LOGIN = /^(log ?in|sign ?in|continue|next|submit|로그인|계속|다음|확인)$/i;
+const REVEAL = /show|hide|reveal|toggle|보기|숨기/i;
 
-// 사이트가 버튼 클릭에 로그인을 걸어 두는 일이 많아 버튼을 누르고, 버튼이 없을 때만 폼을 제출한다.
+function label(element: HTMLElement): string {
+  const value = element instanceof HTMLInputElement ? element.value : element.textContent;
+  return `${value ?? ""} ${element.getAttribute("aria-label") ?? ""}`.trim();
+}
+
+function shown(element: HTMLElement): boolean {
+  return element.offsetParent !== null && !REVEAL.test(label(element));
+}
+
+// 폼이 없으면 아이디 칸과 비밀번호 칸을 함께 감싼 범위에서 로그인 버튼으로 보이는 것만 누른다.
+function looseButton(password: HTMLInputElement): HTMLElement | undefined {
+  const username = usernameInput(password);
+  if (username === undefined) {
+    return undefined;
+  }
+  let scope = password.parentElement;
+  while (scope !== null && !scope.contains(username)) {
+    scope = scope.parentElement;
+  }
+  if (scope === null || scope === document.body || scope === document.documentElement) {
+    return undefined;
+  }
+  return [...scope.querySelectorAll<HTMLElement>('button, input[type="submit"], [role="button"]')]
+    .filter((b) => shown(b) && (b as HTMLButtonElement).disabled !== true)
+    .find((b) => LOGIN.test(label(b)));
+}
+
+// 사이트가 버튼 클릭에 로그인을 걸어 두는 일이 많아 버튼을 누른다. 버튼이 비활성이면 캡차나 검증을 기다리는 것이라
+// 건드리지 않고, 버튼이 아예 없을 때는 비밀번호가 URL에 실리지 않는 POST 폼만 제출한다.
 // 프레임워크가 넣은 값을 상태에 반영할 틈을 준다.
 export function submitAfterFill(password: HTMLInputElement) {
   window.setTimeout(() => {
     const form = password.form;
-    const scope: ParentNode = form ?? password.closest("div, section, main") ?? document;
-    const button = [...scope.querySelectorAll<HTMLElement>(SUBMIT)].find(
-      (b) => (b as HTMLButtonElement).disabled !== true && b.offsetParent !== null,
-    );
-    if (button !== undefined) {
-      button.click();
-    } else {
-      form?.requestSubmit();
+    if (form === null) {
+      looseButton(password)?.click();
+      return;
+    }
+    const buttons = [...form.querySelectorAll<HTMLElement>(SUBMIT)].filter(shown);
+    if (buttons.length > 0) {
+      buttons.find((b) => (b as HTMLButtonElement).disabled !== true)?.click();
+    } else if (form.method === "post") {
+      form.requestSubmit();
     }
   }, 150);
 }
