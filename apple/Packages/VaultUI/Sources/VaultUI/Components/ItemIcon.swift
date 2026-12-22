@@ -91,6 +91,7 @@ public struct ItemIcon: View {
             case .symbol(let name):
                 Image(systemName: name)
                     .font(.system(size: size.glyph, weight: .medium))
+                    .accessibilityHidden(true)
             }
         }
         .foregroundStyle(.token(swatch.glyph))
