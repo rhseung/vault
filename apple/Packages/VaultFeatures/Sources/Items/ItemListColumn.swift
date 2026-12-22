@@ -111,6 +111,7 @@ struct NewItemMenu: View {
                 }
             }
             Divider()
+            Button("화면에서 QR 찾기") { model.findCodesOnScreen() }
             Button("Mac에 저장된 Wi-Fi 가져오기…") { importingWiFi = true }
         } label: {
             Image(systemName: "plus")

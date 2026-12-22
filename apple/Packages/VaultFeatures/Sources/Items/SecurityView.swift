@@ -75,35 +75,44 @@ struct SecurityView: View {
         }
     }
 
+    private static let labels: [HealthReport.Problem: String] = [
+        .breached: "유출됨",
+        .siteBreach: "사이트 유출 뒤 그대로",
+        .weak: "약함",
+        .insecure: "http 주소",
+        .expired: "만료됨",
+        .expiring: "곧 만료",
+        .twoFactor: "2FA 가능",
+        .passkey: "패스키 가능",
+    ]
+
     static func status(_ issue: HealthReport.Issue) -> String {
         switch issue.problem {
-        case .breached: "유출됨"
         case .reused: "\(issue.detail ?? "2")곳에서 씀"
-        case .weak: "약함"
-        case .expired: "만료됨"
         case .recoveryCodes: "코드 \(issue.detail ?? "0")개 남음"
-        case .expiring: "곧 만료"
-        case .twoFactor: "2FA 가능"
+        case .duplicate: "같은 계정 \(issue.detail ?? "2")개"
+        default: labels[issue.problem] ?? ""
         }
     }
 
     static func action(_ problem: HealthReport.Problem) -> String {
         switch problem {
-        case .breached, .reused, .weak: "바꾸기"
+        case .breached, .siteBreach, .reused, .weak: "바꾸기"
         case .twoFactor: "켜기"
-        case .expired, .expiring, .recoveryCodes: "고치기"
+        case .expired, .expiring, .recoveryCodes, .insecure: "고치기"
+        case .duplicate, .passkey: "보기"
         }
     }
 
     static func edits(_ problem: HealthReport.Problem) -> Bool {
-        problem != .recoveryCodes
+        ![.recoveryCodes, .duplicate, .passkey].contains(problem)
     }
 
     static func tint(_ problem: HealthReport.Problem) -> Token.Color {
         switch problem {
-        case .breached, .expired: Tokens.Colors.danger
-        case .reused, .weak, .recoveryCodes, .expiring: Tokens.Colors.warning
-        case .twoFactor: Tokens.Colors.accentText
+        case .breached, .siteBreach, .expired: Tokens.Colors.danger
+        case .reused, .weak, .recoveryCodes, .expiring, .insecure, .duplicate: Tokens.Colors.warning
+        case .twoFactor, .passkey: Tokens.Colors.accentText
         }
     }
 }
