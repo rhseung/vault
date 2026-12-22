@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Testing
 import VaultKit
@@ -33,3 +34,4 @@ func request(_ json: String) throws -> ApprovalRequest {
     #expect(op.title == "항목을 만들려고 합니다")
     #expect(op.rows.map(\.value) == ["Stripe", "password"])
 }
+#endif

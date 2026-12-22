@@ -3374,6 +3374,7 @@ dependencies = [
  "ssh-key",
  "time",
  "toml 1.2.3+spec-1.1.0",
+ "vault-autofill",
  "vault-core",
  "webpki-roots",
  "zeroize",

@@ -6,6 +6,7 @@ import { scanVisibleTab } from "../platform/qr";
 
 import "./fonts.css";
 import "./base.css";
+import "./fonts.css";
 import "./popup.css";
 import { type PopupItem, type PopupState, type PopupTab, PopupView } from "./PopupView";
 

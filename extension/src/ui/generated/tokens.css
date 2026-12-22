@@ -8,6 +8,9 @@
   --color-accent-text: #165C4A;
   --color-background: #F4F3F0;
   --color-card: #FFFFFF;
+  --color-countdown-fresh: #1F9A6E;
+  --color-countdown-late: #D9452B;
+  --color-countdown-soon: #E08A1E;
   --color-danger: #A3341A;
   --color-danger-soft: #FBE4DD;
   --color-fill: #EEECE7;
@@ -38,6 +41,7 @@
   --color-sidebar-card-edge: #2826220F;
   --color-sidebar-edge: #28262214;
   --color-sidebar-selection: #1F7A6326;
+  --color-site-icon-background: #FFFFFF;
   --color-success: #1E7D4F;
   --color-success-soft: #E1F2E9;
   --color-text: #1F1E1C;
@@ -126,6 +130,9 @@
     --color-accent-text: #6FD8B2;
     --color-background: #1A1917;
     --color-card: #242321;
+    --color-countdown-fresh: #3FC49A;
+    --color-countdown-late: #F2584A;
+    --color-countdown-soon: #F0A85A;
     --color-danger: #F28C70;
     --color-danger-soft: #F28C7024;
     --color-fill: #2F2D2A;
@@ -156,6 +163,7 @@
     --color-sidebar-card-edge: #FFFFFF0F;
     --color-sidebar-edge: #FFFFFF14;
     --color-sidebar-selection: #3FC49A26;
+    --color-site-icon-background: #E9E7E2;
     --color-success: #5CCB91;
     --color-success-soft: #5CCB9124;
     --color-text: #F2F0EC;
