@@ -13,6 +13,8 @@ pub enum Method {
     Ax,
     Keys,
     Paste,
+    // 터미널에 Apple Events로 보낸다. 보안 키보드 입력이 켜져 있어도 들어간다(자동화 권한).
+    Terminal,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
