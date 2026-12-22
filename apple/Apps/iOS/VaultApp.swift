@@ -67,7 +67,8 @@ final class PhoneServices {
             bundles: KeyBundleFile(directory: directory),
             cloud: KeyBundleCloud(container: container),
             onUnlock: { engine in
-                guard box.sync == nil else { return }
+                // 잠그면 엔진 상태가 비므로 다시 열 때 로컬 사본을 다시 읽는다.
+                guard box.sync == nil else { return await box.sync?.loadCache() ?? () }
                 let started = try? VaultSync(
                     engine: engine,
                     cache: RecordCache(directory: directory.appendingPathComponent("Records", isDirectory: true)),
