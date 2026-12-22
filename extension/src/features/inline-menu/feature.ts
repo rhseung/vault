@@ -248,7 +248,8 @@ async function pick(item: MenuItem, guessed: boolean) {
 
 async function picking(current: Open, item: MenuItem, guessed: boolean) {
   if (guessed && item.field !== undefined) {
-    await fillValues(
+    // 거절하거나 넣을 값이 없으면 그 칸을 이 사이트 규칙으로 기억하지 않는다.
+    const filled = await fillValues(
       current.controls,
       await ask({
         kind: "fill",
@@ -257,7 +258,7 @@ async function picking(current: Open, item: MenuItem, guessed: boolean) {
         chosen: { index: current.index, field: item.field },
       }),
     );
-    if (current.plan?.signature !== null && current.plan?.signature !== undefined) {
+    if (filled > 0 && current.plan?.signature !== null && current.plan?.signature !== undefined) {
       current.picked = item;
       current.state = { kind: "learn" };
       render();
