@@ -58,6 +58,10 @@
   --font-card-count-weight: 700;
   --font-code-size: 12px;
   --font-code-weight: 400;
+  --font-control-touch-size: 17px;
+  --font-control-touch-weight: 400;
+  --font-control-touch-strong-size: 17px;
+  --font-control-touch-strong-weight: 600;
   --font-group-size: 12px;
   --font-group-weight: 600;
   --font-item-title-size: 20px;
@@ -87,6 +91,7 @@
   --space-section-gap: 18px;
   --space-toolbar: 44px;
   --size-control: 28px;
+  --size-control-touch: 44px;
   --size-header-icon: 40px;
   --size-large-type-cell: 40px;
   --size-list-icon: 26px;
@@ -189,6 +194,18 @@
   font-family: var(--font-mono);
   font-size: var(--font-code-size);
   font-weight: var(--font-code-weight);
+}
+
+.text-control-touch {
+  font-family: var(--font-sans);
+  font-size: var(--font-control-touch-size);
+  font-weight: var(--font-control-touch-weight);
+}
+
+.text-control-touch-strong {
+  font-family: var(--font-sans);
+  font-size: var(--font-control-touch-strong-size);
+  font-weight: var(--font-control-touch-strong-weight);
 }
 
 .text-group {
