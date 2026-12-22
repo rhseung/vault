@@ -79,6 +79,26 @@ import VaultUI
 }
 
 @MainActor
+@Test func writesSiteRulesSnapshot() throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let rules = [
+        SiteRuleEntry(host: "portal.gist.ac.kr", signature: "id:stdNo", fill: "kind", kind: "student-id", item: nil, field: nil)
+    ]
+    try writeView("mac-site-rules", to: folder) {
+        SiteRulesList(
+            rules: rules,
+            neverSave: ["bank.example.com"],
+            autosubmit: .constant(true),
+            target: { _ in "학번" },
+            forget: { _, _ in }
+        )
+        .background(.token(Tokens.Colors.background))
+    }
+}
+
+@MainActor
 private func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
