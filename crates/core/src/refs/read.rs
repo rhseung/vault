@@ -85,7 +85,7 @@ pub fn locate<'a>(state: &'a State, address: &Address) -> Result<(&'a Item, Stri
 
 // 참조는 ID를 먼저 보고, 없으면 제목을 대소문자 없이 본다. 같은 제목이 둘이면 조용히 하나를 고르지 않는다.
 // 휴지통의 항목은 참조로 읽지 않는다.
-pub(crate) fn find_item<'a>(state: &'a State, name: &str) -> Result<Option<&'a Item>, OpError> {
+pub fn find_item<'a>(state: &'a State, name: &str) -> Result<Option<&'a Item>, OpError> {
     let live = || state.items().filter(|i| i.trashed_ms.is_none());
     if let Some(item) = live().find(|i| i.id.0 == name) {
         return Ok(Some(item));

@@ -26,4 +26,6 @@ public struct CopyAction {
 
 extension FocusedValues {
     @Entry public var vaultCopy: CopyAction?
+    // 고른 항목 전체의 복사. 필드 행이 포커스돼 있지 않아도 창이 앞에 있으면 쓴다.
+    @Entry public var vaultItemCopy: CopyAction?
 }

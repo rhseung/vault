@@ -55,7 +55,7 @@ final class Shortcut {
         let fill = EventHotKeyID(signature: OSType(0x5641_4C54), id: 1)
         RegisterEventHotKey(UInt32(kVK_ANSI_Backslash), UInt32(cmdKey), fill, GetApplicationEventTarget(), 0, &hotKey)
         let palette = EventHotKeyID(signature: OSType(0x5641_4C54), id: 2)
-        RegisterEventHotKey(UInt32(kVK_Space), UInt32(cmdKey | shiftKey), palette, GetApplicationEventTarget(), 0, &paletteKey)
+        RegisterEventHotKey(UInt32(kVK_ANSI_Backslash), UInt32(cmdKey | optionKey), palette, GetApplicationEventTarget(), 0, &paletteKey)
     }
 
     func pressed(palette: Bool) {
