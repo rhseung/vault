@@ -1,0 +1,26 @@
+import type { SiteAccount } from "../../ui/AccountPanel";
+
+export const LOGIN = "vault-login";
+export { FILL } from "../../platform/messages";
+
+export type LoginRequest =
+  | { action: "accounts" }
+  | { action: "fill"; item: string; want: "login" | "code" }
+  | { action: "save"; username: string; password: string }
+  | { action: "offer"; username: string; password: string }
+  | { action: "pending" }
+  | { action: "last" };
+
+export type Accounts = { host: string; accounts: SiteAccount[] };
+export type Filled = {
+  user: string;
+  password?: string;
+  code?: string;
+  remaining_seconds?: number;
+  period?: number;
+};
+export type Offer = { host: string; username: string; password: string };
+export type LastFilled = { item: string; title: string; host: string; at: number };
+
+export const ask = <T>(request: LoginRequest) =>
+  browser.runtime.sendMessage({ kind: LOGIN, request }) as Promise<T | undefined>;

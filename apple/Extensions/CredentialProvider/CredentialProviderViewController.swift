@@ -7,7 +7,8 @@ import VaultUI
 // 바뀐 것(패스키 등록, 서명 카운터)은 대기열에 넣어 본 앱이 CloudKit에 보낸다.
 final class CredentialProviderViewController: ASCredentialProviderViewController {
     private lazy var vault: SharedVault? = try? SharedVault(appGroup: ProviderAppGroup.identifier)
-    private let decoder: JSONDecoder = {
+    var vaultIsOpen: Bool { vault?.isOpen == true }
+    let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
@@ -212,7 +213,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     // MARK: 화면
 
-    private func open() throws -> SharedVault {
+    func open() throws -> SharedVault {
         guard let vault else { throw SharedVaultError.noAppGroup }
         try vault.open(reason: "Vault 열기")
         return vault
@@ -235,7 +236,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         )
     }
 
-    private func showUnlock(then next: @escaping @MainActor () -> Void) {
+    func showUnlock(then next: @escaping @MainActor () -> Void) {
         do {
             _ = try open()
             next()
@@ -244,11 +245,11 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         }
     }
 
-    private func cancel(_ code: ASExtensionError.Code) {
+    func cancel(_ code: ASExtensionError.Code) {
         extensionContext.cancelRequest(withError: ASExtensionError(code))
     }
 
-    private func host(_ view: some View) {
+    func host(_ view: some View) {
         #if os(macOS)
         let hosting = NSHostingView(rootView: view)
         hosting.translatesAutoresizingMaskIntoConstraints = false

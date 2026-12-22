@@ -1,31 +1,42 @@
-import { createRoot } from "react-dom/client";
-
-import styles from "../../ui/base.css?inline";
+import { mountPanel } from "../../ui/mount";
 import { type PasskeyChoice, PasskeyPicker } from "../../ui/PasskeyPicker";
+import { SavePanel } from "../../ui/SavePanel";
 
-// 페이지 CSS가 섞이지 않게 닫힌 shadow root에 그린다. 글꼴 파일은 페이지 출처로 요청되므로 시스템 글꼴을 쓴다.
 export function pick(choices: PasskeyChoice[]): Promise<string | undefined> {
   return new Promise((done) => {
-    const host = document.createElement("vault-passkey-picker");
-    host.style.cssText = "all:initial;position:fixed;top:16px;right:16px;z-index:2147483647";
-    const shadow = host.attachShadow({ mode: "closed" });
-    const style = document.createElement("style");
-    style.textContent = styles;
-    const mount = document.createElement("div");
-    shadow.append(style, mount);
-    document.documentElement.append(host);
-    const root = createRoot(mount);
+    const panel = mountPanel();
     const finish = (credential: string | undefined) => {
-      root.unmount();
-      host.remove();
+      panel.close();
       done(credential);
     };
-    root.render(
+    panel.render(
       <PasskeyPicker
         site={window.location.hostname}
         choices={choices}
         onPick={(credential) => finish(credential)}
         onClose={() => finish(undefined)}
+      />,
+    );
+  });
+}
+
+// 새 패스키는 저장할 곳을 보여 주고 확인을 받는다. "다른 곳에 저장"이면 브라우저 기본 창으로 넘긴다.
+export function confirmCreate(user: string, title: string): Promise<boolean> {
+  return new Promise((done) => {
+    const panel = mountPanel();
+    const finish = (save: boolean) => {
+      panel.close();
+      done(save);
+    };
+    panel.render(
+      <SavePanel
+        site={window.location.hostname}
+        kind="passkey"
+        user={user}
+        itemTitle={title}
+        onSave={() => finish(true)}
+        onDismiss={() => finish(false)}
+        onClose={() => finish(false)}
       />,
     );
   });
