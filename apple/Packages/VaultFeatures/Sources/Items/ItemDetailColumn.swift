@@ -29,6 +29,9 @@ struct ItemDetailColumn: View {
             ItemDetailView(model: model, detail: detail, staticRendering: staticRendering)
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
+                .fileDrop(enabled: !staticRendering && detail.trashedMs == nil) { urls in
+                    Task { await model.attach(urls) }
+                }
         }
     }
 
@@ -78,6 +81,7 @@ struct ItemActionsMenu: View {
     let trashed: Bool
     var login = false
     @State private var confirmingPurge = false
+    @State private var history: ItemDetail.Field?
 
     var body: some View {
         Menu {
@@ -87,10 +91,18 @@ struct ItemActionsMenu: View {
                 Divider()
             }
             #endif
+            if let field = model.historyField, !trashed {
+                Button("\(field.label) 기록") { history = field }
+                Divider()
+            }
             if trashed {
                 Button("복원") { model.restore() }
                 Button("영구 삭제…", role: .destructive) { confirmingPurge = true }
             } else {
+                #if os(macOS)
+                Button("파일 첨부…") { Task { await model.chooseFiles() } }
+                Divider()
+                #endif
                 Button("휴지통으로 옮기기", role: .destructive) { model.trash() }
             }
         } label: {
@@ -104,6 +116,11 @@ struct ItemActionsMenu: View {
         .confirmationDialog("이 항목을 영구 삭제할까요?", isPresented: $confirmingPurge) {
             Button("영구 삭제", role: .destructive) { model.purge() }
         }
+        #if os(macOS)
+        .sheet(item: $history) { field in
+            FieldHistorySheet(model: model, field: field) { history = nil }
+        }
+        #endif
     }
 }
 
@@ -135,6 +152,13 @@ struct ItemDetailView: View {
                     }
                 }
             }
+            if !attachedFiles.isEmpty {
+                FieldGroup("파일") {
+                    ForEach(attachedFiles) { field in
+                        FileFieldRow(model: model, field: field, staticRendering: staticRendering)
+                    }
+                }
+            }
             if detail.type == "wifi" && detail.trashedMs == nil {
                 WiFiPanel(model: model, staticRendering: staticRendering)
             }
@@ -146,8 +170,12 @@ struct ItemDetailView: View {
         }
     }
 
+    private var attachedFiles: [ItemDetail.Field] {
+        detail.fields.filter { $0.file != nil }
+    }
+
     private var groups: [DetailGroup] {
-        let visible = detail.fields.filter { !$0.text.isEmpty || $0.concealed }
+        let visible = detail.fields.filter { ($0.file == nil) && (!$0.text.isEmpty || $0.concealed) }
         var result: [DetailGroup] = []
         let loose = visible.filter { $0.section == nil }
         if !loose.isEmpty { result.append(DetailGroup(id: "", title: nil, fields: loose)) }

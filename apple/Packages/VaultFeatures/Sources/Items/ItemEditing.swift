@@ -113,6 +113,7 @@ extension ItemsModel {
         guard let draft, let detail else { return }
         perform {
             try ItemEditing(item: detail.id, engine: engine, record: record).save(draft, over: detail)
+            detachRemovedFiles(draft.removed, from: detail)
             self.draft = nil
             reload()
         }

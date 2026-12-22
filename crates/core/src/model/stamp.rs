@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use super::{Hlc, Item, Secret, Stamp};
+use super::{Field, Hlc, Item, Revision, Secret, Stamp};
+
+pub const HISTORY_PER_FIELD: usize = 20;
 
 pub const TITLE: &str = "title";
 pub const TYPE: &str = "type";
@@ -107,6 +109,38 @@ impl Item {
         }
         self.dead_fields.retain(|id, _| !self.fields.contains_key(id));
         self.dead_sections.retain(|id, _| !self.sections.contains_key(id));
+    }
+
+    // 비밀번호처럼 고르는 필드는 값을 바꿀 때 이전 값을 기록에 남긴다. at은 이전 값을 쓴 시각이라
+    // 새 값의 base와 같아서 동시 수정 충돌로는 보이지 않는다.
+    pub fn remember(&mut self, before: &Item, keep: impl Fn(&str, &Field) -> bool) {
+        for (id, old) in &before.fields {
+            let Some(stamp) = before.stamps.get(&field(id, "value")) else {
+                continue;
+            };
+            let changed = self.fields.get(id).is_some_and(|new| new.value != old.value);
+            if !changed || old.value.expose().is_empty() || !keep(id, old) {
+                continue;
+            }
+            self.history.push(Revision {
+                field: id.clone(),
+                value: old.value.clone(),
+                at: stamp.at.clone(),
+                base: stamp.base.clone(),
+            });
+            let oldest = self
+                .history
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| &r.field == id)
+                .min_by(|(_, x), (_, y)| x.at.cmp(&y.at))
+                .map(|(index, _)| index);
+            if self.history.iter().filter(|r| &r.field == id).count() > HISTORY_PER_FIELD
+                && let Some(index) = oldest
+            {
+                self.history.remove(index);
+            }
+        }
     }
 
     pub fn latest(&self, prefix: &str) -> Option<&Hlc> {

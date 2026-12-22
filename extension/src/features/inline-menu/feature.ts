@@ -5,6 +5,7 @@ import { apply, type Value } from "./apply";
 import { type Control, describe, fillable, form } from "./collect";
 import { Menu } from "./mount";
 
+import type { GeneratedPassword } from "../../ui/Generated";
 import type { MenuItem, MenuState } from "../../ui/InlineMenu";
 
 type Plan = { kind: string | null; keypad: boolean; never: boolean; signature: string | null };
@@ -61,7 +62,65 @@ function render() {
     onUnlock: () => void unlock(),
     onIgnore: () => void ignore(),
     onLearn: (save) => void learn(save),
+    onGenerated: (value) => useGenerated(value),
   });
+}
+
+// 새 비밀번호 칸이 비어 있으면 금고가 잠겨 있어도 만든 비밀번호를 내놓는다. 생성은 맥 앱이 한다.
+function wantsNewPassword(target: Control, controls: Control[], plan: Plan | undefined): boolean {
+  if (!(target instanceof HTMLInputElement) || target.type !== "password" || target.value !== "") {
+    return false;
+  }
+  if (plan !== undefined) {
+    return plan.kind === "new-password";
+  }
+  if (/new-password/i.test(target.autocomplete)) {
+    return true;
+  }
+  const passwords = controls.filter((c) => c instanceof HTMLInputElement && c.type === "password");
+  return passwords.length === 2 && passwords[0] === target;
+}
+
+async function suggest(
+  target: Control,
+  controls: Control[],
+  fields: PageField[],
+  plan: Plan | undefined,
+): Promise<boolean> {
+  const rules = target.getAttribute("passwordrules") ?? undefined;
+  const reply = await ask({ kind: "passwords", ...(rules === undefined ? {} : { rules }) });
+  const passwords = ok<{ passwords: GeneratedPassword[] }>(reply)?.passwords ?? [];
+  if (passwords.length === 0 || document.activeElement !== target) {
+    return false;
+  }
+  show(target, controls, fields, plan, { kind: "generate", passwords });
+  return true;
+}
+
+// 원래 setter로 써야 프레임워크가 값 변경을 알아챈다. 확인 칸도 같은 값으로 채운다.
+function useGenerated(value: string) {
+  const current = open;
+  if (current === undefined) {
+    return;
+  }
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  filling = true;
+  try {
+    for (const control of current.controls.slice(current.index)) {
+      if (
+        control instanceof HTMLInputElement &&
+        control.type === "password" &&
+        control.value === ""
+      ) {
+        setter?.call(control, value);
+        control.dispatchEvent(new Event("input", { bubbles: true }));
+        control.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  } finally {
+    filling = false;
+  }
+  close();
 }
 
 function show(
@@ -119,12 +178,22 @@ async function focus(target: Control) {
   }
   if ("error" in reply) {
     if (reply.error.code === "locked") {
+      if (
+        wantsNewPassword(target, controls, undefined) &&
+        (await suggest(target, controls, fields, undefined))
+      ) {
+        return;
+      }
       show(target, controls, fields, undefined, { kind: "locked", unlocking: false });
     }
     return;
   }
   const found = ok<Candidates>(reply);
   const plan = found?.fields[index];
+  if (plan !== undefined && wantsNewPassword(target, controls, plan)) {
+    await suggest(target, controls, fields, plan);
+    return;
+  }
   if (found === undefined || plan === undefined || plan.never || plan.keypad) {
     close();
     return;
@@ -243,8 +312,28 @@ async function unlock() {
   }
 }
 
+function keyInGenerator(event: KeyboardEvent, current: Open, passwords: GeneratedPassword[]) {
+  if (event.key === "Escape") {
+    close();
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const step = event.key === "ArrowDown" ? 1 : passwords.length - 1;
+    current.active = (current.active + step) % passwords.length;
+    render();
+  } else if (event.key === "Enter" && passwords[current.active] !== undefined) {
+    useGenerated((passwords[current.active] as GeneratedPassword).value);
+  } else {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 function key(event: KeyboardEvent) {
   if (open === undefined) {
+    return;
+  }
+  if (open.state.kind === "generate") {
+    keyInGenerator(event, open, open.state.passwords);
     return;
   }
   const list = rows(open.state);
