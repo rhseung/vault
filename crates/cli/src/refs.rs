@@ -49,16 +49,39 @@ impl Failure {
 }
 
 pub fn resolve(transport: &mut impl Transport, reference: &str) -> Result<Secret, Failure> {
+    read_ref(transport, reference, false)
+}
+
+// 셸 훅용. 다시 확인할 칸은 승인 창을 띄우지 않고 Ok(None)으로 건너뛴다. 훅은 프롬프트를 띄우지 않는다.
+pub fn resolve_without_prompt(
+    transport: &mut impl Transport,
+    reference: &str,
+) -> Result<Option<Secret>, Failure> {
+    match read_ref(transport, reference, true) {
+        Err(Failure::Response(Response::Error { message, .. }))
+            if message == vault_core::refs::read::ASKS_FIRST =>
+        {
+            Ok(None)
+        }
+        other => other.map(Some),
+    }
+}
+
+fn read_ref(transport: &mut impl Transport, reference: &str, no_prompt: bool) -> Result<Secret, Failure> {
     let request = Request {
         op: "ref.read".into(),
-        input: json!({ "ref": reference }),
+        input: if no_prompt {
+            json!({ "ref": reference, "no_prompt": true })
+        } else {
+            json!({ "ref": reference })
+        },
         caller: client::caller(),
     };
     let reply = transport.send(&request).map_err(|_| Failure::Daemon)?;
     let out = match reply {
         Response::Ok(out) => out,
         // 사람이 부른 명령은 "볼 때 다시 확인" 칸의 승인을 기다렸다가 그 결과를 쓴다. 에이전트는 기다리지 않는다.
-        Response::NeedsApproval { id: Some(id), .. } if request.caller == Caller::Human => {
+        Response::NeedsApproval { id: Some(id), .. } if request.caller == Caller::Human && !no_prompt => {
             wait_approved(transport, &id)?
         }
         other => return Err(Failure::Response(other)),
