@@ -11,6 +11,10 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # 공증은 앱 안의 모든 실행 파일에 강화된 런타임을 요구한다.
+    "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES
     DEVELOPMENT_TEAM: 355BQ3ZQBM
     CODE_SIGN_STYLE: Automatic
     # macOS 15부터 group.으로 시작하는 앱 그룹은 프로비저닝 프로필이 허가해야 열리고, 맥 프로필에는 실리지 않는다.
@@ -19,8 +23,18 @@ settings:
     "APP_GROUP[sdk=macosx*]": $(TeamIdentifierPrefix)me.rhseung.vault
     # VaultCore XCFramework는 Apple 실리콘(arm64)만 만든다.
     "ARCHS[sdk=macosx*]": arm64
+    # 비어 있으면 앱이 업데이트를 확인하지 않는다. 배포할 때 scripts/release가 넣는다.
+    SPARKLE_PUBLIC_KEY: ""
+  configs:
+    Debug:
+      CLOUDKIT_ENVIRONMENT: Development
+    Release:
+      CLOUDKIT_ENVIRONMENT: Production
 
 packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
   VaultKit:
     path: Packages/VaultKit
   VaultUI:
@@ -38,30 +52,44 @@ targets:
     info:
       path: Apps/Mac/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Vault
         LSApplicationCategoryType: public.app-category.productivity
         NSUserActivityTypes: [ASCredentialExchangeActivityType]
         NSLocationUsageDescription: 저장된 Wi-Fi 이름을 읽으려면 위치 접근이 필요합니다.
         CKSharingSupported: true
         VaultAppGroup: $(APP_GROUP)
+        VaultCloudEnvironment: $(CLOUDKIT_ENVIRONMENT)
+        SUFeedURL: https://github.com/rhseung/vault/releases/latest/download/appcast.xml
+        SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
+        SUEnableAutomaticChecks: true
+        SUAutomaticallyUpdate: true
+        SUScheduledCheckInterval: 3600
+        SUVerifyUpdateBeforeExtraction: true
+        SURequireSignedFeed: true
     entitlements:
       path: Apps/Mac/Vault.entitlements
       properties:
         com.apple.developer.icloud-container-identifiers: [iCloud.me.rhseung.vault]
         com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-environment: $(CLOUDKIT_ENVIRONMENT)
         com.apple.developer.aps-environment: development
+        com.apple.security.personal-information.location: true
         com.apple.developer.authentication-services.autofill-credential-provider: true
         com.apple.security.application-groups: [$(APP_GROUP)]
         keychain-access-groups: [$(AppIdentifierPrefix)me.rhseung.vault]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     postBuildScripts:
-      - name: Embed vaultd and the native messaging host
+      - name: Embed vaultd, the native messaging host and the CLI
         script: ../scripts/embed-rust-binaries
         basedOnDependencyAnalysis: false
     dependencies:
+      - package: Sparkle
       - package: VaultFeatures
         product: Items
       - package: VaultFeatures
@@ -93,8 +121,19 @@ targets:
     info:
       path: Apps/iOS/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Vault
+        # 표준 암호를 직접 담고 있지만 프랑스 App Store에 내지 않아 제출할 서류가 없다. 프랑스에 내면 바꿔야 한다.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        VaultCloudEnvironment: $(CLOUDKIT_ENVIRONMENT)
         UIBackgroundModes: [remote-notification]
         NSUserActivityTypes: [ASCredentialExchangeActivityType]
         NSFaceIDUsageDescription: 금고를 열 때 Face ID로 본인을 확인합니다.
@@ -106,6 +145,7 @@ targets:
       properties:
         com.apple.developer.icloud-container-identifiers: [iCloud.me.rhseung.vault]
         com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-environment: $(CLOUDKIT_ENVIRONMENT)
         aps-environment: development
         com.apple.developer.networking.HotspotConfiguration: true
         com.apple.developer.authentication-services.autofill-credential-provider: true
@@ -115,6 +155,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault
         TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - package: VaultFeatures
         product: Items
@@ -136,6 +177,8 @@ targets:
     info:
       path: Apps/Watch/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Vault
         # iOS 앱에 넣을 때 검사가 펼치지 않은 $(PRODUCT_BUNDLE_IDENTIFIER)를 읽어 실패한다.
         CFBundleIdentifier: me.rhseung.vault.watchkitapp
@@ -149,6 +192,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SKIP_INSTALL: YES
     dependencies:
       - package: WatchLink
       - package: VaultUI
@@ -162,6 +207,8 @@ targets:
     info:
       path: Extensions/WatchWidgets/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Vault
         CFBundleIdentifier: me.rhseung.vault.watchkitapp.widgets
         NSExtension:
@@ -173,6 +220,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.watchkitapp.widgets
+        SKIP_INSTALL: YES
     dependencies:
       - package: WatchLink
       - package: VaultUI
@@ -184,6 +232,8 @@ targets:
     info:
       path: Extensions/Widgets/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Vault
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -194,6 +244,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.widgets
+        SKIP_INSTALL: YES
     dependencies:
       - package: VaultKit
       - package: VaultUI
@@ -205,6 +256,8 @@ targets:
     info:
       path: Extensions/CredentialProvider/Info-${platform}.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Vault
         CFBundleIdentifier: me.rhseung.vault.credential-provider
         VaultAppGroup: $(APP_GROUP)
@@ -232,6 +285,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.credential-provider
+        SKIP_INSTALL: YES
     dependencies:
       - package: VaultKit
       - package: VaultUI
@@ -250,12 +304,15 @@ targets:
     info:
       path: Extensions/SafariWebExtension/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.Safari.web-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.safari
+        SKIP_INSTALL: YES
     entitlements:
       path: Extensions/SafariWebExtension/SafariWebExtension.entitlements
       properties:
@@ -273,6 +330,8 @@ targets:
     info:
       path: Helpers/AutofillHelper/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         NSAppleEventsUsageDescription: sudo 비밀번호를 터미널에 넣습니다.
     entitlements:
@@ -282,6 +341,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.rhseung.vault.autofill-helper
+        SKIP_INSTALL: YES
         # 손쉬운 사용·자동화 허용은 서명 요구 사항에 묶인다. 같은 팀 인증서로만 서명해야 다시 빌드해도 풀리지 않는다.
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: Apple Development

@@ -26,6 +26,19 @@ private func temporary() -> URL {
     #expect(cache.ids().isEmpty)
 }
 
+@Test func changingTheCloudKitEnvironmentKeepsCiphertextAndDropsServerState() throws {
+    let cache = RecordCache(directory: temporary())
+    defer { cache.removeAll() }
+    let record = CKRecord(recordType: "Item", recordID: CKRecord.ID(recordName: "item-1"))
+    let entry = RecordCache.Entry(systemFields: RecordCache.systemFields(of: record), schema: 1, key: Data([1]), content: Data([2]))
+    try cache.store(entry, for: "item-1")
+    #expect(try !cache.adopt(environment: "Development"))
+    #expect(cache.entry("item-1") == entry)
+    #expect(try cache.adopt(environment: "Production"))
+    #expect(cache.entry("item-1") == RecordCache.Entry(systemFields: nil, schema: 1, key: Data([1]), content: Data([2])))
+    #expect(try !cache.adopt(environment: "Production"))
+}
+
 @Test func pendingQueueKeepsWhatFailedToApply() throws {
     let queue = PendingQueue(directory: temporary())
     defer { try? FileManager.default.removeItem(at: queue.directory) }

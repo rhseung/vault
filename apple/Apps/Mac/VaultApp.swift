@@ -25,6 +25,7 @@ struct VaultApp: App {
         .commands {
             VaultCopyCommands()
             ActivityCommands()
+            UpdateCommands(updater: services.updater)
         }
 
         Window(SetupView.title, id: "setup") {
@@ -72,6 +73,7 @@ final class AppServices {
     static let appGroup = Bundle.main.object(forInfoDictionaryKey: "VaultAppGroup") as? String ?? ""
     let model: ItemsModel
     let session: VaultSession
+    let updater: AppUpdater
     let approvals = ApprovalsModel()
     let activity = ActivityModel()
     let setup: SetupModel
@@ -129,6 +131,7 @@ final class AppServices {
         sharedBox.shared = shared
         VaultAppDelegate.shared = shared
         setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
+        updater = AppUpdater(lock: session.lock)
         startBackground()
     }
 
@@ -138,6 +141,7 @@ final class AppServices {
         Task { await watcher.watch() }
         Self.scheduleBackups(backups, session: session)
         DaemonAgent.register()
+        updater.start()
     }
 
     private static func scheduleBackups(_ backups: BackupSchedule, session: VaultSession) {

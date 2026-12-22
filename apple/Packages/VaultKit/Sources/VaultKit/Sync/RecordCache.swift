@@ -32,6 +32,7 @@ public struct RecordCache: Sendable {
 
     private var records: URL { directory.appending(path: "records", directoryHint: .isDirectory) }
     private var stateFile: URL { directory.appending(path: "engine-state.plist") }
+    private var environmentFile: URL { directory.appending(path: "environment") }
 
     public func entry(_ id: String) -> Entry? {
         guard let data = try? Data(contentsOf: file(id)) else { return nil }
@@ -79,6 +80,26 @@ public struct RecordCache: Sendable {
     public func saveState(_ state: CKSyncEngine.State.Serialization) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try write(PropertyListEncoder().encode(state), to: stateFile)
+    }
+
+    // 동기화 상태와 변경 태그는 CloudKit 환경마다 다르다. 환경이 바뀌면 암호문만 남기고 버린 뒤, 다시 올려야 하면 true를 돌려준다.
+    // 표시가 없는 사본은 환경을 적기 전의 개발 빌드가 만든 것이다.
+    public func adopt(environment: String) throws -> Bool {
+        let previous = (try? String(contentsOf: environmentFile, encoding: .utf8)) ?? "Development"
+        let moved = previous != environment
+        if moved {
+            for id in ids() {
+                guard var entry = entry(id) else { continue }
+                entry.systemFields = nil
+                try store(entry, for: id)
+            }
+            if FileManager.default.fileExists(atPath: stateFile.path) {
+                try FileManager.default.removeItem(at: stateFile)
+            }
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try write(Data(environment.utf8), to: environmentFile)
+        return moved
     }
 
     public static func systemFields(of record: CKRecord) -> Data {

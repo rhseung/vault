@@ -14,7 +14,7 @@
 - **CI와 팀 공유**: CloudKit에 닿지 않는 곳(CI, 다른 사람의 Linux)은 `vault.toml`의 age `sealed` 값으로 처리한다([developer-secrets.md](developer-secrets.md)).
 - **라이선스**: MIT. Bitwarden `sdk-internal`·클라이언트를 비롯한 GPL 코드는 링크하지도 복사하지도 않고 읽기만 한다.
 - **최소 OS**: iOS·iPadOS·macOS·watchOS 26. 본인 기기뿐이라 하위 호환이 필요 없고, 자격 증명 교환(CXP)과 Liquid Glass UI를 기본으로 쓴다.
-- **설치**: Xcode 개발 서명으로 내 기기에 직접 설치한다. macOS 유니버설 자동완성 헬퍼와 데몬은 App Sandbox를 끈다. 공개 배포를 하게 되면 macOS는 App Store 밖(Developer ID + 공증, Sparkle 업데이트)이 자연스럽다.
+- **설치와 업데이트**: main에 머지되면 CI가 배포한다. iOS·iPadOS·watchOS는 TestFlight 내부 테스트로, macOS는 Developer ID로 서명하고 공증해 GitHub Releases에 올리고 Sparkle이 업데이트한다. macOS 유니버설 자동완성 헬퍼와 데몬이 App Sandbox를 끄므로 맥 앱은 App Store와 TestFlight에 올릴 수 없다. 배포 빌드는 CloudKit 운영 환경을, 디버그 빌드는 개발 환경을 쓴다. 자세한 것은 [release.md](release.md).
 
 ## 2. 전체 구조
 

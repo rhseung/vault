@@ -16,3 +16,4 @@ apple/**/Info*.plist
 apple/Packages/VaultKit/Frameworks/
 apple/Packages/VaultKit/Sources/VaultCore/generated/
 apple/**/*.entitlements
+/build/

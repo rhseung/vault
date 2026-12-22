@@ -99,6 +99,34 @@ public final class VaultSession {
         needsAccount = false
         await onUnlock(engine)
         lock.unlocked()
+        Task {
+            await publishMissingBundle()
+            await publishMissingSlot()
+        }
+    }
+
+    // CloudKit 환경이 바뀌면 그쪽에는 KeyBundle이 없다. 올려 두지 않으면 다른 기기가 이 금고를 찾지 못하고 새로 만든다.
+    private func publishMissingBundle() async {
+        guard let cloud else { return }
+        do {
+            guard let bundle = try bundles.load(), try await cloud.fetch() == nil else { return }
+            try await cloud.save(bundle)
+            log.info("published key bundle to an empty CloudKit environment")
+        } catch {
+            log.error("key bundle publish failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    // 복구 슬롯도 옮기지 않으면 이 맥을 잃었을 때 이미 뽑아 둔 복구 키트로 새 기기를 열 수 없다.
+    private func publishMissingSlot() async {
+        guard let slotCloud else { return }
+        do {
+            guard let slot = try slots?.load(), try await slotCloud.fetch() == nil else { return }
+            try await slotCloud.save(slot)
+            log.info("published recovery slot to an empty CloudKit environment")
+        } catch {
+            log.error("recovery slot publish failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     // 이미 KeyBundle이 있으면(다른 기기에서 만든 금고) 새로 만들지 않고 그것으로 연다.

@@ -9,6 +9,7 @@
 | [docs/product.md](docs/product.md)                     | 기능, 아이템·필드 모델, 자동완성 동작, 플랫폼별 화면, 우선순위, 디자인 확정 사항                                                             |
 | [docs/architecture.md](docs/architecture.md)           | 키 설계, 새 기기 복구, CloudKit 동기화와 충돌 병합, 데이터 모델, `vault-core`, Apple API 제약(자격 증명 제공자, 패스키, CXP, Wi-Fi, watchOS) |
 | [docs/developer-secrets.md](docs/developer-secrets.md) | CLI `vault`, `vault.toml`, 에이전트 grant·MCP·프록시, 플러그인                                                                               |
+| [docs/release.md](docs/release.md)                     | TestFlight, 공증, Sparkle 자동 배포와 처음 한 번 하는 설정                                                                                   |
 
 작업과 관련된 절만 읽어도 된다. 문서와 코드가 다르면 코드를 문서에 맞추거나, 결정이 바뀐 것이면 같은 PR에서 문서를 고친다.
 
@@ -74,6 +75,8 @@ crates/                         Rust 워크스페이스
   xtask/                        생성기(cargo xtask gen): TS 레지스트리 타입, 디자인 토큰
 apple/
   project.yml                   XcodeGen. .xcodeproj는 커밋하지 않는다
+  CloudKit/schema.ckdb          CloudKit 레코드 타입. CloudKitSchema.swift와 같이 고친다
+  Tools/                        배포용 Swift 스크립트
   Packages/VaultKit/            UI 없음: 코어 바인딩, 효과 해석기(CloudKit, 키체인, 클립보드), 잠금
   Packages/VaultUI/             디자인 시스템
   Packages/VaultFeatures/Sources/<영역>/   기능 하나 = 폴더 하나
@@ -134,6 +137,8 @@ core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`
 - `apple`: swift-format, SwiftLint, 패키지 셋의 `swift test`, `xcodegen generate` (`macos-26`)
 - `patch notes`: 코드(`crates/`, `apple/`, `extension/`)를 바꾼 PR은 패치 노트가 있거나 `no-patch-notes` 라벨이 있어야 한다
 - 리뷰 봇은 두지 않는다. 룰셋 승인 수는 0이다.
+
+앱 배포는 `.github/workflows/release.yml`이 main push마다 한다([docs/release.md](docs/release.md)). `apple/project.yml`이나 배포 스크립트를 바꾼 PR에서는 서명 없이 배포 구성으로 빌드만 해 본다.
 
 ### 커밋과 PR
 

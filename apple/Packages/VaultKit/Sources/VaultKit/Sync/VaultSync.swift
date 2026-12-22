@@ -30,6 +30,7 @@ public actor VaultSync: CKSyncEngineDelegate {
     var engine: CKSyncEngine?
     // 기기 레코드는 작아서 캐시에 두지 않는다. 덮어쓸 때 변경 태그가 맞도록 받은 레코드만 들고 있는다.
     private var deviceRecords: [String: CKRecord] = [:]
+    private var resendsAll: Bool
     // 공유 금고의 구성원, 금고 키 봉투, 이름 레코드. 봉인과 확인은 SharedVaults가 한다.
     var sharingRecords: [String: CKRecord] = [:]
     static let sharingTypes: Set<String> = [
@@ -43,8 +44,10 @@ public actor VaultSync: CKSyncEngineDelegate {
         cache: RecordCache,
         queue: PendingQueue?,
         container: CKContainer,
-        scope: VaultScope = .personal
+        scope: VaultScope = .personal,
+        environment: String = CloudKitSchema.environment
     ) throws {
+        resendsAll = try cache.adopt(environment: environment)
         handle = CoreHandle(core: engine.core)
         self.cache = cache
         self.queue = queue
@@ -79,6 +82,11 @@ public actor VaultSync: CKSyncEngineDelegate {
         for id in cache.ids() {
             guard let entry = cache.entry(id) else { continue }
             apply(entry.sealed(id: id), recordID: recordID(id))
+        }
+        // 코어에 없는 항목은 봉인하지 못해 보낼 목록에서 빠진다. 그래서 사본을 다 넣은 뒤에 올린다.
+        if resendsAll {
+            engine?.state.add(pendingRecordZoneChanges: cache.ids().map { .saveRecord(recordID($0)) })
+            resendsAll = false
         }
         drainQueue()
     }
@@ -288,7 +296,11 @@ public actor VaultSync: CKSyncEngineDelegate {
             break
         }
     }
+}
 
+// MARK: Account
+
+extension VaultSync {
     // 다른 Apple 계정의 레코드가 섞이지 않게, 로그아웃이나 계정 전환이면 사본과 키를 모두 버린다.
     private func accountChanged(_ change: CKSyncEngine.Event.AccountChange) {
         switch change.changeType {
