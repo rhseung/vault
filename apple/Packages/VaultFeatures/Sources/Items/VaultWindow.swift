@@ -38,6 +38,7 @@ public struct VaultWindow: View {
                 }
             }
         }
+        .focusedSceneValue(\.vaultItemCopy, model.isEditing ? nil : model.selectionCopy)
     }
 }
 #endif

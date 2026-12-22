@@ -70,6 +70,9 @@ public final class SiteIcons: Sendable {
     // MARK: 받기
 
     private func fetch(_ host: String) async -> SiteIcon? {
+        if host.hasPrefix(Self.appPrefix) {
+            return await appStoreIcon(String(host.dropFirst(Self.appPrefix.count)))
+        }
         guard let page = URL(string: "https://\(host)/") else { return nil }
         var candidates: [SiteIconCandidate]
         if let fetched = await text(page) {
@@ -95,6 +98,20 @@ public final class SiteIcons: Sendable {
             if fallback == nil { fallback = Self.normalize(decoded) }
         }
         return fallback
+    }
+
+    // 이 기기에 깔리지 않은 앱의 아이콘. 번들 ID만 Apple에 묻고, 그림은 Apple CDN에서 받는다.
+    public static let appPrefix = "app:"
+
+    private func appStoreIcon(_ bundle: String) async -> SiteIcon? {
+        var components = URLComponents(string: "https://itunes.apple.com/lookup")
+        components?.queryItems = [URLQueryItem(name: "bundleId", value: bundle)]
+        guard let lookup = components?.url, let json = await download(lookup, accept: "application/json")?.data,
+            let result = try? JSONDecoder().decode(AppStoreLookup.self, from: json).results.first,
+            let artwork = URL(string: result.artworkUrl512 ?? result.artworkUrl100 ?? ""),
+            let data = await bytes(artwork), let decoded = Self.decode(data)
+        else { return nil }
+        return Self.normalize(decoded)
     }
 
     private func text(_ url: URL) async -> (text: String, url: URL)? {
@@ -262,5 +279,14 @@ enum SiteIconKey {
         SecItemDelete(query as CFDictionary)
         return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess ? key : nil
     }
+}
+
+private struct AppStoreLookup: Decodable {
+    struct Result: Decodable {
+        let artworkUrl100: String?
+        let artworkUrl512: String?
+    }
+
+    let results: [Result]
 }
 #endif
