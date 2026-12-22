@@ -35,7 +35,9 @@ public struct BreachRanges: Sendable {
         guard let url = URL(string: "https://haveibeenpwned.com/api/v3/breaches") else { return [] }
         var request = URLRequest(url: url)
         request.setValue("Vault", forHTTPHeaderField: "User-Agent")
-        guard let data = try? await fetch(request), let listed = try? JSONDecoder().decode([ListedBreach].self, from: data) else { return [] }
+        guard let data = try? await fetch(request), let listed = try? JSONDecoder().decode([ListedBreach].self, from: data) else {
+            return []
+        }
         return listed.compactMap { entry in
             guard let domain = entry.domain, !domain.isEmpty else { return nil }
             return SiteBreach(domain: domain.lowercased(), date: entry.breachDate)
