@@ -290,13 +290,13 @@ actor Asked {
     options.length = 12
     let plain = try #require(options.generate())
     #expect(plain.count == 12)
-    #expect(plain.allSatisfy(\.isLetter))
+    #expect(plain.allSatisfy { $0.isLetter })
     options.style = .words
     options.count = 5
     #expect(options.generate()?.split(separator: "-").count == 5)
     options.style = .pin
     #expect(options.unit == "6자리")
-    #expect(options.generate()?.allSatisfy(\.isNumber) == true)
+    #expect(options.generate()?.allSatisfy { $0.isNumber } == true)
 }
 
 @Test func remembersGeneratorOptions() throws {
