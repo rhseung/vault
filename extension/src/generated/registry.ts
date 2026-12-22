@@ -183,6 +183,12 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "item.archive",
+    "kind": "action",
+    "summary": "Archive an item, or take it out of the archive"
+  },
+  {
+    "access": "write",
     "id": "item.create",
     "kind": "action",
     "summary": "Create an item"
@@ -198,6 +204,12 @@ export const OPS = [
     "id": "item.db-url",
     "kind": "query",
     "summary": "Build the connection URL of a database item"
+  },
+  {
+    "access": "write",
+    "id": "item.duplicate",
+    "kind": "action",
+    "summary": "Copy an item into a new one"
   },
   {
     "access": "write",
@@ -258,6 +270,18 @@ export const OPS = [
     "id": "item.health",
     "kind": "query",
     "summary": "Find weak, reused and breached passwords, missing 2FA, low recovery codes and expiring items"
+  },
+  {
+    "access": "reveal",
+    "id": "item.history",
+    "kind": "query",
+    "summary": "Show the earlier values of a password or other concealed field"
+  },
+  {
+    "access": "write",
+    "id": "item.history-restore",
+    "kind": "action",
+    "summary": "Put an earlier value of a field back"
   },
   {
     "access": "read",

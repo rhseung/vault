@@ -37,6 +37,9 @@ pub struct Item {
     // 휴지통에 넣은 시각. 비우면 휴지통 밖이다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trashed_ms: Option<u64>,
+    // 보관한 시각. 보관한 항목은 지우지 않지만 목록, 자동완성, 보안 점검에서 빠진다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archived_ms: Option<u64>,
     // 가입 폼에서 만든 비밀번호를 제출 전에 잃지 않으려고 먼저 저장한 항목. 가입이 끝나면 내린다.
     #[serde(default, skip_serializing_if = "is_false")]
     pub draft: bool,
@@ -152,6 +155,11 @@ pub enum ItemCodecError {
 }
 
 impl Item {
+    // 휴지통에도 보관함에도 없는 항목만 채우기와 점검 대상이다.
+    pub fn in_use(&self) -> bool {
+        self.trashed_ms.is_none() && self.archived_ms.is_none()
+    }
+
     pub fn is_settings(&self) -> bool {
         self.item_type == SETTINGS_TYPE
     }
@@ -181,6 +189,7 @@ impl Item {
             color: None,
             icon: None,
             trashed_ms: None,
+            archived_ms: None,
             draft: false,
             updated_ms,
             stamps: BTreeMap::new(),

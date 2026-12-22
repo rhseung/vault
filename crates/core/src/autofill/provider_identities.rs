@@ -78,7 +78,7 @@ pub fn run(state: &State, _input: Input, _env: &Env) -> Result<Output, OpError> 
     };
     for item in state
         .items()
-        .filter(|i| i.trashed_ms.is_none() && !i.draft && i.item_type == "login")
+        .filter(|i| i.in_use() && !i.draft && i.item_type == "login")
     {
         let mut services: Vec<(String, &'static str)> = website_matches(item)
             .into_iter()

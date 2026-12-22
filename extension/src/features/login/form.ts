@@ -29,6 +29,24 @@ export function usernameInput(password: HTMLInputElement): HTMLInputElement | un
   return before.at(-1);
 }
 
+// 아이디만 받고 다음 화면에서 비밀번호를 받는 로그인의 첫 화면.
+export function identifierInput(root: ParentNode = document): HTMLInputElement | undefined {
+  return [
+    ...root.querySelectorAll<HTMLInputElement>(
+      'input[type="email"], input[type="text"], input[type="tel"], input:not([type])',
+    ),
+  ]
+    .filter(visible)
+    .find(
+      (input) =>
+        /\b(username|email)\b/i.test(input.autocomplete) ||
+        /^(username|email|login|identifier|userid|user_id|loginid|login_id|account)$/i.test(
+          input.name,
+        ) ||
+        /^(username|email|identifier|login)$/i.test(input.id),
+    );
+}
+
 const ONE_TIME = /one.?time|otp|totp|2fa|mfa|verification|auth.?code|security.?code/i;
 
 export function codeInput(root: ParentNode = document): HTMLInputElement | undefined {

@@ -11,7 +11,10 @@ extension ItemsModel {
         guard let breaches, !checkingBreaches else { return }
         checkingBreaches = true
         defer { checkingBreaches = false }
-        breachRanges = await breaches.ranges(for: health.breachPrefixes)
+        async let ranges = breaches.ranges(for: health.breachPrefixes)
+        async let sites = siteBreaches.isEmpty ? breaches.siteBreaches() : siteBreaches
+        breachRanges = await ranges
+        siteBreaches = await sites
         reload()
     }
 
@@ -22,11 +25,17 @@ extension ItemsModel {
     }
 
     func checkHealth() throws -> HealthReport {
-        let result = try engine.run("item.health", input: HealthInput(ranges: breachRanges))
+        let result = try engine.run("item.health", input: HealthInput(ranges: breachRanges, siteBreaches: siteBreaches))
         return try decoder.decode(HealthReport.self, from: result.output)
     }
 }
 
 struct HealthInput: Encodable {
     let ranges: [String: String]
+    let siteBreaches: [SiteBreach]
+
+    enum CodingKeys: String, CodingKey {
+        case ranges
+        case siteBreaches = "site_breaches"
+    }
 }
