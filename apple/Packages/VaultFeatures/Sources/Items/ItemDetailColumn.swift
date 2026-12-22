@@ -21,7 +21,10 @@ struct ItemDetailColumn: View {
     }
 
     @ViewBuilder private var content: some View {
-        if model.draft != nil {
+        if model.isPickingMany {
+            PickedItemsView(model: model)
+                .padding(.horizontal, Tokens.Space.sectionGap)
+        } else if model.draft != nil {
             ItemEditor(model: model)
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
@@ -29,6 +32,9 @@ struct ItemDetailColumn: View {
             ItemDetailView(model: model, detail: detail, staticRendering: staticRendering)
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
+                .fileDrop(enabled: !staticRendering && detail.trashedMs == nil) { urls in
+                    Task { await model.attach(urls) }
+                }
         }
     }
 
@@ -48,6 +54,8 @@ struct ItemDetailColumn: View {
                 Button("저장") { model.saveEditing() }
                     .buttonStyle(.capsule(.primary))
                     .keyboardShortcut("s", modifiers: .command)
+            } else if model.isPickingMany {
+                EmptyView()
             } else if let detail = model.detail {
                 if detail.trashedMs == nil {
                     Button {
@@ -70,36 +78,6 @@ struct ItemDetailColumn: View {
                 }
             }
         }
-    }
-}
-
-struct ItemActionsMenu: View {
-    let model: ItemsModel
-    let trashed: Bool
-    var login = false
-
-    var body: some View {
-        Menu {
-            #if os(macOS)
-            if login && !trashed {
-                Button("화면에서 QR 찾기") { model.findCodesOnScreen(for: model.selection) }
-                Divider()
-            }
-            #endif
-            if trashed {
-                Button("복원") { model.restore() }
-                Button("영구 삭제", role: .destructive) { model.purge() }
-            } else {
-                Button("휴지통으로 옮기기", role: .destructive) { model.trash() }
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .accessibilityLabel("더 보기")
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(.icon)
-        .fixedSize()
     }
 }
 
@@ -131,6 +109,13 @@ struct ItemDetailView: View {
                     }
                 }
             }
+            if !attachedFiles.isEmpty {
+                FieldGroup("파일") {
+                    ForEach(attachedFiles) { field in
+                        FileFieldRow(model: model, field: field, staticRendering: staticRendering)
+                    }
+                }
+            }
             if detail.type == "wifi" && detail.trashedMs == nil {
                 WiFiPanel(model: model, staticRendering: staticRendering)
             }
@@ -142,8 +127,12 @@ struct ItemDetailView: View {
         }
     }
 
+    private var attachedFiles: [ItemDetail.Field] {
+        detail.fields.filter { $0.file != nil }
+    }
+
     private var groups: [DetailGroup] {
-        let visible = detail.fields.filter { !$0.text.isEmpty || $0.concealed }
+        let visible = detail.fields.filter { ($0.file == nil) && (!$0.text.isEmpty || $0.concealed) }
         var result: [DetailGroup] = []
         let loose = visible.filter { $0.section == nil }
         if !loose.isEmpty { result.append(DetailGroup(id: "", title: nil, fields: loose)) }

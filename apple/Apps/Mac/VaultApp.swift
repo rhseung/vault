@@ -24,6 +24,8 @@ struct VaultApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             VaultCopyCommands()
+            ExchangeCommands(model: services.model)
+            ItemCommands(model: services.model)
             ScreenCodeCommands(model: services.model)
             LockCommands(lock: services.session.lock)
             ActivityCommands()
@@ -101,14 +103,8 @@ final class AppServices {
         let container = CKContainer(identifier: CloudKitSchema.container)
         let box = SyncBox()
         syncBox = box
-        model = ItemsModel(
-            engine: engine,
-            record: { effects in
-                Task { @MainActor in await box.sync?.record(effects: effects) }
-            },
-            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
-            breaches: BreachRanges()
-        )
+        let items = Self.makeItems(engine: engine, box: box)
+        model = items
         let sharedBox = SharedBox()
         let session = VaultSession(
             engine: engine,
@@ -128,6 +124,7 @@ final class AppServices {
                     container: container
                 )
                 box.sync = started
+                items.personalFiles = started
                 await started?.start()
                 await started?.loadCache()
                 await CredentialIdentities.refresh(from: engine)
@@ -208,6 +205,17 @@ final class AppServices {
         }
     }
 
+    private static func makeItems(engine: VaultEngine, box: SyncBox) -> ItemsModel {
+        ItemsModel(
+            engine: engine,
+            record: { effects in
+                Task { @MainActor in await box.sync?.record(effects: effects) }
+            },
+            copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
+            breaches: BreachRanges()
+        )
+    }
+
     private static func makeShared(
         engine: VaultEngine,
         session: VaultSession,
@@ -226,7 +234,7 @@ final class AppServices {
             let open = vaults.filter(\.isOpen).map { VaultChoice(id: $0.id, name: $0.name) }
             items.setVaults(open) { id in
                 guard let engine = shared.engine(for: id) else { return nil }
-                return VaultBinding(engine: engine) { effects in
+                return VaultBinding(engine: engine, files: shared.sync(for: id)) { effects in
                     Task { await shared.sync(for: id)?.record(effects: effects) }
                 }
             }

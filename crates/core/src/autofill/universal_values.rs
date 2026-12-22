@@ -54,7 +54,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     };
     let item = state
         .item(&id)
-        .filter(|i| i.trashed_ms.is_none())
+        .filter(|i| i.in_use())
         .ok_or_else(|| OpError::NotFound(id.clone()))?;
     let steps = match &input.fill {
         Fill::Login => vec![

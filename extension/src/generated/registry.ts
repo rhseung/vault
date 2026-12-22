@@ -159,6 +159,18 @@ export const OPS = [
   },
   {
     "access": "write",
+    "id": "item.adopt",
+    "kind": "action",
+    "summary": "Take in an item moved from another vault"
+  },
+  {
+    "access": "write",
+    "id": "item.archive",
+    "kind": "action",
+    "summary": "Archive an item, or take it out of the archive"
+  },
+  {
+    "access": "write",
     "id": "item.create",
     "kind": "action",
     "summary": "Create an item"
@@ -174,6 +186,12 @@ export const OPS = [
     "id": "item.db-url",
     "kind": "query",
     "summary": "Build the connection URL of a database item"
+  },
+  {
+    "access": "write",
+    "id": "item.duplicate",
+    "kind": "action",
+    "summary": "Copy an item into a new one"
   },
   {
     "access": "write",
@@ -224,6 +242,12 @@ export const OPS = [
     "summary": "Remove a variable, or one profile's value, from an environment variable bundle"
   },
   {
+    "access": "reveal",
+    "id": "item.export",
+    "kind": "query",
+    "summary": "Hand over a whole item, history included, to move it to another vault"
+  },
+  {
     "access": "read",
     "id": "item.get",
     "kind": "query",
@@ -234,6 +258,18 @@ export const OPS = [
     "id": "item.health",
     "kind": "query",
     "summary": "Find weak, reused and breached passwords, missing 2FA, low recovery codes and expiring items"
+  },
+  {
+    "access": "reveal",
+    "id": "item.history",
+    "kind": "query",
+    "summary": "Show the earlier values of a password or other concealed field"
+  },
+  {
+    "access": "write",
+    "id": "item.history-restore",
+    "kind": "action",
+    "summary": "Put an earlier value of a field back"
   },
   {
     "access": "read",
@@ -330,6 +366,12 @@ export const OPS = [
     "id": "item.scan-text",
     "kind": "query",
     "summary": "Split text recognized in a card or ID photo into item fields"
+  },
+  {
+    "access": "write",
+    "id": "item.ssh-generate",
+    "kind": "action",
+    "summary": "Make a new Ed25519 SSH key and save it as an SSH key item"
   },
   {
     "access": "write",

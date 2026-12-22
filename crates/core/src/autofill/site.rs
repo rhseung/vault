@@ -14,7 +14,7 @@ pub fn same_site(item_host: &str, page_host: &str) -> bool {
 pub fn logins<'a>(state: &'a State, url: &str) -> impl Iterator<Item = &'a Item> + 'a {
     let page = host(url);
     state.items().filter(move |item| {
-        item.trashed_ms.is_none()
+        item.in_use()
             && !item.draft
             && item.item_type == "login"
             && websites(item).into_iter().any(|w| same_site(&host(w), &page))

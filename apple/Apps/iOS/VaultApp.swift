@@ -49,7 +49,7 @@ final class PhoneServices {
             ?? URL.applicationSupportDirectory.appendingPathComponent("Vault", isDirectory: true)
         let container = CKContainer(identifier: CloudKitSchema.container)
         let box = syncBox
-        model = ItemsModel(
+        let items = ItemsModel(
             engine: engine,
             record: { effects in
                 Task { @MainActor in await box.sync?.record(effects: effects) }
@@ -57,6 +57,7 @@ final class PhoneServices {
             copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
             breaches: BreachRanges()
         )
+        model = items
         approvals = RemoteApprovalsModel(responder: PhoneApprovalResponder(engine: engine))
         let sharedBox = PhoneSharedBox()
         let session = VaultSession(
@@ -74,6 +75,7 @@ final class PhoneServices {
                     container: container
                 )
                 box.sync = started
+                items.personalFiles = started
                 await started?.start()
                 await started?.loadCache()
                 await PhoneDevice.register(engine: engine, sync: started)
@@ -101,7 +103,7 @@ final class PhoneServices {
             let open = vaults.filter(\.isOpen).map { VaultChoice(id: $0.id, name: $0.name) }
             items.setVaults(open) { id in
                 guard let engine = shared.engine(for: id) else { return nil }
-                return VaultBinding(engine: engine) { effects in
+                return VaultBinding(engine: engine, files: shared.sync(for: id)) { effects in
                     Task { await shared.sync(for: id)?.record(effects: effects) }
                 }
             }
