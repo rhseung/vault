@@ -1,12 +1,16 @@
 /* cargo xtask gen이 catalog/design/tokens.toml에서 만든다. 손으로 고치지 않는다. */
 
-:root {
+:root,
+:host {
   --color-accent: #1F7A63;
   --color-accent-icon: #1F8A6B;
   --color-accent-soft: #1F7A631A;
   --color-accent-text: #165C4A;
   --color-background: #F4F3F0;
   --color-card: #FFFFFF;
+  --color-countdown-fresh: #1F9A6E;
+  --color-countdown-late: #D9452B;
+  --color-countdown-soon: #E08A1E;
   --color-danger: #A3341A;
   --color-danger-soft: #FBE4DD;
   --color-fill: #EEECE7;
@@ -117,13 +121,17 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root,
+  :host {
     --color-accent: #3FC49A;
     --color-accent-icon: #3FC49A;
     --color-accent-soft: #3FC49A24;
     --color-accent-text: #6FD8B2;
     --color-background: #1A1917;
     --color-card: #242321;
+    --color-countdown-fresh: #3FC49A;
+    --color-countdown-late: #F2584A;
+    --color-countdown-soon: #F0A85A;
     --color-danger: #F28C70;
     --color-danger-soft: #F28C7024;
     --color-fill: #2F2D2A;

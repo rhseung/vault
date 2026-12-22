@@ -1,6 +1,8 @@
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 
 use serde::{Deserialize, Serialize};
+
+use zeroize::Zeroizing;
 
 use crate::model::Hlc;
 
@@ -11,12 +13,34 @@ pub enum Caller {
     Agent { name: String },
 }
 
+// 키를 만드는 동작용 난수. seed는 항목 ID처럼 밖에 보이는 값을 만드는 데 쓰이므로 키에는 쓰지 않는다.
+#[derive(Clone, Default)]
+pub struct Entropy(Zeroizing<[u8; 32]>);
+
+impl Entropy {
+    pub fn new(bytes: [u8; 32]) -> Self {
+        Self(Zeroizing::new(bytes))
+    }
+
+    pub fn bytes(&self) -> Option<&[u8; 32]> {
+        // 호출자가 난수를 채우지 못했으면 0이 남는다. 그 값으로 키를 만들면 안 된다.
+        (self.0.iter().any(|b| *b != 0)).then_some(&*self.0)
+    }
+}
+
+impl fmt::Debug for Entropy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Entropy(***)")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Env {
     pub now_ms: u64,
     pub device: String,
     pub hlc: Hlc,
     pub seed: [u8; 16],
+    pub entropy: Entropy,
     pub caller: Caller,
     pub approved: bool,
 }
@@ -28,6 +52,7 @@ impl Env {
             device: "test".into(),
             hlc: Hlc::new(0, 0, "test"),
             seed: [0; 16],
+            entropy: Entropy::default(),
             caller,
             approved: false,
         }
