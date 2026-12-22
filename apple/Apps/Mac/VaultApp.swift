@@ -150,6 +150,12 @@ final class AppServices {
         setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
         updater = AppUpdater(lock: session.lock)
         startBackground()
+        Self.bindReminders(model)
+    }
+
+    private static func bindReminders(_ items: ItemsModel) {
+        let reminders = ReminderScheduler()
+        items.remind = { await reminders.schedule($0) }
     }
 
     // 잠그면 코어의 항목이 비므로 다시 풀 때마다 캐시를 넣고, 금고마다 동기화한 뒤 휴지통을 비운다.

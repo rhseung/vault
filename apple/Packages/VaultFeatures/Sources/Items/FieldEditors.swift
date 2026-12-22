@@ -121,7 +121,10 @@ struct FieldValueEditor: View {
                 }
             }
         case .website:
-            TextField("https://", text: $field.value)
+            HStack(spacing: Tokens.Space.grid * 2) {
+                TextField("https://", text: $field.value)
+                URLMatchMenu(selection: $field.urlMatch)
+            }
         case .multiline:
             TextField("값", text: $field.value, axis: .vertical)
                 .lineLimit(3...12)
@@ -148,6 +151,25 @@ struct FieldValueEditor: View {
         case "totp": "otpauth:// 또는 비밀 키"
         default: "값"
         }
+    }
+}
+
+struct URLMatchMenu: View {
+    @Binding var selection: URLMatch
+
+    var body: some View {
+        Menu {
+            Picker("자동완성", selection: $selection) {
+                ForEach(URLMatch.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Text(selection.title)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.capsule(.plain))
+        .fixedSize()
     }
 }
 
