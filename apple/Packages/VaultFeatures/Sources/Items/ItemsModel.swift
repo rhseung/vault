@@ -62,6 +62,8 @@ public final class ItemsModel {
     public internal(set) var vault: String?
     let personal: (engine: VaultEngine, record: @MainActor ([Data]) -> Void)
     var resolve: @MainActor (String) -> VaultBinding? = { _ in nil }
+    // 앱이 넣는다. 목록을 새로 읽을 때마다 만료일과 알림 날짜를 넘긴다.
+    public var remind: (@MainActor ([ItemReminder]) async -> Void)?
     let copier: @MainActor (String, Bool) -> Void
     var confirm: @MainActor (String) async -> Bool = Authenticator.confirm
     let breaches: BreachRanges?
@@ -87,6 +89,7 @@ public final class ItemsModel {
     public var isEditing: Bool { draft != nil }
 
     public func reload() {
+        scheduleReminders()
         do {
             let active = try list(trashed: false)
             let trashed = try list(trashed: true)
