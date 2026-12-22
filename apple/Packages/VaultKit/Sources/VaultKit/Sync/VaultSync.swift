@@ -21,8 +21,8 @@ public enum VaultScope: Sendable, Equatable {
 }
 
 public actor VaultSync: CKSyncEngineDelegate {
-    private let handle: CoreHandle
-    private let cache: RecordCache
+    let handle: CoreHandle
+    let cache: RecordCache
     private let queue: PendingQueue?
     let database: CKDatabase
     let zoneID: CKRecordZone.ID

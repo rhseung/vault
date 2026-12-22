@@ -5,6 +5,7 @@ mod client;
 mod commands;
 mod config;
 mod discover;
+mod doctor;
 mod env;
 mod export;
 mod generate;
@@ -95,6 +96,7 @@ fn main() -> ExitCode {
         Some(("login", sub)) => login_command(sub),
         Some(("scan", sub)) => scan_command(sub),
         Some(("status", _)) => session::status(),
+        Some(("doctor", _)) => doctor::run(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(
             sub.get_one::<u64>("timeout").copied().unwrap_or(60),
