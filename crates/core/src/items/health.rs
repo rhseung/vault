@@ -18,6 +18,16 @@ pub struct Input {
     #[serde(default)]
     pub ranges: BTreeMap<String, String>,
     pub expiring_days: Option<u32>,
+    // 유출 사고가 알려진 사이트(HIBP breaches 목록). 사고 날짜보다 비밀번호가 오래됐으면 바꾸라고 알린다.
+    #[serde(default)]
+    pub site_breaches: Vec<SiteBreach>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct SiteBreach {
+    pub domain: String,
+    /// `YYYY-MM-DD`
+    pub date: String,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -38,6 +48,10 @@ pub enum Problem {
     RecoveryCodes,
     Expiring,
     Expired,
+    SiteBreach,
+    Passkey,
+    Insecure,
+    Duplicate,
 }
 
 impl Problem {
@@ -50,6 +64,10 @@ impl Problem {
             Self::RecoveryCodes => "recovery-codes",
             Self::Expiring => "expiring",
             Self::Expired => "expired",
+            Self::SiteBreach => "site-breach",
+            Self::Passkey => "passkey",
+            Self::Insecure => "insecure",
+            Self::Duplicate => "duplicate",
         }
     }
 }
@@ -81,9 +99,13 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
         .filter(|item| item.trashed_ms.is_none() && !item.draft)
         .collect();
     let mut reuse: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut accounts: BTreeMap<(String, &str), usize> = BTreeMap::new();
     for item in &items {
         for (_, password) in passwords(item) {
             *reuse.entry(password).or_default() += 1;
+        }
+        if let Some(account) = account(item) {
+            *accounts.entry(account).or_default() += 1;
         }
     }
     let today = days(env.now_ms);
@@ -116,6 +138,19 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
         if let Some(site) = missing_two_factor(item) {
             issues.push(issue(Problem::TwoFactor, None, Some(site)));
         }
+        if let Some(site) = passkey_available(item) {
+            issues.push(issue(Problem::Passkey, None, Some(site)));
+        }
+        if let Some(date) = stale_after_breach(item, &input.site_breaches) {
+            issues.push(issue(Problem::SiteBreach, Some("password"), Some(date)));
+        }
+        let shared = account(item)
+            .and_then(|a| accounts.get(&a))
+            .copied()
+            .unwrap_or_default();
+        if shared > 1 {
+            issues.push(issue(Problem::Duplicate, None, Some(shared.to_string())));
+        }
         for (field, kind, value) in fields(item) {
             match kind {
                 FieldKind::RecoveryCodes => {
@@ -124,6 +159,9 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
                         let left = codes.remaining().to_string();
                         issues.push(issue(Problem::RecoveryCodes, Some(field), Some(left)));
                     }
+                }
+                FieldKind::Url if insecure(value) => {
+                    issues.push(issue(Problem::Insecure, Some(field), Some(host(value))));
                 }
                 FieldKind::Date | FieldKind::MonthYear if is_expiry(field) => {
                     if let Some(end) = expiry_day(value) {
@@ -204,19 +242,104 @@ fn missing_two_factor(item: &Item) -> Option<String> {
     Some(site)
 }
 
+fn hosts(item: &Item) -> Vec<String> {
+    fields(item)
+        .iter()
+        .filter(|(_, kind, _)| *kind == FieldKind::Url)
+        .map(|(_, _, url)| host(url))
+        .filter(|h| !h.is_empty())
+        .collect()
+}
+
+fn passkey_available(item: &Item) -> Option<String> {
+    let fields = fields(item);
+    if item.item_type != "login" || fields.iter().any(|(_, kind, _)| *kind == FieldKind::Passkey) {
+        return None;
+    }
+    hosts(item).into_iter().find(|h| on_list(h, passkey_sites()))
+}
+
+// 같은 사이트, 같은 아이디의 로그인이 둘 이상이면 하나는 옛 사본일 가능성이 크다.
+fn account(item: &Item) -> Option<(String, &str)> {
+    if item.item_type != "login" {
+        return None;
+    }
+    let username = fields(item)
+        .into_iter()
+        .find(|(id, _, _)| *id == "username")
+        .map(|(_, _, value)| value)?;
+    Some((hosts(item).into_iter().next()?, username))
+}
+
+fn stale_after_breach(item: &Item, breaches: &[SiteBreach]) -> Option<String> {
+    let (field, _) = passwords(item).into_iter().next()?;
+    let changed = item
+        .stamps
+        .get(&crate::model::stamp::field(field, "value"))
+        .map_or(item.updated_ms, |s| s.at.ms);
+    let changed_day = days(changed);
+    let sites = hosts(item);
+    breaches
+        .iter()
+        .filter(|b| {
+            sites
+                .iter()
+                .any(|h| h == &b.domain || h.ends_with(&format!(".{}", b.domain)))
+        })
+        .filter(|b| expiry_day(&b.date).is_some_and(|day| changed_day < day))
+        .map(|b| b.date.clone())
+        .max()
+}
+
+// 로컬 주소는 http여도 밖으로 나가지 않는다.
+fn insecure(url: &str) -> bool {
+    let Some(rest) = url.trim().strip_prefix("http://") else {
+        return false;
+    };
+    let host = rest
+        .split(['/', ':', '?', '#'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    !(host == "localhost"
+        || [".local", ".localhost"]
+            .iter()
+            .any(|suffix| host.ends_with(suffix))
+        || host.starts_with("127.")
+        || host.starts_with("10.")
+        || host.starts_with("192.168.")
+        || host.is_empty())
+}
+
 fn supports_two_factor(host: &str) -> bool {
-    static SITES: OnceLock<Vec<String>> = OnceLock::new();
-    let sites = SITES.get_or_init(|| {
-        #[derive(Deserialize)]
-        struct Catalog {
-            sites: Vec<String>,
-        }
-        toml::from_str::<Catalog>(include_str!("../../../../catalog/two-factor.toml"))
-            .map_or_else(|_| Vec::new(), |c| c.sites)
-    });
+    on_list(host, two_factor_sites())
+}
+
+fn on_list(host: &str, sites: &[String]) -> bool {
     sites
         .iter()
         .any(|site| host == site || host.ends_with(&format!(".{site}")))
+}
+
+#[derive(Deserialize)]
+struct Catalog {
+    sites: Vec<String>,
+}
+
+fn two_factor_sites() -> &'static [String] {
+    static SITES: OnceLock<Vec<String>> = OnceLock::new();
+    SITES.get_or_init(|| {
+        toml::from_str::<Catalog>(include_str!("../../../../catalog/two-factor.toml"))
+            .map_or_else(|_| Vec::new(), |c| c.sites)
+    })
+}
+
+fn passkey_sites() -> &'static [String] {
+    static SITES: OnceLock<Vec<String>> = OnceLock::new();
+    SITES.get_or_init(|| {
+        toml::from_str::<Catalog>(include_str!("../../../../catalog/passkeys.toml"))
+            .map_or_else(|_| Vec::new(), |c| c.sites)
+    })
 }
 
 // 만료일 칸이 여럿이면 가장 이른 날. 1970-01-01부터 센 날 수.
@@ -353,8 +476,11 @@ mod tests {
         )]);
         let report = apply(&mut state, &super::SPEC, json!({ "ranges": ranges })).unwrap_or_default();
 
-        assert_eq!(problems(&report, "GitHub"), ["breached", "reused", "two-factor"]);
-        assert_eq!(problems(&report, "Stripe"), ["breached", "reused"]);
+        assert_eq!(
+            problems(&report, "GitHub"),
+            ["breached", "reused", "two-factor", "passkey"]
+        );
+        assert_eq!(problems(&report, "Stripe"), ["breached", "reused", "passkey"]);
         assert_eq!(problems(&report, "Blog"), ["weak"]);
         assert_eq!(problems(&report, "카드"), ["expiring"]);
         assert_eq!(report["counts"]["reused"], 2);
@@ -364,5 +490,36 @@ mod tests {
                 .as_array()
                 .is_some_and(|p| p.iter().any(|x| x == &hash[..5]))
         );
+    }
+
+    #[test]
+    fn flags_plain_http_copies_and_passwords_older_than_a_breach() {
+        let mut state = State::default();
+        let create = &crate::items::create::SPEC;
+        let logins = [
+            ("Router", "octo", "http://192.168.0.1"),
+            ("Forum", "octo", "http://forum.example.test/login"),
+            ("Forum copy", "octo", "https://forum.example.test"),
+            ("Shop", "octo", "https://shop.example.test"),
+            ("Shop old", "octo", "https://www.shop.example.test"),
+        ];
+        for (title, username, website) in logins {
+            let fields = json!({ "username": username, "password": "Long-enough-9", "website": website });
+            apply(
+                &mut state,
+                create,
+                json!({ "type": "login", "title": title, "fields": fields }),
+            );
+        }
+        let breaches = json!([{ "domain": "shop.example.test", "date": "1970-01-02" }]);
+        let report =
+            apply(&mut state, &super::SPEC, json!({ "site_breaches": breaches })).unwrap_or_default();
+
+        assert!(!problems(&report, "Router").contains(&"insecure".to_owned()));
+        assert!(problems(&report, "Forum").contains(&"insecure".to_owned()));
+        assert!(problems(&report, "Shop").contains(&"site-breach".to_owned()));
+        assert!(problems(&report, "Shop old").contains(&"site-breach".to_owned()));
+        assert!(problems(&report, "Forum copy").contains(&"duplicate".to_owned()));
+        assert!(!problems(&report, "Router").contains(&"duplicate".to_owned()));
     }
 }

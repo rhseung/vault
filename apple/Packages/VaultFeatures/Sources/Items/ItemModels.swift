@@ -213,12 +213,16 @@ public struct HealthReport: Decodable, Equatable, Sendable {
     // 선언 순서가 심한 순서다. 한 항목에 문제가 여럿이면 앞의 것을 보인다.
     public enum Problem: String, Decodable, CaseIterable, Sendable {
         case breached
+        case siteBreach = "site-breach"
         case reused
         case weak
+        case insecure
         case expired
         case recoveryCodes = "recovery-codes"
         case expiring
+        case duplicate
         case twoFactor = "two-factor"
+        case passkey
     }
 
     public struct Issue: Decodable, Equatable, Sendable {
