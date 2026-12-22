@@ -38,6 +38,7 @@ data-encoding = "2"
 hkdf = "0.13"
 x25519-dalek = { version = "3", default-features = false, features = ["static_secrets", "zeroize"] }
 ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
+hpke = { version = "0.15", default-features = false, features = ["alloc", "x25519", "chacha"] }
 syn = { version = "3", features = ["full"] }
 quote = "1"
 proc-macro2 = "1"

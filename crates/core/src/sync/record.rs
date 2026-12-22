@@ -38,10 +38,13 @@ pub enum RecordType {
     Device,
     Approval,
     Tombstone,
+    ShareKey,
+    Member,
+    VaultInfo,
 }
 
 impl RecordType {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 11] = [
         Self::KeyBundle,
         Self::RecoverySlot,
         Self::Account,
@@ -50,6 +53,9 @@ impl RecordType {
         Self::Device,
         Self::Approval,
         Self::Tombstone,
+        Self::ShareKey,
+        Self::Member,
+        Self::VaultInfo,
     ];
 
     pub fn name(self) -> &'static str {
@@ -62,14 +68,18 @@ impl RecordType {
             Self::Device => "Device",
             Self::Approval => "Approval",
             Self::Tombstone => "Tombstone",
+            Self::ShareKey => "ShareKey",
+            Self::Member => "Member",
+            Self::VaultInfo => "VaultInfo",
         }
     }
 
     pub fn fields(self) -> &'static [RecordField] {
         match self {
-            Self::KeyBundle | Self::RecoverySlot | Self::Device => SEALED,
+            Self::KeyBundle | Self::RecoverySlot | Self::Device | Self::VaultInfo => SEALED,
             Self::Approval => APPROVAL,
-            Self::Account => ACCOUNT,
+            Self::Account | Self::Member => ACCOUNT,
+            Self::ShareKey => SHARE_KEY,
             Self::Item => ITEM,
             Self::Attachment => ATTACHMENT,
             Self::Tombstone => TOMBSTONE,
@@ -87,6 +97,13 @@ const APPROVAL: &[RecordField] = &[
 const ACCOUNT: &[RecordField] = &[
     field("exchangeKey", FieldType::Bytes),
     field("signingKey", FieldType::Bytes),
+];
+// 공유 금고 존에 받는 사람마다 하나. 보낸 사람 공개키는 평문으로 두고, 받는 쪽은 지문을 확인한 키와 같을 때만 연다.
+const SHARE_KEY: &[RecordField] = &[
+    field("layout", FieldType::Int),
+    field("sealed", FieldType::Bytes),
+    field("fromExchangeKey", FieldType::Bytes),
+    field("fromSigningKey", FieldType::Bytes),
 ];
 const ITEM: &[RecordField] = &[
     field("schema", FieldType::Int),
@@ -305,7 +322,7 @@ mod tests {
     #[test]
     fn names_zones_and_types() {
         assert_eq!(zone_name("abc"), "vault-abc");
-        assert_eq!(RecordType::ALL.map(RecordType::name).len(), 8);
+        assert_eq!(RecordType::ALL.map(RecordType::name).len(), 11);
         assert!(RecordType::ALL.iter().all(|t| !t.fields().is_empty()));
     }
 }
