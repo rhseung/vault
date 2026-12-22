@@ -27,3 +27,17 @@ import VaultKit
     #expect(model.allCount == before + 2)
     #expect(model.saveScannedCode("https://example.com") == .unknown)
 }
+
+@MainActor
+@Test func shortcutsCopyByTitleAndWidgetsGetFavoriteCodes() throws {
+    var copied: [(String, Bool)] = []
+    let model = try seededModel { copied.append(($0, $1)) }
+    #expect(model.copyForShortcut("github", field: .password) == "GitHub")
+    #expect(model.copyForShortcut("Git", field: .username) == "GitHub")
+    #expect(copied.map(\.0) == ["fake-password-1", "rhseung"])
+    #expect(copied.map(\.1) == [true, false])
+    #expect(model.copyForShortcut("없는 항목", field: .password) == nil)
+    let codes = model.favoriteCodes()
+    #expect(codes.map(\.title) == ["GitHub"])
+    #expect(codes.first?.uri.hasPrefix("otpauth://totp/") == true)
+}
