@@ -199,7 +199,7 @@ public final class VaultSession {
         lock.unlocked()
     }
 
-#if os(macOS)
+    #if os(macOS)
     // 정기 백업은 금고가 열려 있을 때만 쓴다. 루트 키는 KeyBundle을 다시 봉인하는 데만 쓰고 파일에는 암호문만 들어간다.
     @discardableResult
     public func writeBackup(with writer: BackupWriter, now: Date = .now) async throws -> URL {
@@ -209,7 +209,7 @@ public final class VaultSession {
         if slot == nil { slot = try? await slotCloud?.fetch() }
         return try writer.write(engine: engine, rootKey: root, account: account, recoverySlot: slot, now: now)
     }
-#endif
+    #endif
 
     private func openWithRootKey() async throws {
         let root = try rootKeys.load()
