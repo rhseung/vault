@@ -19,6 +19,8 @@ public struct SegmentBar<Value: Hashable>: View {
                     selection = option.value
                 } label: {
                     Text(option.title)
+                        .lineLimit(1)
+                        .fixedSize()
                         .tokenFont(chosen ? Tokens.Fonts.bodyStrong : Tokens.Fonts.body)
                         .foregroundStyle(.token(chosen ? Tokens.Colors.text : Tokens.Colors.textSecondary))
                         .padding(.horizontal, Tokens.Space.grid * 2.5)
@@ -32,5 +34,6 @@ public struct SegmentBar<Value: Hashable>: View {
         }
         .padding(2)
         .background(.token(Tokens.Colors.fill), in: Capsule())
+        .fixedSize()
     }
 }
