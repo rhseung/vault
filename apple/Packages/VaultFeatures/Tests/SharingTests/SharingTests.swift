@@ -21,30 +21,34 @@ private func member(_ id: String, _ fingerprint: String, _ key: UInt8, _ flags: 
     .init(id: id, fingerprint: fingerprint, keys: keys(key), hasKey: flags.hasKey, isMe: flags.isMe, isOwner: flags.isOwner)
 }
 
-private let family = SharedVaults.Vault(
-    id: "family",
-    name: "가족",
-    scope: .sharedByMe,
-    members: [
-        member("member-a", "48213 90127 55302 18846 70921 33015", 1, Flags(hasKey: true, isMe: true, isOwner: true)),
-        member("member-b", "10394 66820 41157 90283 27718 55409", 3, Flags(hasKey: true, isMe: false, isOwner: false)),
-        member("member-c", "73356 02481 98810 46623 11957 80342", 5, Flags(hasKey: false, isMe: false, isOwner: false)),
-    ],
-    pendingKey: nil,
-    isOpen: true
-)
+private var family: SharedVaults.Vault {
+    SharedVaults.Vault(
+        id: "family",
+        name: "가족",
+        scope: .sharedByMe,
+        members: [
+            member("member-a", "48213 90127 55302 18846 70921 33015", 1, Flags(hasKey: true, isMe: true, isOwner: true)),
+            member("member-b", "10394 66820 41157 90283 27718 55409", 3, Flags(hasKey: true, isMe: false, isOwner: false)),
+            member("member-c", "73356 02481 98810 46623 11957 80342", 5, Flags(hasKey: false, isMe: false, isOwner: false)),
+        ],
+        pendingKey: nil,
+        isOpen: true
+    )
+}
 
-private let team = SharedVaults.Vault(
-    id: "team",
-    name: "공유 금고",
-    scope: .sharedWithMe(owner: "_owner"),
-    members: [
-        member("member-d", "29910 38472 66105 00938 51274 88316", 7, Flags(hasKey: false, isMe: false, isOwner: true)),
-        member("member-a", "48213 90127 55302 18846 70921 33015", 1, Flags(hasKey: false, isMe: true, isOwner: false)),
-    ],
-    pendingKey: keys(7),
-    isOpen: false
-)
+private var team: SharedVaults.Vault {
+    SharedVaults.Vault(
+        id: "team",
+        name: "공유 금고",
+        scope: .sharedWithMe(owner: "_owner"),
+        members: [
+            member("member-d", "29910 38472 66105 00938 51274 88316", 7, Flags(hasKey: false, isMe: false, isOwner: true)),
+            member("member-a", "48213 90127 55302 18846 70921 33015", 1, Flags(hasKey: false, isMe: true, isOwner: false)),
+        ],
+        pendingKey: keys(7),
+        isOpen: false
+    )
+}
 
 @Test func ownersRowsOfferCheckingOnlyToMembersWithoutAKey() {
     let waiting = family.members.filter { !$0.isMe && !$0.hasKey }
