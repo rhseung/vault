@@ -1,0 +1,8 @@
+id = "cf"
+name = "Cloudflare CLI"
+executable = "cf"
+type = "api-token"
+
+[[env]]
+name = "CLOUDFLARE_API_TOKEN"
+field = "token"
