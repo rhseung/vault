@@ -113,7 +113,7 @@
   display: flex;
   align-items: center;
   gap: calc(var(--space-list-item-horizontal) + 2px);
-  padding: var(--space-list-item-vertical) var(--space-list-item-horizontal);
+  padding: var(--space-list-item-vertical);
   border-radius: var(--radius-list-item);
   text-align: left;
   width: 100%;
@@ -121,7 +121,8 @@
 }
 
 .list-row[aria-selected="true"] {
-  background: var(--color-accent-soft);
+  background: var(--color-list-selection);
+  box-shadow: inset 0 0 0 1px var(--color-list-selection-edge);
 }
 
 .list-row__icon {
@@ -140,27 +141,29 @@
 .list-row__text {
   flex: 1;
   min-width: 0;
+  max-height: var(--size-list-icon);
   display: flex;
   flex-direction: column;
+  justify-content: center;
 }
 
 .list-row__title,
 .list-row__subtitle {
+  /* 두 줄이 아이콘보다 조금 높아도 줄 높이는 아이콘에 맞추고 글자는 위아래로 고르게 넘친다. */
+  flex: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .list-row__title {
+  line-height: 17px;
   font-size: var(--font-body-strong-size);
   font-weight: var(--font-body-strong-weight);
 }
 
-.list-row[aria-selected="true"] .list-row__title {
-  color: var(--color-accent-text);
-}
-
 .list-row__subtitle {
+  line-height: 15px;
   font-size: var(--font-secondary-size);
   color: var(--color-text-secondary);
 }

@@ -22,11 +22,11 @@ public struct CapsuleButtonStyle: ButtonStyle {
 extension View {
     // 버튼이 아닌 상태 표시도 버튼과 같은 캡슐로 보이게 한다.
     public func capsule(_ kind: CapsuleButtonStyle.Kind) -> some View {
-        tokenFont(kind == .primary ? Tokens.Fonts.bodyStrong : Tokens.Fonts.body)
+        tokenFont(kind == .primary ? Tokens.Fonts.buttonStrong : Tokens.Fonts.button)
             .foregroundStyle(.token(kind.foreground))
             .labelStyle(CapsuleLabelStyle())
-            .padding(.horizontal, Tokens.Space.grid * 3)
-            .frame(height: Tokens.Size.control)
+            .padding(.horizontal, Tokens.Space.buttonHorizontal)
+            .frame(height: Tokens.Size.button)
             .background(.token(kind.background), in: Capsule())
     }
 }
@@ -73,7 +73,7 @@ public struct IconButtonStyle: ButtonStyle {
         configuration.label
             .labelStyle(.iconOnly)
             .foregroundStyle(.token(Tokens.Colors.textSecondary))
-            .frame(width: Tokens.Size.control, height: Tokens.Size.control)
+            .frame(width: Tokens.Size.button, height: Tokens.Size.button)
             .background(filled ? SwiftUI.Color(Tokens.Colors.fill) : .clear, in: Circle())
             .contentShape(Circle())
             .opacity(configuration.isPressed ? 0.6 : 1)
@@ -88,4 +88,42 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
 
 extension ButtonStyle where Self == IconButtonStyle {
     public static var icon: IconButtonStyle { IconButtonStyle() }
+}
+
+extension Tokens.Size {
+    public static var button: Double {
+        #if os(iOS)
+        controlTouch
+        #else
+        control
+        #endif
+    }
+}
+
+extension Tokens.Space {
+    public static var buttonHorizontal: Double {
+        #if os(iOS)
+        grid * 5
+        #else
+        grid * 3
+        #endif
+    }
+}
+
+extension Tokens.Fonts {
+    public static var button: Token.Font {
+        #if os(iOS)
+        controlTouch
+        #else
+        body
+        #endif
+    }
+
+    public static var buttonStrong: Token.Font {
+        #if os(iOS)
+        controlTouchStrong
+        #else
+        bodyStrong
+        #endif
+    }
 }
