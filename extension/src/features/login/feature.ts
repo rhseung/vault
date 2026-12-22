@@ -150,7 +150,10 @@ export async function fillLogin(item: string): Promise<boolean> {
     setValue(password, values.password);
   }
   watchSubmit(values.user, values.password);
-  if (values.submit === true && password !== undefined && values.password !== undefined) {
+  const onlyPassword =
+    password !== undefined &&
+    passwordInputs().filter((input) => input.form === password.form).length === 1;
+  if (values.submit === true && onlyPassword && values.password !== undefined) {
     submitAfterFill(password);
   }
   return true;
