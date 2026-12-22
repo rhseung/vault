@@ -15,7 +15,7 @@ public struct VaultCopyCommands: Commands {
             Button("오려두기") { send(#selector(NSText.cut(_:))) }
                 .keyboardShortcut("x")
             Button("복사하기") { copySelection() }
-            .keyboardShortcut("c")
+                .keyboardShortcut("c")
             Button("붙여넣기") { send(#selector(NSText.paste(_:))) }
                 .keyboardShortcut("v")
             Button("전체 선택") { send(#selector(NSText.selectAll(_:))) }
