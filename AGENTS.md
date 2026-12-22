@@ -136,14 +136,14 @@ core와 autofill은 IO를 하지 않는다(`clippy.toml`의 `disallowed-methods`
 - `web`: oxfmt, oxlint, tsc (Linux)
 - `apple`: swift-format, SwiftLint, 패키지 셋의 `swift test`, `xcodegen generate` (`macos-26`)
 - `patch notes`: 코드(`crates/`, `apple/`, `extension/`)를 바꾼 PR은 패치 노트가 있거나 `no-patch-notes` 라벨이 있어야 한다
-- 리뷰 봇은 두지 않는다. 룰셋 승인 수는 0이다.
+- `claude review`(`.github/workflows/review.yml`): PR을 열거나 푸시할 때마다 Claude가 버그, 보안, 이 문서의 규칙 위반을 줄 댓글로 단다. 최신 커밋에서 이 검사가 성공이면 approve, 실패면 남은 지적이 있거나 리뷰가 돌지 못한 것이다. 판정 이유는 작업 로그의 `verdict` 단계에 있다. 건너뛴 검사는 approve가 아니다. 룰셋의 필수 검사는 아니고 룰셋 승인 수는 0이다. 토큰은 저장소 시크릿 `CLAUDE_CODE_OAUTH_TOKEN`이고, 드래프트, 포크, Dependabot PR은 건너뛴다.
 
 앱 배포는 `.github/workflows/release.yml`이 main push마다 한다([docs/release.md](docs/release.md)). `apple/project.yml`이나 배포 스크립트를 바꾼 PR에서는 서명 없이 배포 구성으로 빌드만 해 본다.
 
 ### 커밋과 PR
 
 - main에 직접 푸시하지 않는다. 브랜치(`feat/...`, `fix/...`, `chore/...`, `docs/...`)에서 PR을 열고 스쿼시 머지한다.
-- 머지는 저장소 주인이 허용한 뒤에만 한다. 에이전트는 자동 머지를 걸지 않는다. PR을 열면 CI를 통과시킨 뒤 머지 대기 상태로 두고 기다린다.
+- 머지는 최신 커밋에서 필수 검사와 `claude review`가 모두 성공(approve)한 PR만 한다. 저장소 주인이 이 조건의 머지를 허용해 두었다. 지적은 고쳐서 푸시하거나, 고치지 않는 이유를 그 댓글에 답글로 달고 `claude review`를 다시 돌린다. 저장소 주인이 보류한 PR과 드래프트는 머지하지 않고, 자동 머지는 걸지 않는다. `claude review`가 건너뛴 PR은 저장소 주인에게 묻는다.
 - 커밋과 PR 제목은 영어 Conventional 형식이다: `feat(core): derive master key`, `fix(extension): ...`, `docs: ...`, `chore: ...`. scope는 `area/*` 라벨 이름을 쓴다. PR 제목이 스쿼시 커밋 제목이 된다.
 - 커밋 작성자는 저장소 주인(`Hyunseung Ryu <ryu@rhseung.me>`)이다. AI 공동 작성자 줄(`Co-Authored-By`)이나 세션 링크를 넣지 않는다.
 - PR 본문은 한국어로 쓰고 `.github/pull_request_template.md`를 따른다. 이슈는 `Closes #N`으로 닫는다. 기능은 번호만 쓰지 않고 이름과 함께 쓴다("마스터 키 유도(#12)").

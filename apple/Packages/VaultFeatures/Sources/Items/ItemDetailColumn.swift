@@ -21,7 +21,10 @@ struct ItemDetailColumn: View {
     }
 
     @ViewBuilder private var content: some View {
-        if model.draft != nil {
+        if model.isPickingMany {
+            PickedItemsView(model: model)
+                .padding(.horizontal, Tokens.Space.sectionGap)
+        } else if model.draft != nil {
             ItemEditor(model: model)
                 .padding(.horizontal, Tokens.Space.sectionGap)
                 .padding(.bottom, Tokens.Space.sectionGap)
@@ -51,6 +54,8 @@ struct ItemDetailColumn: View {
                 Button("저장") { model.saveEditing() }
                     .buttonStyle(.capsule(.primary))
                     .keyboardShortcut("s", modifiers: .command)
+            } else if model.isPickingMany {
+                EmptyView()
             } else if let detail = model.detail {
                 if detail.trashedMs == nil {
                     Button {
@@ -73,52 +78,6 @@ struct ItemDetailColumn: View {
                 }
             }
         }
-    }
-}
-
-struct ItemActionsMenu: View {
-    let model: ItemsModel
-    let trashed: Bool
-    var login = false
-    @State private var history: ItemDetail.Field?
-
-    var body: some View {
-        Menu {
-            #if os(macOS)
-            if login && !trashed {
-                Button("화면에서 QR 찾기") { model.findCodesOnScreen(for: model.selection) }
-                Divider()
-            }
-            #endif
-            if let field = model.historyField, !trashed {
-                Button("\(field.label) 기록") { history = field }
-                Divider()
-            }
-            if trashed {
-                Button("복원") { model.restore() }
-                Button("영구 삭제", role: .destructive) { model.purge() }
-            } else {
-                Button("복제") { Task { await model.duplicate() } }
-                Button(model.isArchived ? "보관함에서 꺼내기" : "보관") { model.archive(!model.isArchived) }
-                #if os(macOS)
-                Button("파일 첨부…") { Task { await model.chooseFiles() } }
-                #endif
-                Divider()
-                Button("휴지통으로 옮기기", role: .destructive) { model.trash() }
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .accessibilityLabel("더 보기")
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(.icon)
-        .fixedSize()
-        #if os(macOS)
-        .sheet(item: $history) { field in
-            FieldHistorySheet(model: model, field: field) { history = nil }
-        }
-        #endif
     }
 }
 
