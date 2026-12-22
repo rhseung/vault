@@ -66,10 +66,14 @@ pub fn decide(kind: FormKind, submission: &Submission<'_>, saved: &[Saved<'_>]) 
         };
     }
     let accounts: Vec<&Saved<'_>> = saved.iter().filter(|s| !s.draft).collect();
-    // 같은 아이디와 비밀번호가 이미 어딘가 있으면 묻지 않는다.
-    if accounts
-        .iter()
-        .any(|s| s.password == Some(secret) && (username.is_none() || same_user(s.username, username)))
+    // 같은 아이디와 비밀번호가 이미 어딘가 있으면 묻지 않는다. 아이디 없는 변경 폼은 옛 비밀번호로 고칠 계정을
+    // 찾을 수 있으면 다른 계정의 비밀번호와 같아도 그 계정을 고친다.
+    let changing =
+        username.is_none() && old.is_some_and(|old| accounts.iter().any(|s| s.password == Some(old)));
+    if !changing
+        && accounts
+            .iter()
+            .any(|s| s.password == Some(secret) && (username.is_none() || same_user(s.username, username)))
     {
         return SaveOffer::Nothing;
     }
@@ -115,6 +119,20 @@ mod tests {
             password: Some(password),
             ..Submission::default()
         }
+    }
+
+    #[test]
+    fn a_change_without_a_username_follows_the_old_password() {
+        let change = Submission {
+            username: None,
+            password: Some("old-2"),
+            new_password: Some("old-1"),
+            confirm: None,
+        };
+        assert_eq!(
+            decide(FormKind::Change, &change, &SAVED),
+            SaveOffer::UpdatePassword { item: "b".into() }
+        );
     }
 
     #[test]
