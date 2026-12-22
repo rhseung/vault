@@ -60,16 +60,16 @@ export function codeInput(root: ParentNode = document): HTMLInputElement | undef
 }
 
 const SUBMIT = 'button[type="submit"], input[type="submit"], button:not([type])';
-const LOGIN = /^(log ?in|sign ?in|continue|next|submit|로그인|계속|다음|확인)$/i;
+const LOGIN = /^(log ?in|sign ?in|로그인|로그인하기)$/i;
+// 두 화면 로그인의 버튼이지만 재확인이나 결제 폼에도 흔한 라벨. 아이디 칸이 확실한 폼에서만 누른다.
+const GENERIC = /^(continue|next|submit|계속|다음|확인)$/i;
 const REVEAL = /show|hide|reveal|toggle|보기|숨기/i;
-// 하나뿐인 버튼이라도 이런 동작이면 누르지 않는다. 비밀번호 재확인 폼에서 되돌릴 수 없는 일이 일어난다.
-const OTHER =
-  /delete|remove|change|update|sign ?up|register|pay|purchase|buy|삭제|변경|가입|결제|구매|탈퇴|해지/i;
 
-function isLogin(element: HTMLElement): boolean {
+function labelled(element: HTMLElement, pattern: RegExp): boolean {
   const text = element instanceof HTMLInputElement ? element.value : element.textContent;
   return (
-    LOGIN.test((text ?? "").trim()) || LOGIN.test((element.getAttribute("aria-label") ?? "").trim())
+    pattern.test((text ?? "").trim()) ||
+    pattern.test((element.getAttribute("aria-label") ?? "").trim())
   );
 }
 
@@ -82,9 +82,26 @@ function shown(element: HTMLElement): boolean {
   return element.offsetParent !== null && !REVEAL.test(label(element));
 }
 
-// 폼이 없으면 아이디 칸과 비밀번호 칸을 함께 감싼 범위에서 로그인 버튼으로 보이는 것만 누른다.
+// 이름으로 아이디 칸임이 드러난 것만. 비밀번호 앞의 아무 글자 칸(검색창 등)은 치지 않는다.
+function namedUsername(password: HTMLInputElement): HTMLInputElement | undefined {
+  const scope = password.form ?? document;
+  return [
+    ...scope.querySelectorAll<HTMLInputElement>(
+      'input[type="email"], input[type="text"], input[type="tel"], input:not([type])',
+    ),
+  ]
+    .filter(visible)
+    .find(
+      (input) =>
+        input.type === "email" ||
+        /\b(username|email)\b/i.test(input.autocomplete) ||
+        /username|email|login|userid|user_id|account/i.test(`${input.name} ${input.id}`),
+    );
+}
+
+// 폼이 없으면 이름이 드러난 아이디 칸과 비밀번호 칸을 함께 감싼 범위에서 로그인 라벨 버튼만 누른다.
 function looseButton(password: HTMLInputElement): HTMLElement | undefined {
-  const username = usernameInput(password);
+  const username = namedUsername(password);
   if (username === undefined) {
     return undefined;
   }
@@ -97,16 +114,17 @@ function looseButton(password: HTMLInputElement): HTMLElement | undefined {
   }
   return [...scope.querySelectorAll<HTMLElement>('button, input[type="submit"], [role="button"]')]
     .filter((b) => shown(b) && (b as HTMLButtonElement).disabled !== true)
-    .find(isLogin);
+    .find((b) => labelled(b, LOGIN));
 }
 
-// 사이트가 버튼 클릭에 로그인을 걸어 두는 일이 많아 로그인 버튼(라벨이 맞거나 하나뿐인 제출 버튼)을 누른다.
-// 그 버튼이 비활성이면 캡차나 검증을 기다리는 것이라 건드리지 않고, 버튼이 아예 없을 때는 비밀번호가 URL에 실리지 않는 POST 폼만 제출한다.
-// 프레임워크가 넣은 값을 상태에 반영할 틈을 준다.
+// 사이트가 버튼 클릭에 로그인을 걸어 두는 일이 많아 로그인 라벨 버튼을 누른다. 하나뿐인 버튼이라도 라벨이 맞아야 한다
+// (가입, 해지 폼도 칸 둘에 버튼 하나다). 그 버튼이 비활성이면 캡차나 검증을 기다리는 것이라 건드리지 않고,
+// 버튼이 아예 없을 때는 비밀번호가 URL에 실리지 않는 POST 폼만 제출한다. 프레임워크가 넣은 값을 상태에 반영할 틈을 준다.
 // 아이디 칸이 없고 앞 화면에서 받은 아이디도 없으면 로그인 폼이 아니라 재확인 폼일 수 있어 제출하지 않는다.
 export function submitAfterFill(password: HTMLInputElement, rememberedUser: boolean) {
   window.setTimeout(() => {
     const form = password.form;
+    const named = namedUsername(password) !== undefined;
     if (usernameInput(password) === undefined && !rememberedUser) {
       return;
     }
@@ -115,15 +133,14 @@ export function submitAfterFill(password: HTMLInputElement, rememberedUser: bool
       return;
     }
     const buttons = [...form.querySelectorAll<HTMLElement>(SUBMIT)].filter(shown);
-    const first = buttons[0];
-    const only =
-      buttons.length === 1 && first !== undefined && !OTHER.test(label(first)) ? first : undefined;
-    const chosen = buttons.find(isLogin) ?? only;
+    const chosen =
+      buttons.find((b) => labelled(b, LOGIN)) ??
+      (named || rememberedUser ? buttons.find((b) => labelled(b, GENERIC)) : undefined);
     if (chosen !== undefined) {
       if ((chosen as HTMLButtonElement).disabled !== true) {
         chosen.click();
       }
-    } else if (buttons.length === 0 && form.method === "post") {
+    } else if (buttons.length === 0 && form.method === "post" && named) {
       form.requestSubmit();
     }
   }, 150);
