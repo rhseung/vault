@@ -112,14 +112,14 @@ func seededModel(copied: @escaping @MainActor (String, Bool) -> Void = { _, _ in
     #expect(model.categoryCounts[.login] == 3)
     #expect(model.favoriteCount == 2)
     #expect(model.twoFactorCount == 1)
-    #expect(model.atRiskCount == 2)
+    #expect(model.atRiskCount == 3)
     model.filter = .favorites
     #expect(model.items.map(\.title) == ["GitHub", "카카오"])
     model.filter = .twoFactor
     #expect(model.items.map(\.title) == ["GitHub"])
     model.filter = .atRisk
-    #expect(model.items.map(\.title) == ["AWS", "Supabase"])
-    #expect(model.health.findings.map(\.issue.problem) == [.weak, .twoFactor])
+    #expect(model.items.map(\.title) == ["AWS", "GitHub", "Supabase"])
+    #expect(model.health.findings.map(\.issue.problem) == [.weak, .twoFactor, .passkey])
     #expect(model.health.count(.twoFactor) == 1)
     model.filter = .category(.wifi)
     #expect(model.items.map(\.title) == ["GIST-5G"])
@@ -178,6 +178,7 @@ final class Copies {
     _ = try engine.run("item.create", input: Create(type: "login", title: "Old", fields: ["password": "same-long-password"]))
     let breaches = BreachRanges { request in
         let prefix = request.url?.lastPathComponent ?? ""
+        guard request.url?.host == "api.pwnedpasswords.com" else { return Data("[]".utf8) }
         await asked.add(prefix)
         // SHA-1("same-long-password")의 뒷부분.
         return Data("\(Asked.suffix(of: "same-long-password", prefix: prefix)):9\r\n".utf8)
@@ -276,6 +277,21 @@ actor Asked {
     model.saveEditing()
     #expect(model.detail?.sections.isEmpty == true)
     #expect(model.detail?.fields.contains { $0.label == "담당자" } == false)
+}
+
+@Test func generatesPasswordsOfTheChosenLengthAndStyle() throws {
+    var options = PasswordGeneratorOptions()
+    options.length = 32
+    let strong = try #require(options.generate())
+    #expect(strong.count == 32)
+    #expect(strong.contains { !$0.isLetter && !$0.isNumber })
+    options.style = .alphanumeric
+    options.length = 12
+    let plain = try #require(options.generate())
+    #expect(plain.count == 12)
+    #expect(plain.allSatisfy { $0.isLetter || $0.isNumber })
+    options.style = .words
+    #expect(options.generate()?.isEmpty == false)
 }
 
 @Test @MainActor func trashesAndRestores() throws {

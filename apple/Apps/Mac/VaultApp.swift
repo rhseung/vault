@@ -25,6 +25,7 @@ struct VaultApp: App {
         .commands {
             VaultCopyCommands()
             ItemCommands(model: services.model)
+            ScreenCodeCommands(model: services.model)
             LockCommands(lock: services.session.lock)
             ActivityCommands()
             UpdateCommands(updater: services.updater)

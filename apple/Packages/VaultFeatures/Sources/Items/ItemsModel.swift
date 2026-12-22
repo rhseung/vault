@@ -44,6 +44,7 @@ public final class ItemsModel {
     private(set) var revealed: [String: String] = [:]
     var draft: ItemDraft?
     var breachRanges: [String: String] = [:]
+    var siteBreaches: [SiteBreach] = []
     var summaries: [String: ItemSummary] = [:]
 
     var engine: VaultEngine
