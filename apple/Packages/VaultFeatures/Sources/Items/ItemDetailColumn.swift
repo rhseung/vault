@@ -11,12 +11,7 @@ struct ItemDetailColumn: View {
             toolbar
                 .padding(.horizontal, Tokens.Space.rowLeading)
                 .frame(height: Tokens.Space.toolbar)
-            if staticRendering {
-                content
-                Spacer(minLength: 0)
-            } else {
-                ScrollView { content }
-            }
+            PaneScroll(scrolls: !staticRendering) { content }
         }
     }
 
@@ -94,6 +89,7 @@ struct ItemDetailView: View {
                     Text(detail.title.isEmpty ? "제목 없음" : detail.title)
                         .tokenFont(Tokens.Fonts.itemTitle)
                         .foregroundStyle(.token(Tokens.Colors.text))
+                        .lineLimit(2)
                     if let website = detail.website {
                         Text(website)
                             .tokenFont(Tokens.Fonts.secondary)
@@ -120,7 +116,7 @@ struct ItemDetailView: View {
                 WiFiPanel(model: model, staticRendering: staticRendering)
             }
             if !detail.tags.isEmpty {
-                HStack(spacing: Tokens.Space.groupGap) {
+                FlowRow {
                     ForEach(detail.tags, id: \.self) { Tag($0) }
                 }
             }
@@ -155,6 +151,9 @@ struct DetailFieldRow: View {
     let field: ItemDetail.Field
     var staticRendering = false
 
+    // 한 줄로 줄이면 뜻이 사라지는 값. 나머지는 가운데를 줄여 행 높이를 지킨다.
+    private static let wrapping: Set<String> = ["multiline", "address"]
+
     var body: some View {
         switch field.kind {
         case "totp":
@@ -182,7 +181,7 @@ struct DetailFieldRow: View {
                     toggle: { model.toggleReveal(field) }
                 )
             } else {
-                CopyFieldRow(field.label, value: field.text) { model.copy(field) }
+                CopyFieldRow(field.label, value: field.shown, multiline: Self.wrapping.contains(field.kind)) { model.copy(field) }
             }
         }
     }
@@ -342,5 +341,3 @@ struct CopyingRow<Value: View, Actions: View>: View {
         }
     }
 }
-
-// 숨긴 값은 보기를 누를 때만 코어에서 꺼낸다. CopyFieldRow는 값을 미리 받아야 해서 따로 둔다.

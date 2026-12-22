@@ -129,7 +129,7 @@ struct SiteRulesList: View {
 
     var body: some View {
         let hosts = Dictionary(grouping: rules, by: \.host).sorted { $0.key < $1.key }
-        ScrollView {
+        PaneScroll {
             VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
                 FieldGroup {
                     FieldRow("로그인을 채운 뒤", text: "로그인 버튼 누르기") {

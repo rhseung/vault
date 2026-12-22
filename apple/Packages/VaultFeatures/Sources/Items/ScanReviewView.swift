@@ -51,14 +51,15 @@ struct ScanReviewView: View {
 
     // ImageRenderer는 UIKit 입력란을 그리지 못해 스냅숏에서는 글자로 그린다.
     @ViewBuilder
-    private func input(_ placeholder: String, text: Binding<String>) -> some View {
+    private func input(_ label: String, text: Binding<String>) -> some View {
         if staticRendering {
-            Text(text.wrappedValue.isEmpty ? placeholder : text.wrappedValue)
-                .foregroundStyle(.token(text.wrappedValue.isEmpty ? Tokens.Colors.textTertiary : Tokens.Colors.text))
+            Text(text.wrappedValue.isEmpty ? " " : text.wrappedValue)
+                .foregroundStyle(.token(Tokens.Colors.text))
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            TextField(placeholder, text: text)
+            TextField("", text: text)
                 .textFieldStyle(.plain)
+                .accessibilityLabel(label)
         }
     }
 }

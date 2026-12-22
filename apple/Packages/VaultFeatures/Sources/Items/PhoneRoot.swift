@@ -169,14 +169,14 @@ struct PadSplitView: View {
 
     var body: some View {
         NavigationSplitView {
-            ScrollView {
+            PaneScroll {
                 PadSidebar(model: model, open: { sheet = $0 }, lock: { session.lockNow() })
             }
             .background(.token(Tokens.Colors.background))
             .navigationSplitViewColumnWidth(Tokens.Size.sidebar)
             .toolbar(removing: .sidebarToggle)
         } content: {
-            ScrollView {
+            PaneScroll {
                 PadItemList(model: model)
             }
             .background(.token(Tokens.Colors.background))

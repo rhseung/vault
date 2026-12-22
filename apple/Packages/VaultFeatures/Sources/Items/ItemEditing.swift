@@ -54,7 +54,11 @@ extension ItemsModel {
     }
 
     func cancelEditing() {
-        draft = nil
+        if draft?.isNew == true {
+            discardNewItem()
+        } else {
+            draft = nil
+        }
     }
 
     func addField(_ kind: NewFieldKind = .text, section: String? = nil) {

@@ -81,6 +81,11 @@ struct DevicesList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.sectionGap) {
             FieldGroup {
+                if devices.isEmpty {
+                    FieldRow("기기") {
+                        Text("없음").foregroundStyle(.token(Tokens.Colors.textSecondary))
+                    }
+                }
                 ForEach(devices) { device in
                     FieldRow(device.name, text: lastSeen(device)) {
                         if !device.current {

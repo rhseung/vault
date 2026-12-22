@@ -1,4 +1,5 @@
 import { callApproved, call } from "../../platform/native";
+import { readSettings } from "../../platform/settings";
 import { defineFeature } from "../feature";
 
 import {
@@ -89,6 +90,9 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
       return "ok" in reply;
     }
     case "offer": {
+      if (!(await readSettings()).saveOffer) {
+        return false;
+      }
       // 이미 저장된 값인지는 맥 앱이 맞춰 보고, 물어볼 것만 다음 페이지로 넘긴다.
       const password = request.newPassword ?? request.password;
       const reply = await call("autofill.save-offer", {
@@ -280,8 +284,9 @@ const ask = (request: LoginRequest) => browser.runtime.sendMessage({ kind: LOGIN
 const seen = new WeakSet<HTMLInputElement>();
 
 async function scan() {
+  const settings = await readSettings();
   const code = codeInput();
-  if (code !== undefined && !seen.has(code)) {
+  if (settings.codePanel && code !== undefined && !seen.has(code)) {
     seen.add(code);
     const last = (await ask({ action: "last" })) as LastFilled | undefined;
     if (last !== undefined) {
@@ -304,7 +309,7 @@ async function scan() {
   const usable = accounts?.accounts.filter((a) => a.password) ?? [];
   const same = usable.filter((a) => remembered !== undefined && a.user === remembered);
   const shown = same.length > 0 ? same : usable;
-  if (shown.length > 0) {
+  if (settings.accountPanel && shown.length > 0) {
     show.accounts(accounts?.host ?? window.location.hostname, shown, (item) => fillLogin(item));
   }
 }

@@ -140,6 +140,7 @@ pub fn describe(op: &str, input: &Value) -> Option<Map<String, Value>> {
         | "daemon.remote-records"
         | "daemon.helper"
         | "daemon.helper.report"
+        | "daemon.shortcuts"
         | "daemon.agents"
         | "daemon.password" => return None,
         "daemon.use" | "daemon.proxy.start" => {

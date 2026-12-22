@@ -13,19 +13,13 @@ public struct ActivityView: View {
     }
 
     public var body: some View {
-        Group {
-            if staticRendering {
-                content
-            } else {
-                ScrollView { content }
+        PaneScroll(scrolls: !staticRendering) { content }
+            .frame(minWidth: 420, minHeight: 360, alignment: .top)
+            .background(.token(Tokens.Colors.background))
+            .task {
+                guard !staticRendering else { return }
+                model.refresh()
             }
-        }
-        .frame(minWidth: 420, minHeight: 360, alignment: .top)
-        .background(.token(Tokens.Colors.background))
-        .task {
-            guard !staticRendering else { return }
-            model.refresh()
-        }
     }
 
     private var content: some View {
@@ -40,6 +34,13 @@ public struct ActivityView: View {
                             Button("끊기") { model.revoke(grant) }
                                 .buttonStyle(.capsule(.destructive))
                         }
+                    }
+                }
+            }
+            if model.grants.isEmpty && model.days.isEmpty {
+                FieldGroup {
+                    FieldRow("활동 기록") {
+                        Text("없음").foregroundStyle(.token(Tokens.Colors.textSecondary))
                     }
                 }
             }

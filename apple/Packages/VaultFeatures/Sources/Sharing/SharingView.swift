@@ -33,41 +33,35 @@ public struct SharingView: View {
     private var vaults: [SharedVaults.Vault] { model?.vaults ?? preview }
 
     public var body: some View {
-        Group {
-            if staticRendering {
-                content
-            } else {
-                ScrollView { content }
+        PaneScroll(scrolls: !staticRendering) { content }
+            .frame(minWidth: 460, minHeight: 420, alignment: .top)
+            .background(.token(Tokens.Colors.background))
+            .task {
+                guard let model else { return }
+                await model.discover()
             }
-        }
-        .frame(minWidth: 460, minHeight: 420, alignment: .top)
-        .background(.token(Tokens.Colors.background))
-        .task {
-            guard let model else { return }
-            await model.discover()
-        }
-        .alert("새 공유 금고", isPresented: $creating) {
-            TextField("이름", text: $newName)
-            Button("취소", role: .cancel) { newName = "" }
-            Button("만들기") { create() }
-        }
-        .sheet(item: $checking) { check in
-            SafetyNumberSheet(number: check.number, confirm: check.confirmTitle) {
-                checking = nil
-                confirm(check)
-            } cancel: {
-                checking = nil
+            .alert("새 공유 금고", isPresented: $creating) {
+                TextField("이름", text: $newName)
+                Button("취소", role: .cancel) { newName = "" }
+                Button("만들기") { create() }
             }
-        }
-        .confirmationDialog(
-            removing.map { "\($0.member.fingerprint) 내보내기" } ?? "",
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
-        ) {
-            Button("내보내고 금고 키 바꾸기", role: .destructive) {
-                if let removing { remove(removing) }
-                removing = nil
+            .sheet(item: $checking) { check in
+                SafetyNumberSheet(number: check.number, confirm: check.confirmTitle) {
+                    checking = nil
+                    confirm(check)
+                } cancel: {
+                    checking = nil
+                }
             }
-        }
+            .confirmationDialog(
+                removing.map { "\($0.member.fingerprint) 내보내기" } ?? "",
+                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
+            ) {
+                Button("내보내고 금고 키 바꾸기", role: .destructive) {
+                    if let removing { remove(removing) }
+                    removing = nil
+                }
+            }
     }
 
     private var content: some View {
