@@ -108,7 +108,7 @@ public struct SharingView: View {
                     Text("\(invite.name) 초대 링크 보내기")
                 }
                 .buttonStyle(.capsule(.primary))
-            }            }
+            }
             if let model {
                 EmergencyView(model: model.emergency)
             }
