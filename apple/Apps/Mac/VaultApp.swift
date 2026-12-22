@@ -147,7 +147,8 @@ final class AppServices {
     private static func resume(_ sync: VaultSync?, items: ItemsModel, shared: SharedVaults?) async {
         await sync?.loadCache()
         items.sweepTrash(syncing: sync)
-        await shared?.discover()
+        // 잠금 해제는 여기서 끝나야 잠금 화면이 걷힌다. 공유 금고 동기화는 기다리지 않는다.
+        Task { await shared?.discover() }
     }
 
     func rotateVaultKey() async throws {

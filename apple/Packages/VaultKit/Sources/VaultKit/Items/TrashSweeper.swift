@@ -13,6 +13,8 @@ public enum TrashSweeper {
     // 잠긴 동안 받은 레코드는 코어가 거절하고 캐시에만 남으므로, 받은 뒤 캐시를 코어에 다시 넣고 나서 비운다.
     @discardableResult
     public static func sweep(_ engine: VaultEngine, after sync: VaultSync) async -> Bool {
+        // 엔진이 아직 시작되지 않았으면 syncNow가 아무것도 받지 않고 성공한다.
+        await sync.start()
         guard (try? await sync.syncNow()) != nil else { return false }
         await sync.loadCache()
         guard engine.isUnlocked else { return false }

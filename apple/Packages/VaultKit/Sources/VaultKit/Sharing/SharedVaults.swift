@@ -109,12 +109,16 @@ public final class SharedVaults {
             where zone.zoneID.zoneName.hasPrefix(CloudKitSchema.zonePrefix) {
                 try attach(zone.zoneID, scope: .sharedWithMe(owner: zone.zoneID.ownerName))
             }
+            for sync in syncs.values {
+                try? await sync.syncNow()
+            }
+            try await announceMyself()
+            try await acceptKnownSenders()
+            // 새 금고 키를 받은 뒤에 비운다. 그전에는 열지 못한 레코드가 남아 있을 수 있다.
             for (vault, sync) in syncs {
                 guard let engine = engines[vault] else { continue }
                 await TrashSweeper.sweep(engine, after: sync)
             }
-            try await announceMyself()
-            try await acceptKnownSenders()
             await refresh()
             await emergency.refresh()
             failure = nil
