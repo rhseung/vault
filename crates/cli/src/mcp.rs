@@ -35,6 +35,18 @@ fn agent_tools(get_secret: bool) -> Vec<Value> {
             },
         }),
         json!({
+            "name": "login",
+            "description": "Sign the browser you drive over Chrome DevTools in to the site it shows, after the person approves in Vault. Vault types the username, password and one-time code itself; you get back which fields were filled, never the values.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "site": { "type": "string", "description": "Host of the tab to sign in, when several are open" },
+                    "item": { "type": "string", "description": "Item title or ID, when the site has several logins" },
+                    "cdp": { "type": "string", "description": "Chrome DevTools address, default http://127.0.0.1:9222" },
+                },
+            },
+        }),
+        json!({
             "name": "request_secret",
             "description": "Ask the person to add a missing secret. They type it into Vault; you only learn that it was saved.",
             "inputSchema": {

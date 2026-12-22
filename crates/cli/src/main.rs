@@ -10,6 +10,7 @@ mod export;
 mod generate;
 mod grant;
 mod import;
+mod login;
 mod mcp;
 mod output;
 mod project;
@@ -85,6 +86,7 @@ fn main() -> ExitCode {
         Some(("grant", sub)) => grant::command(sub).unwrap_or_else(refs::Failure::exit),
         Some(("proxy", sub)) => proxy_command(sub),
         Some(("ssh", sub)) => ssh_command(sub),
+        Some(("login", sub)) => login_command(sub),
         Some(("status", _)) => session::status(),
         Some(("lock", _)) => session::lock(),
         Some(("unlock", sub)) => session::unlock(Duration::from_secs(
@@ -165,6 +167,21 @@ fn ssh_command(matches: &clap::ArgMatches) -> ExitCode {
         _ => return output::fail("usage", "unknown ssh command", 2),
     }
     .unwrap_or_else(refs::Failure::exit)
+}
+
+fn login_command(matches: &clap::ArgMatches) -> ExitCode {
+    let Ok(mut socket) = Socket::from_env() else {
+        return refs::Failure::Daemon.exit();
+    };
+    let options = login::Options {
+        cdp: arg(matches, "cdp"),
+        site: matches.get_one::<String>("site").map(String::as_str),
+        item: matches.get_one::<String>("item").map(String::as_str),
+    };
+    match login::login(&mut socket, &client::caller(), &options) {
+        Ok(out) => output::print(&out),
+        Err(message) => output::fail("login", &message, 1),
+    }
 }
 
 fn arg<'a>(matches: &'a clap::ArgMatches, name: &str) -> &'a str {

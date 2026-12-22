@@ -898,3 +898,73 @@ fn the_app_sees_which_agents_called_lately() {
     assert_eq!(seen["agents"][0]["last_op"], "daemon.agents");
     assert_eq!(seen["agents"].as_array().map(Vec::len), Some(1));
 }
+
+#[test]
+fn sign_in_values_go_only_to_the_process_holding_the_claim() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test");
+    seeded(&mut daemon, &fixture);
+    let claim = "c".repeat(48);
+    let short = daemon.handle(
+        as_agent(
+            "daemon.login",
+            json!({ "url": "https://github.com/login", "claim": "short" }),
+        ),
+        3,
+        [0; 16],
+    );
+    assert!(matches!(
+        short,
+        Response::Error {
+            code: ErrorCode::Input,
+            ..
+        }
+    ));
+
+    let asked = daemon.handle(
+        as_agent(
+            "daemon.login",
+            json!({ "url": "https://github.com/login", "claim": claim }),
+        ),
+        3,
+        [9; 16],
+    );
+    let id = approval_id(&asked);
+    let listed = ok(daemon.handle(request("daemon.requests", json!({})), 3, [0; 16]));
+    assert_eq!(listed["requests"][0]["site"], "github.com");
+    assert!(!listed.to_string().contains(&claim));
+
+    ok(daemon.handle(
+        request("daemon.decide", json!({ "id": id, "approve": true })),
+        4,
+        [2; 16],
+    ));
+    let guessed = ok(daemon.handle(as_agent("daemon.approval", json!({ "id": id })), 5, [0; 16]));
+    assert_eq!(guessed["status"], "approved");
+    assert!(guessed.get("result").is_none());
+
+    let taken = ok(daemon.handle(
+        as_agent("daemon.approval", json!({ "id": id, "claim": claim })),
+        5,
+        [0; 16],
+    ));
+    assert_eq!(taken["result"]["user"], "octo");
+    assert_eq!(taken["result"]["password"], "fake-pass-1");
+    let again = ok(daemon.handle(
+        as_agent("daemon.approval", json!({ "id": id, "claim": claim })),
+        5,
+        [0; 16],
+    ));
+    assert!(again.get("result").is_none());
+
+    let elsewhere = daemon.handle(
+        as_agent(
+            "daemon.login",
+            json!({ "url": "https://evil.example", "claim": claim }),
+        ),
+        6,
+        [3; 16],
+    );
+    assert!(matches!(elsewhere, Response::Error { .. }));
+    Ok(())
+}
