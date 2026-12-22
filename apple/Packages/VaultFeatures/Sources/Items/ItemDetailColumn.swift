@@ -204,7 +204,7 @@ struct OneTimeCodeRow: View {
     }
 
     private func row(_ code: OneTimeCode?) -> some View {
-        CopyingRow(label: label, copy: { model.copyOneTimeCode(then: $0) }) {
+        CopyingRow(label: label, copy: copyCode) {
             Text(code.map { OneTimeCodeFormat.grouped($0.code) } ?? "")
                 .tokenFont(Tokens.Fonts.number)
         } actions: {
@@ -220,6 +220,10 @@ struct OneTimeCodeRow: View {
             }
         }
     }
+
+    private func copyCode(then done: @escaping @MainActor () -> Void) {
+        model.copyOneTimeCode(then: done)
+    }
 }
 
 struct WebsiteRow: View {
@@ -227,14 +231,13 @@ struct WebsiteRow: View {
     let value: String
     let copy: @MainActor () -> Void
 
+    private func copyThen(_ done: @escaping @MainActor () -> Void) {
+        copy()
+        done()
+    }
+
     var body: some View {
-        CopyingRow(
-            label: label,
-            copy: { done in
-                copy()
-                done()
-            }
-        ) {
+        CopyingRow(label: label, copy: copyThen) {
             Text(host)
                 .foregroundStyle(.token(Tokens.Colors.accentText))
         } actions: {
