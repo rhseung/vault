@@ -21,6 +21,7 @@ struct VaultApp: App {
         .commands {
             VaultCopyCommands()
             ActivityCommands()
+            UpdateCommands(updater: services.updater)
         }
 
         Window("활동 기록", id: "activity") {
@@ -50,6 +51,7 @@ final class AppServices {
     static let appGroup = Bundle.main.object(forInfoDictionaryKey: "VaultAppGroup") as? String ?? ""
     let model: ItemsModel
     let session: VaultSession
+    let updater: AppUpdater
     let approvals = ApprovalsModel()
     let activity = ActivityModel()
     let developer = DeveloperModel { text in Clipboard.shared.copy(text, concealed: false) }
@@ -90,10 +92,12 @@ final class AppServices {
                 box.startRelay(engine: engine)
             }
         )
+        updater = AppUpdater(lock: session.lock)
         // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
         let watcher = self.approvals
         Task { await watcher.watch() }
         DaemonAgent.register()
+        updater.start()
     }
 }
 

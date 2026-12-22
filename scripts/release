@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# 맥 앱은 서명과 공증을 마친 zip과 appcast로 만들고, iOS 앱은 TestFlight에 올린다.
+# 사용: scripts/release mac|ios [--unsigned]
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+target=${1:?mac 또는 ios}
+unsigned=false
+[ "${2:-}" = --unsigned ] && unsigned=true
+
+build=${BUILD_NUMBER:?빌드 번호}
+out=${RELEASE_DIR:-build/release}/$target
+team=355BQ3ZQBM
+
+case $target in
+  mac) scheme=Vault platform=macOS method=developer-id destination=export ;;
+  ios) scheme=Vault-iOS platform=iOS method=app-store-connect destination=upload ;;
+  *)
+    echo "모르는 대상: $target" >&2
+    exit 2
+    ;;
+esac
+
+rm -rf "$out"
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+archive=$out/Vault.xcarchive
+
+archive_flags=(
+  -project apple/Vault.xcodeproj
+  -scheme "$scheme"
+  -configuration Release
+  -destination "generic/platform=$platform"
+  -archivePath "$archive"
+  -derivedDataPath "$out/derived"
+  "CURRENT_PROJECT_VERSION=$build"
+)
+
+if $unsigned; then
+  xcodebuild archive "${archive_flags[@]}" CODE_SIGNING_ALLOWED=NO -quiet
+  # 앱이 둘 이상 설치되는 아카이브는 내보낼 수 없다. 그때는 ApplicationProperties가 비어 있다.
+  plutil -extract ApplicationProperties xml1 -o - "$archive/Info.plist"
+  exit 0
+fi
+
+api_key=${ASC_KEY_PATH:?App Store Connect API 키 파일}
+auth=(
+  -allowProvisioningUpdates
+  -authenticationKeyPath "$api_key"
+  -authenticationKeyID "${ASC_KEY_ID:?}"
+  -authenticationKeyIssuerID "${ASC_ISSUER_ID:?}"
+)
+if [ "$target" = mac ]; then
+  archive_flags+=(
+    "SPARKLE_PUBLIC_KEY=${SPARKLE_PUBLIC_KEY:?}"
+    "VAULT_HELPER_IDENTITY=Developer ID Application"
+  )
+fi
+xcodebuild archive "${archive_flags[@]}" "${auth[@]}" -quiet
+
+options=$out/ExportOptions.plist
+plutil -create xml1 "$options"
+plutil -insert method -string "$method" "$options"
+plutil -insert destination -string "$destination" "$options"
+plutil -insert teamID -string "$team" "$options"
+plutil -insert signingStyle -string automatic "$options"
+plutil -insert iCloudContainerEnvironment -string Production "$options"
+[ "$target" = ios ] && plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/export" -exportOptionsPlist "$options" "${auth[@]}"
+
+[ "$target" = ios ] && exit 0
+
+app=$out/export/Vault.app
+codesign --verify --deep --strict --verbose=2 "$app"
+
+notary=$out/notary.zip
+ditto -c -k --keepParent "$app" "$notary"
+result=$out/notary.json
+submitted=true
+xcrun notarytool submit "$notary" --wait --timeout 30m --output-format json \
+  --key "$api_key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" >"$result" || submitted=false
+if ! $submitted || [ "$(plutil -extract status raw "$result")" != Accepted ]; then
+  cat "$result"
+  if id=$(plutil -extract id raw "$result"); then
+    xcrun notarytool log "$id" --key "$api_key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID"
+  fi
+  exit 1
+fi
+xcrun stapler staple "$app"
+spctl --assess --type execute --verbose=2 "$app"
+
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+tag=v$version-$build
+name=Vault-$version-$build
+updates=$out/updates
+mkdir -p "$updates"
+ditto -c -k --keepParent "$app" "$updates/$name.zip"
+if [ -n "${RELEASE_NOTES:-}" ]; then cp "$RELEASE_NOTES" "$updates/$name.md"; fi
+
+tools=$out/derived/SourcePackages/artifacts/sparkle/Sparkle/bin
+printf '%s' "${SPARKLE_PRIVATE_KEY:?}" | "$tools/generate_appcast" --ed-key-file - --embed-release-notes \
+  --download-url-prefix "https://github.com/rhseung/vault/releases/download/$tag/" "$updates"
+# 앱에 든 공개 키와 짝이 아닌 키로 서명하면 generate_appcast가 서명을 빼고도 성공한다. 그런 업데이트는 아무도 설치할 수 없다.
+grep -q 'sparkle:edSignature=' "$updates/appcast.xml"
+
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  {
+    echo "tag=$tag"
+    echo "zip=$updates/$name.zip"
+    echo "appcast=$updates/appcast.xml"
+  } >>"$GITHUB_OUTPUT"
+fi

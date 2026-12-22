@@ -1,0 +1,131 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apple/**"
+      - "crates/**"
+      - "extension/**"
+      - "catalog/**"
+      - "Cargo.*"
+      - "rust-toolchain.toml"
+      - "scripts/build-vaultcore"
+      - "scripts/embed-rust-binaries"
+      - "scripts/release"
+      - ".github/workflows/release.yml"
+  # 시크릿 없이 서명 전까지만 해 본다. 배포 구성은 CI의 디버그 빌드가 지나가지 않는다.
+  pull_request:
+    paths:
+      - "apple/project.yml"
+      - "scripts/build-vaultcore"
+      - "scripts/embed-rust-binaries"
+      - "scripts/release"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+# 배포 중에 또 머지되면 기다리는 것은 하나만 남는다. 중간 커밋은 다음 빌드에 함께 들어간다.
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: release ${{ matrix.target }}
+    if: github.event_name == 'pull_request' || (vars.RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main')
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [mac, ios]
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: ${{ github.event_name != 'pull_request' && 'release' || '' }}
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      # 다시 돌려도 번호가 커져야 App Store Connect와 Sparkle이 새 빌드로 받는다.
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+      RELEASE_DIR: ${{ github.workspace }}/build/release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: scripts/build-vaultcore
+      - if: matrix.target == 'mac'
+        uses: pnpm/action-setup@v6.1.1
+      - if: matrix.target == 'mac'
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - if: matrix.target == 'mac'
+        run: pnpm install --frozen-lockfile && pnpm --dir extension run build:safari
+      - run: brew install xcodegen && xcodegen generate --spec apple/project.yml
+
+      - name: build without signing
+        if: github.event_name == 'pull_request'
+        run: scripts/release ${{ matrix.target }} --unsigned
+
+      - name: install signing keys
+        if: github.event_name != 'pull_request'
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          CERTIFICATES_P12: ${{ secrets.CERTIFICATES_P12 }}
+          CERTIFICATES_PASSWORD: ${{ secrets.CERTIFICATES_PASSWORD }}
+        run: |
+          umask 077
+          printf '%s' "$ASC_KEY" > "$RUNNER_TEMP/asc.p8"
+          printf '%s' "$CERTIFICATES_P12" | base64 -d > "$RUNNER_TEMP/certificates.p12"
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificates.p12" -k "$keychain" -P "$CERTIFICATES_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificates.p12"
+
+      - name: collect patch notes
+        if: github.event_name != 'pull_request' && matrix.target == 'mac'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null) || previous=
+          scripts/release-notes "$previous" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+
+      - name: build, sign and deliver
+        id: release
+        if: github.event_name != 'pull_request'
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/asc.p8
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          SPARKLE_PRIVATE_KEY: ${{ matrix.target == 'mac' && secrets.SPARKLE_PRIVATE_KEY || '' }}
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          RELEASE_NOTES: ${{ runner.temp }}/notes.md
+        run: scripts/release ${{ matrix.target }}
+
+      # 파일을 다 올린 뒤에 공개해야 앱이 appcast 없는 최신 릴리스를 읽지 않는다.
+      - name: publish GitHub release
+        if: github.event_name != 'pull_request' && matrix.target == 'mac'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          ZIP: ${{ steps.release.outputs.zip }}
+          APPCAST: ${{ steps.release.outputs.appcast }}
+        run: |
+          gh release create "$TAG" "$ZIP" "$APPCAST" --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --draft=false --latest
+
+      - name: remove signing keys
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          rm -f "$RUNNER_TEMP/asc.p8" "$RUNNER_TEMP/certificates.p12"
+          security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true

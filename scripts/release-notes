@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# 두 커밋 사이에 머지된 PR의 '## 패치 노트' 항목을 모은다. 시작이 비어 있으면 끝 커밋의 PR만 본다.
+# 사용: scripts/release-notes <시작 태그 또는 빈 값> <끝 커밋>
+set -euo pipefail
+
+from=${1-}
+to=${2:?끝 커밋}
+repo=${GITHUB_REPOSITORY:-rhseung/vault}
+
+if [ -n "$from" ]; then
+  titles=$(gh api "repos/$repo/compare/$from...$to?per_page=100" --jq '.commits[].commit.message | split("\n")[0]')
+else
+  titles=$(gh api "repos/$repo/commits/$to" --jq '.commit.message | split("\n")[0]')
+fi
+
+while IFS= read -r title; do
+  [[ $title =~ \(#([0-9]+)\)$ ]] || continue
+  gh api "repos/$repo/pulls/${BASH_REMATCH[1]}" --jq '.body // ""' | tr -d '\r' | awk '
+    /^##?[[:space:]]/ { inside = ($0 ~ /^##[[:space:]]+패치 노트[[:space:]]*$/); next }
+    inside && /^[[:space:]]*[-*][[:space:]]*(feat|fix|change)[[:space:]]*:[[:space:]]*[^[:space:]]/ {
+      sub(/^[[:space:]]*[-*][[:space:]]*(feat|fix|change)[[:space:]]*:[[:space:]]*/, "")
+      print "- " $0
+    }'
+done <<<"$titles"

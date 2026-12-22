@@ -17,8 +17,16 @@ public actor VaultSync: CKSyncEngineDelegate {
     private var engine: CKSyncEngine?
     // 기기 레코드는 작아서 캐시에 두지 않는다. 덮어쓸 때 변경 태그가 맞도록 받은 레코드만 들고 있는다.
     private var deviceRecords: [String: CKRecord] = [:]
+    private var resendsAll: Bool
 
-    public init(engine: VaultEngine, cache: RecordCache, queue: PendingQueue?, container: CKContainer) throws {
+    public init(
+        engine: VaultEngine,
+        cache: RecordCache,
+        queue: PendingQueue?,
+        container: CKContainer,
+        environment: String = CloudKitSchema.environment
+    ) throws {
+        resendsAll = try cache.adopt(environment: environment)
         handle = CoreHandle(core: engine.core)
         self.cache = cache
         self.queue = queue
@@ -43,6 +51,11 @@ public actor VaultSync: CKSyncEngineDelegate {
         for id in cache.ids() {
             guard let entry = cache.entry(id) else { continue }
             apply(entry.sealed(id: id), recordID: recordID(id))
+        }
+        // 코어에 없는 항목은 봉인하지 못해 보낼 목록에서 빠진다. 그래서 사본을 다 넣은 뒤에 올린다.
+        if resendsAll {
+            engine?.state.add(pendingRecordZoneChanges: cache.ids().map { .saveRecord(recordID($0)) })
+            resendsAll = false
         }
         drainQueue()
     }

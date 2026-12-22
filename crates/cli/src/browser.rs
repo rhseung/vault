@@ -165,9 +165,21 @@ fn home() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from)
 }
 
+// 앱 번들에서는 CLI가 Contents/Helpers에, 호스트가 Contents/MacOS에 있다.
+fn host_beside(exe: &Path) -> PathBuf {
+    let sibling = exe.with_file_name("vault-native-host");
+    let bundled = exe
+        .parent()
+        .and_then(Path::parent)
+        .map(|contents| contents.join("MacOS/vault-native-host"));
+    match bundled {
+        Some(bundled) if !sibling.is_file() && bundled.is_file() => bundled,
+        _ => sibling,
+    }
+}
+
 fn default_host() -> io::Result<PathBuf> {
-    let exe = std::env::current_exe()?;
-    Ok(exe.with_file_name("vault-native-host"))
+    Ok(host_beside(&std::env::current_exe()?.canonicalize()?))
 }
 
 fn chosen<'a>(names: &[&str], home: &Path) -> Result<Vec<&'a Browser>, String> {
@@ -299,6 +311,20 @@ mod tests {
             .map(|nibble| char::from(b'a' + nibble))
             .collect();
         assert_eq!(id, identity().chrome_id);
+    }
+
+    #[test]
+    fn finds_the_host_from_the_bundled_cli() -> io::Result<()> {
+        let contents = std::env::temp_dir().join(format!("vault-bundle-{}", std::process::id()));
+        for folder in ["MacOS", "Helpers"] {
+            fs::create_dir_all(contents.join(folder))?;
+        }
+        let host = contents.join("MacOS/vault-native-host");
+        fs::write(&host, "")?;
+        let found = host_beside(&contents.join("Helpers/vault"));
+        fs::remove_dir_all(&contents)?;
+        assert_eq!(found, host);
+        Ok(())
     }
 
     #[test]

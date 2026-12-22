@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# 배포에 필요한 키를 GitHub 시크릿에 넣고 자동 배포를 켠다. 맥에서 한 번만 돌린다. 준비물은 docs/release.md.
+# 사용: scripts/setup-release <AuthKey_XXXX.p8> <Issuer ID> <인증서.p12>
+set -euo pipefail
+
+if [ $# -ne 3 ]; then
+  echo "사용: scripts/setup-release <AuthKey_XXXX.p8> <Issuer ID> <인증서.p12>" >&2
+  exit 2
+fi
+api_key=$1
+issuer=$2
+certificates=$3
+repo=rhseung/vault
+environment=release
+team=355BQ3ZQBM
+
+key_id=$(basename "$api_key" .p8)
+key_id=${key_id#AuthKey_}
+schema=$(cd "$(dirname "$0")/.." && pwd)/apple/CloudKit/schema.ckdb
+sparkle=$(cd "$(dirname "$0")/.." && pwd)/apple/Tools/SparkleKey.swift
+
+gh api "repos/$repo" --jq '.permissions.admin' | grep -qx true || {
+  echo "gh가 $repo 관리자 계정으로 로그인돼 있어야 합니다. gh auth login" >&2
+  exit 1
+}
+
+echo "App Store Connect API 키 확인"
+xcrun notarytool history --key "$api_key" --key-id "$key_id" --issuer "$issuer" >/dev/null
+
+echo "인증서 확인"
+read -rsp ".p12 암호: " password
+echo
+work=$(mktemp -d)
+keychain=$work/check.keychain-db
+trap 'security delete-keychain "$keychain" 2>/dev/null || true; rm -rf "$work"' EXIT
+security create-keychain -p check "$keychain"
+security import "$certificates" -k "$keychain" -P "$password" -T /usr/bin/codesign >/dev/null
+identities=$(security find-identity -p codesigning "$keychain")
+for kind in "Developer ID Application" "Apple Development"; do
+  if ! grep -q "$kind" <<<"$identities"; then
+    echo ".p12에 '$kind' 인증서와 개인 키가 없습니다." >&2
+    exit 1
+  fi
+done
+
+echo "CloudKit 스키마를 개발 환경에 올리기"
+if ! xcrun cktool get-teams >/dev/null 2>&1; then xcrun cktool save-token --type management; fi
+xcrun cktool import-schema --team-id "$team" --container-id iCloud.me.rhseung.vault \
+  --environment development --validate --file "$schema"
+
+echo "GitHub 시크릿 넣기"
+# main에서 도는 작업만 시크릿을 읽게 한다.
+gh api -X PUT "repos/$repo/environments/$environment" --input - >/dev/null <<'JSON'
+{ "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
+JSON
+if ! gh api "repos/$repo/environments/$environment/deployment-branch-policies" --jq '.branch_policies[].name' | grep -qx main; then
+  gh api -X POST "repos/$repo/environments/$environment/deployment-branch-policies" -f name=main >/dev/null
+fi
+secret() { gh secret set "$1" --repo "$repo" --env "$environment"; }
+secret ASC_KEY <"$api_key"
+printf '%s' "$key_id" | secret ASC_KEY_ID
+printf '%s' "$issuer" | secret ASC_ISSUER_ID
+base64 -i "$certificates" | secret CERTIFICATES_P12
+printf '%s' "$password" | secret CERTIFICATES_PASSWORD
+swift "$sparkle" private | secret SPARKLE_PRIVATE_KEY
+gh variable set SPARKLE_PUBLIC_KEY --repo "$repo" --env "$environment" --body "$(swift "$sparkle" public)"
+gh variable set RELEASE_ENABLED --repo "$repo" --body true
+
+echo "끝났습니다. CloudKit 콘솔에서 Deploy Schema Changes를 누른 뒤 첫 배포를 시작하세요."
+echo "gh workflow run release.yml --repo $repo"

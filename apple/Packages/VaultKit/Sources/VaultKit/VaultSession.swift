@@ -87,6 +87,19 @@ public final class VaultSession {
         needsAccount = false
         await onUnlock(engine)
         lock.unlocked()
+        Task { await publishMissingBundle() }
+    }
+
+    // CloudKit 환경이 바뀌면 그쪽에는 KeyBundle이 없다. 올려 두지 않으면 다른 기기가 이 금고를 찾지 못하고 새로 만든다.
+    private func publishMissingBundle() async {
+        guard let cloud else { return }
+        do {
+            guard let bundle = try bundles.load(), try await cloud.fetch() == nil else { return }
+            try await cloud.save(bundle)
+            log.info("published key bundle to an empty CloudKit environment")
+        } catch {
+            log.error("key bundle publish failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     // 이미 KeyBundle이 있으면(다른 기기에서 만든 금고) 새로 만들지 않고 그것으로 연다.
