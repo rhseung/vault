@@ -24,9 +24,9 @@ struct WiFiPanel: View {
                 } else {
                     Button("연결") { Task { await join() } }
                         .buttonStyle(.capsule(.primary))
+                        .padding(.trailing, Tokens.Space.grid)
                 }
             }
-            Hairline()
             FieldRow("QR 코드") {
                 if let qr {
                     Image(decorative: qr, scale: 1)

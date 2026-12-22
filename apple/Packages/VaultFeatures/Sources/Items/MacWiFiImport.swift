@@ -33,19 +33,12 @@ struct MacWiFiImport: View {
             Text("Mac에 저장된 Wi-Fi")
                 .tokenFont(Tokens.Fonts.title)
                 .foregroundStyle(.token(Tokens.Colors.text))
-            ScrollView {
-                FieldGroup {
-                    ForEach(saved) { network in
-                        if network != saved.first { Hairline() }
-                        FieldRow(network.ssid) {
-                            Text(Self.securityTitle(network.security))
-                        } actions: {
-                            Toggle(network.ssid, isOn: binding(network.ssid))
-                                .labelsHidden()
-                                .toggleStyle(.vaultSwitch)
-                        }
-                    }
-                }
+            // ImageRenderer는 ScrollView 안을 그리지 않으므로 미리 받은 목록(스냅숏)은 그대로 놓는다.
+            if preset {
+                networks
+                Spacer(minLength: 0)
+            } else {
+                ScrollView { networks }
             }
             HStack(spacing: Tokens.Space.grid * 2) {
                 if let problem {
@@ -68,6 +61,20 @@ struct MacWiFiImport: View {
         .background(.token(Tokens.Colors.background))
         .task {
             if !preset { load() }
+        }
+    }
+
+    private var networks: some View {
+        FieldGroup {
+            ForEach(saved) { network in
+                FieldRow(network.ssid) {
+                    Text(Self.securityTitle(network.security))
+                } actions: {
+                    Toggle(network.ssid, isOn: binding(network.ssid))
+                        .labelsHidden()
+                        .toggleStyle(.vaultSwitch)
+                }
+            }
         }
     }
 
