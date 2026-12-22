@@ -58,7 +58,7 @@ import Testing
     let model = try seededModel()
     let ids = model.items.map(\.id)
     model.selection = ids[0]
-    let window = model.window(for: ids[1])
+    let window = model.window(for: model.windowKey(ids[1]))
     #expect(window.detail?.id == ids[1])
     #expect(model.selection == ids[0])
     window.selection = ids[1]
@@ -67,4 +67,14 @@ import Testing
     #expect(!model.items.contains { $0.id == ids[1] })
     model.lockDown()
     #expect(window.detail == nil)
+}
+
+@Test @MainActor func rightClickingTheOnlyPickedRowTargetsIt() throws {
+    let model = try seededModel()
+    let ids = model.items.map(\.id)
+    model.selection = ids[0]
+    model.picked = [ids[1]]
+    model.target(ids[1])
+    #expect(model.selection == ids[1])
+    #expect(model.picked.isEmpty)
 }

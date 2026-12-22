@@ -13,7 +13,7 @@ extension ItemsModel {
 
     // 우클릭한 줄이 고른 묶음 밖이면 그 줄 하나만 고른다. Finder와 같다.
     func target(_ id: String) {
-        guard !picked.contains(id) else { return }
+        guard !picked.contains(id) || picked.count < 2 else { return }
         selection = id
         picked = []
     }
@@ -47,10 +47,12 @@ extension ItemsModel {
 
     // 같은 금고를 쓰되 고른 항목만 따로 갖는 모델. 항목을 새 창에 띄울 때 쓴다.
     // 창에서 기록하면 메인도 다시 읽고, 메인이 다시 읽으면 창도 따라 읽는다.
-    func window(for id: String) -> ItemsModel {
-        let record = record
+    // 창은 연 금고의 엔진을 쥔다. 메인 창이 다른 금고로 바뀌어도, 항목이 다른 금고로 옮겨져도 창이 가리키는 곳은 그대로다.
+    func window(for key: ItemWindowKey) -> ItemsModel {
+        let binding = key.vault.flatMap(resolve) ?? VaultBinding(engine: personal.engine, files: personalFiles, record: personal.record)
+        let record = binding.record
         let model = ItemsModel(
-            engine: engine,
+            engine: binding.engine,
             record: { [weak self] effects in
                 record(effects)
                 self?.reload()
@@ -58,18 +60,27 @@ extension ItemsModel {
             copier: copier,
             breaches: breaches
         )
-        model.files = files
-        model.pinned = id
-        model.selection = id
+        model.files = binding.files
+        model.pinned = key.item
+        model.selection = key.item
         model.reload()
         windows.add(model)
         return model
+    }
+
+    func windowKey(_ item: String) -> ItemWindowKey {
+        ItemWindowKey(vault: vault, item: item)
     }
 
     func favoritesFirst(_ items: [ItemSummary]) -> [ItemSummary] {
         guard UserDefaults.standard.bool(forKey: Self.favoritesFirstKey) else { return items }
         return items.filter(\.favorite) + items.filter { !$0.favorite }
     }
+}
+
+public struct ItemWindowKey: Codable, Hashable, Sendable {
+    public let vault: String?
+    public let item: String
 }
 
 private struct TagsInput: Encodable {

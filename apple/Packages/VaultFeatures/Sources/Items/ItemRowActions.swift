@@ -23,7 +23,7 @@ struct ItemRowActions: ViewModifier {
     private var menu: some View {
         let trashed = model.filter == .trash
         if !model.picked.contains(item.id) || model.picked.count < 2 {
-            Button("새 창에서 열기") { openWindow(id: "item", value: item.id) }
+            Button("새 창에서 열기") { openWindow(id: "item", value: model.windowKey(item.id)) }
             Divider()
         }
         if trashed {

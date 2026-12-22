@@ -32,9 +32,9 @@ struct VaultApp: App {
             UpdateCommands(updater: services.updater)
         }
 
-        WindowGroup("항목", id: "item", for: String.self) { $id in
-            if let id {
-                ItemWindow(model: services.model, id: id, lock: services.session.lock)
+        WindowGroup("항목", id: "item", for: ItemWindowKey.self) { $key in
+            if let key {
+                ItemWindow(model: services.model, key: key, lock: services.session.lock)
             }
         }
         .defaultSize(width: 520, height: 560)
