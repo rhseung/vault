@@ -48,6 +48,19 @@ import VaultUI
         )
         .environment(\.locale, Locale(identifier: "ko_KR"))
     }
+    let key = try Recovery.makeKit(rootKey: Data(repeating: 1, count: 32), account: "snapshot").text
+    try writeView("mac-recovery-key", to: folder) {
+        RecoveryKeySheet(title: "백업에서 복원", submit: { _ in }, staticKey: key)
+            .background(.token(Tokens.Colors.background))
+    }
+}
+
+@MainActor
+@Test func writesIconPickerSnapshot() async throws {
+    guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
+    let folder = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let icons = await prefetchedIcons(["github.com"])
     try writeView("mac-item-icon", to: folder) {
         ItemIconPicker(
             item: ItemIconPicker.Item(type: "login", title: "GitHub", color: "indigo", icon: "emoji:🐙"),
@@ -62,11 +75,6 @@ import VaultUI
         )
         .environment(\.siteIcons, icons)
         .background(.token(Tokens.Colors.card))
-    }
-    let key = try Recovery.makeKit(rootKey: Data(repeating: 1, count: 32), account: "snapshot").text
-    try writeView("mac-recovery-key", to: folder) {
-        RecoveryKeySheet(title: "백업에서 복원", submit: { _ in }, staticKey: key)
-            .background(.token(Tokens.Colors.background))
     }
 }
 
