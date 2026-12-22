@@ -32,6 +32,87 @@ pub fn site(item: &Item) -> Option<String> {
         .find(|h| is_host(h))
 }
 
+// 목록 아이콘에 쓸 사이트. 사용자가 고른 사이트가 있으면 그것, 없으면 첫 웹사이트.
+pub fn shown_site(item: &Item) -> Option<String> {
+    match item.icon.as_deref().and_then(choice) {
+        Some(Choice::Site(host)) => Some(host.to_owned()),
+        _ => site(item),
+    }
+}
+
+// 화면이 직접 그리는 아이콘(이모지, 앱, 이미지). 사이트를 고른 경우는 shown_site로 나간다.
+pub fn shown_icon(item: &Item) -> Option<String> {
+    item.icon
+        .clone()
+        .filter(|icon| !matches!(choice(icon), Some(Choice::Site(_)) | None))
+}
+
+pub fn sites(item: &Item) -> Vec<String> {
+    let Ok(spec) = layout::spec(item) else {
+        return Vec::new();
+    };
+    let mut hosts: Vec<String> = Vec::new();
+    for field in layout::ordered(item, spec) {
+        let host = host(field.field.value.expose());
+        if field.kind == FieldKind::Url && is_host(&host) && !hosts.contains(&host) {
+            hosts.push(host);
+        }
+    }
+    hosts
+}
+
+// 항목 레코드에 그대로 실려 기기마다 동기화되므로 작은 그림만 받는다.
+pub const IMAGE_LIMIT: usize = 24 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice<'a> {
+    Emoji(&'a str),
+    App(&'a str),
+    Site(&'a str),
+    Image(&'a str),
+}
+
+pub fn choice(icon: &str) -> Option<Choice<'_>> {
+    let (kind, rest) = icon.split_once(':')?;
+    let picked = match kind {
+        "emoji" => Choice::Emoji(rest),
+        "app" => Choice::App(rest),
+        "site" => Choice::Site(rest),
+        "image" => Choice::Image(rest),
+        _ => return None,
+    };
+    valid(picked).then_some(picked)
+}
+
+fn valid(choice: Choice<'_>) -> bool {
+    match choice {
+        Choice::Emoji(text) => {
+            !text.is_empty()
+                && text.len() <= 32
+                && !text
+                    .chars()
+                    .any(|c| c.is_whitespace() || c.is_control() || c.is_ascii_alphanumeric())
+        }
+        Choice::App(bundle) => {
+            bundle.contains('.')
+                && bundle.len() <= 255
+                && bundle
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'))
+        }
+        Choice::Site(host) => is_host(host),
+        Choice::Image(encoded) => {
+            use base64::Engine as _;
+            base64::engine::general_purpose::STANDARD
+                .decode(encoded)
+                .is_ok_and(|bytes| {
+                    bytes.len() <= IMAGE_LIMIT
+                        && (bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(&[0xFF, 0xD8, 0xFF]))
+                })
+        }
+    }
+}
+
 pub fn host(url: &str) -> String {
     let url = url.trim();
     let rest = url.split_once("://").map_or(url, |(_, r)| r);

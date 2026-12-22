@@ -1,4 +1,9 @@
+import ImageIO
 import SwiftUI
+
+#if os(macOS)
+import AppKit
+#endif
 
 public struct ItemIcon: View {
     public enum Size: Sendable {
@@ -30,6 +35,15 @@ public struct ItemIcon: View {
     private enum Face {
         case letter(String)
         case symbol(String)
+        case emoji(String)
+        case art(SiteIconArt)
+
+        var isChosen: Bool {
+            switch self {
+            case .emoji, .art: true
+            case .letter, .symbol: false
+            }
+        }
     }
 
     private let face: Face
@@ -39,11 +53,14 @@ public struct ItemIcon: View {
     @Environment(\.siteIcons) private var siteIcons
     @State private var loaded: SiteIconArt?
 
-    public init(type: String, title: String, color: String? = nil, site: String? = nil, size: Size = .list) {
+    // icon은 항목에 고른 아이콘(emoji:, app:, image:)이다. 못 그리면 사이트와 타입 아이콘으로 내려간다.
+    @MainActor
+    public init(type: String, title: String, color: String? = nil, site: String? = nil, icon: String? = nil, size: Size = .list) {
         let letter = title.isEmpty ? "?" : String(title.prefix(1)).uppercased()
-        self.face = type == "login" ? .letter(letter) : .symbol(Self.systemImage(type))
+        self.face = icon.flatMap(Self.chosen) ?? (type == "login" ? .letter(letter) : .symbol(Self.systemImage(type)))
         self.color = color
-        self.site = site
+        // 이 기기에 없는 앱은 App Store 아이콘을 사이트 아이콘처럼 받아 온다.
+        self.site = icon.flatMap { $0.hasPrefix("app:") && Self.chosen($0) == nil ? $0 : nil } ?? site
         self.size = size
     }
 
@@ -65,7 +82,14 @@ public struct ItemIcon: View {
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
         Group {
-            if let art = loaded ?? site.flatMap(siteIcons.cached) {
+            if case .art(let art) = face {
+                siteFace(art, shape: shape)
+            } else if case .emoji(let emoji) = face {
+                Text(emoji)
+                    .font(.system(size: size.side * 0.62))
+                    .frame(width: size.side, height: size.side)
+                    .background(.token(swatch.background), in: shape)
+            } else if let art = loaded ?? site.flatMap(siteIcons.cached) {
                 siteFace(art, shape: shape)
             } else {
                 glyphFace.background(.token(swatch.background), in: shape)
@@ -73,7 +97,7 @@ public struct ItemIcon: View {
         }
         .frame(width: size.side, height: size.side)
         .task(id: site) {
-            guard let site, siteIcons.cached(site) == nil else { return }
+            guard !face.isChosen, let site, siteIcons.cached(site) == nil else { return }
             loaded = await siteIcons.load(site)
         }
         .accessibilityHidden(true)
@@ -92,6 +116,8 @@ public struct ItemIcon: View {
                 Image(systemName: name)
                     .font(.system(size: size.glyph, weight: .medium))
                     .accessibilityHidden(true)
+            case .emoji, .art:
+                EmptyView()
             }
         }
         .foregroundStyle(.token(swatch.glyph))
@@ -111,6 +137,43 @@ public struct ItemIcon: View {
                 .background(.token(Tokens.Colors.siteIconBackground), in: shape)
                 .overlay(shape.strokeBorder(.token(Tokens.Colors.separator), lineWidth: 0.5))
         }
+    }
+
+    // 목록은 줄마다 init을 자주 다시 부르므로 그림을 매번 풀지 않는다.
+    @MainActor private static var chosenFaces: [String: Face?] = [:]
+
+    @MainActor private static func chosen(_ icon: String) -> Face? {
+        if let face = chosenFaces[icon] { return face }
+        let face = makeFace(icon)
+        chosenFaces[icon] = face
+        return face
+    }
+
+    private static func makeFace(_ icon: String) -> Face? {
+        guard let colon = icon.firstIndex(of: ":") else { return nil }
+        let value = String(icon[icon.index(after: colon)...])
+        switch icon[..<colon] {
+        case "emoji": return value.isEmpty ? nil : .emoji(value)
+        case "image": return Data(base64Encoded: value).flatMap(Self.decode).map { .art(SiteIconArt(image: $0, fullBleed: true)) }
+        case "app": return appIcon(value).map { .art(SiteIconArt(image: $0, fullBleed: false)) }
+        default: return nil
+        }
+    }
+
+    private static func decode(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
+    // 앱 아이콘은 설치된 앱에서만 읽는다. 다른 기기에서는 사이트나 타입 아이콘으로 보인다.
+    public static func appIcon(_ bundle: String) -> CGImage? {
+        #if os(macOS)
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return nil }
+        var rect = CGRect(x: 0, y: 0, width: 128, height: 128)
+        return NSWorkspace.shared.icon(forFile: url.path).cgImage(forProposedRect: &rect, context: nil, hints: nil)
+        #else
+        return nil
+        #endif
     }
 
     private static let symbols: [String: String] = [
