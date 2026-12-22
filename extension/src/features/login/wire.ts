@@ -6,7 +6,7 @@ export { FILL } from "../../platform/messages";
 export type LoginRequest =
   | { action: "accounts" }
   | { action: "fill"; item: string; want: "login" | "code" }
-  | { action: "save"; offer: Offer; title: string }
+  | { action: "save"; title: string }
   | { action: "offer"; username: string; password: string; newPassword?: string }
   | { action: "never" }
   | { action: "pending" }
