@@ -41,6 +41,9 @@ public struct VaultWindow: View {
                 }
             }
         }
+        .sheet(item: $model.importReview) { review in
+            ImportReviewSheet(model: model, review: review) { model.importReview = nil }
+        }
         .focusedSceneValue(\.vaultItemCopy, model.isEditing ? nil : model.selectionCopy)
     }
 }
