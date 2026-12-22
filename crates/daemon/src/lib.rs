@@ -58,6 +58,7 @@ pub struct Daemon {
     proxy: Option<proxy::Server>,
     // 사람이 "한동안 묻지 않기"로 허락한 SSH 키 항목과 그 끝 시각.
     ssh_allowed: BTreeMap<String, u64>,
+    helper: Option<Value>,
     agents: agents::Agents,
 }
 
@@ -84,6 +85,7 @@ impl Daemon {
             idle_lock_ms: IDLE_LOCK_MS,
             proxy: None,
             ssh_allowed: BTreeMap::new(),
+            helper: None,
             agents: agents::Agents::default(),
         }
     }
@@ -263,6 +265,20 @@ impl Daemon {
                     "only people and the Vault app read the audit log",
                 ),
             },
+            "helper.report" | "helper" if matches!(caller, Caller::Agent { .. }) => error(
+                ErrorCode::Denied,
+                "only the Vault app and its helper read helper status",
+            ),
+            // 헬퍼의 권한 상태는 헬퍼 프로세스만 알 수 있다. 샌드박스 안의 맥 앱은 데몬을 거쳐 읽는다.
+            "helper.report" => {
+                let mut report = input;
+                if let Some(object) = report.as_object_mut() {
+                    object.insert("reported_ms".into(), json!(now_ms));
+                }
+                self.helper = Some(report);
+                Response::Ok(json!({}))
+            }
+            "helper" => Response::Ok(self.helper.clone().unwrap_or_else(|| json!({ "running": false }))),
             "agents" => match caller {
                 Caller::Human => Response::Ok(json!({ "agents": self.agents.list() })),
                 Caller::Agent { .. } => error(ErrorCode::Denied, "only the Vault app lists agents"),

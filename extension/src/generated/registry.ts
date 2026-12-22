@@ -278,6 +278,12 @@ export const OPS = [
     "summary": "Show an item's concealed values"
   },
   {
+    "access": "read",
+    "id": "item.scan-text",
+    "kind": "query",
+    "summary": "Split text recognized in a card or ID photo into item fields"
+  },
+  {
     "access": "write",
     "id": "item.trash",
     "kind": "action",
