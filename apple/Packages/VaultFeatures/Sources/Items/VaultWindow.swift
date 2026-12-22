@@ -38,6 +38,9 @@ public struct VaultWindow: View {
                 }
             }
         }
+        .sheet(item: $model.importReview) { review in
+            ImportReviewSheet(model: model, review: review) { model.importReview = nil }
+        }
     }
 }
 #endif

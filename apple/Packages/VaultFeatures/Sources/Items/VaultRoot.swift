@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import AuthenticationServices
 import SwiftUI
 import UniformTypeIdentifiers
 import VaultKit
@@ -13,6 +14,7 @@ public struct VaultRoot: View {
     @State private var failure: String?
     @State private var recovery: RecoveryRequest?
     @State private var choosingBackup = false
+    @State private var exchange: UUID?
 
     public init(model: ItemsModel, session: VaultSession) {
         self.model = model
@@ -50,7 +52,13 @@ public struct VaultRoot: View {
                 try? session.engine.lock()
             } else {
                 model.reload()
+                receiveExchange()
             }
+        }
+        // 다른 앱이 Vault를 골라 내보내면 시스템이 이 활동으로 연다. 잠겨 있으면 연 뒤에 받는다.
+        .onContinueUserActivity(ASCredentialExchangeActivityType) { activity in
+            exchange = activity.userInfo?[ASCredentialImportToken] as? UUID
+            receiveExchange()
         }
         .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("확인", role: .cancel) {}
@@ -72,6 +80,12 @@ public struct VaultRoot: View {
                 lock.tick()
             }
         }
+    }
+
+    private func receiveExchange() {
+        guard let token = exchange, !lock.isLocked else { return }
+        exchange = nil
+        Task { await model.receiveExchange(token: token) }
     }
 
     // 암호 칸은 기기 암호를 받는 시스템 창으로 이어진다. 입력한 글자는 쓰지 않고 지운다.
