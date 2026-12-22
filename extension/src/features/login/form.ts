@@ -61,8 +61,6 @@ export function codeInput(root: ParentNode = document): HTMLInputElement | undef
 
 const SUBMIT = 'button[type="submit"], input[type="submit"], button:not([type])';
 const LOGIN = /^(log ?in|sign ?in|로그인|로그인하기)$/i;
-// 두 화면 로그인의 버튼이지만 재확인이나 결제 폼에도 흔한 라벨. 아이디 칸이 확실한 폼에서만 누른다.
-const GENERIC = /^(continue|next|submit|계속|다음|확인)$/i;
 const REVEAL = /show|hide|reveal|toggle|보기|숨기/i;
 
 function labelled(element: HTMLElement, pattern: RegExp): boolean {
@@ -133,9 +131,8 @@ export function submitAfterFill(password: HTMLInputElement, rememberedUser: bool
       return;
     }
     const buttons = [...form.querySelectorAll<HTMLElement>(SUBMIT)].filter(shown);
-    const chosen =
-      buttons.find((b) => labelled(b, LOGIN)) ??
-      (named || rememberedUser ? buttons.find((b) => labelled(b, GENERIC)) : undefined);
+    // "확인", "계속" 같은 범용 라벨은 탈퇴, 결제 재확인, 가입 폼에도 있어 누르지 않는다.
+    const chosen = buttons.find((b) => labelled(b, LOGIN));
     if (chosen !== undefined) {
       if ((chosen as HTMLButtonElement).disabled !== true) {
         chosen.click();
