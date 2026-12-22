@@ -138,5 +138,21 @@ mod tests {
         );
         assert_eq!(changed.map(|o| o["created"].clone()), Some(json!(false)));
         assert_eq!(state.items().count(), 1);
+
+        let id = first.map_or_default(|o| o["item"].clone());
+        apply(
+            &mut state,
+            &crate::items::add_field::SPEC,
+            json!({ "item": id, "kind": "url", "label": "웹사이트", "value": "https://example.org" }),
+        );
+        let accounts = apply(
+            &mut state,
+            &super::super::site_accounts::SPEC,
+            json!({ "url": "https://www.example.org/sign-in" }),
+        );
+        assert_eq!(
+            accounts.map(|o| o["accounts"][0]["user"].clone()),
+            Some(json!("octo"))
+        );
     }
 }
