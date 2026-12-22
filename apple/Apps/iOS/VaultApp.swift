@@ -78,6 +78,7 @@ final class PhoneServices {
                 items.personalFiles = started
                 await started?.start()
                 await started?.loadCache()
+                Task { await items.sweepTrash { try await started?.syncNow() } }
                 await PhoneDevice.register(engine: engine, sync: started)
                 await sharedBox.shared?.discover()
             }

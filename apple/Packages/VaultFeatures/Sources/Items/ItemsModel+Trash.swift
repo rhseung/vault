@@ -11,6 +11,14 @@ extension ItemsModel {
     }
 
     // 휴지통에 30일 넘게 있던 항목은 열 때마다 지운다. 다른 기기에도 묘비로 퍼진다.
+    // 30일 지난 휴지통 비우기는 CloudKit에서 최신을 받은 뒤에만 한다. 다른 기기에서 복원한 항목을
+    // 이 기기의 오래된 사본만 보고 영구 삭제하면 그 묘비가 모든 기기에서 이긴다.
+    public func sweepTrash(after sync: @MainActor () async throws -> Void) async {
+        guard (try? await sync()) != nil else { return }
+        sweepOldTrash()
+        reload()
+    }
+
     func sweepOldTrash() {
         guard let result = try? engine.run("item.empty-trash", input: EmptyTrashInput(olderThanDays: Self.trashKeepDays)),
             !result.effects.isEmpty
