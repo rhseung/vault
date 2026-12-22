@@ -35,12 +35,19 @@ public final class VaultEngine: @unchecked Sendable {
     public static var itemTypes: [ItemTypeInfo] { VaultCore.itemTypes() }
     public static var ops: [OpInfo] { VaultCore.ops() }
 
-    let core = Core()
+    let core: Core
     private let device: String
     private let encoder = JSONEncoder()
 
     public init(device: String) {
         self.device = device
+        core = Core()
+    }
+
+    // 공유 금고 하나에 엔진 하나. 키 묶음은 개인 금고 엔진과 함께 써서 같이 잠기고 같이 열린다.
+    public init(device: String, vault: String, sharingKeysWith personal: VaultEngine) {
+        self.device = device
+        core = Core.forVault(vault: vault, keysFrom: personal.core)
     }
 
     public func run(

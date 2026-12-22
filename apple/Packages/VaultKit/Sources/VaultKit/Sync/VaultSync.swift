@@ -8,22 +8,56 @@ struct CoreHandle: @unchecked Sendable {
     let core: Core
 }
 
+public enum VaultScope: Sendable, Equatable {
+    case personal
+    // 내가 만든 공유 금고는 내 개인 DB의 존이고, 남이 만든 것은 공유 DB에 그 사람 이름으로 보인다.
+    case sharedByMe
+    case sharedWithMe(owner: String)
+
+    // 공유 DB에는 존을 만들 수 없다. 남의 존은 공유를 받을 때 이미 있다.
+    var ownsZone: Bool {
+        if case .sharedWithMe = self { false } else { true }
+    }
+}
+
 public actor VaultSync: CKSyncEngineDelegate {
     private let handle: CoreHandle
     private let cache: RecordCache
     private let queue: PendingQueue?
-    private let database: CKDatabase
-    private let zoneID: CKRecordZone.ID
-    private var engine: CKSyncEngine?
+    let database: CKDatabase
+    let zoneID: CKRecordZone.ID
+    private let scope: VaultScope
+    var engine: CKSyncEngine?
     // 기기 레코드는 작아서 캐시에 두지 않는다. 덮어쓸 때 변경 태그가 맞도록 받은 레코드만 들고 있는다.
     private var deviceRecords: [String: CKRecord] = [:]
+    // 공유 금고의 구성원, 금고 키 봉투, 이름 레코드. 봉인과 확인은 SharedVaults가 한다.
+    var sharingRecords: [String: CKRecord] = [:]
+    static let sharingTypes: Set<String> = [
+        CloudKitSchema.RecordType.member.rawValue,
+        CloudKitSchema.RecordType.shareKey.rawValue,
+        CloudKitSchema.RecordType.vaultInfo.rawValue,
+    ]
 
-    public init(engine: VaultEngine, cache: RecordCache, queue: PendingQueue?, container: CKContainer) throws {
+    public init(
+        engine: VaultEngine,
+        cache: RecordCache,
+        queue: PendingQueue?,
+        container: CKContainer,
+        scope: VaultScope = .personal
+    ) throws {
         handle = CoreHandle(core: engine.core)
         self.cache = cache
         self.queue = queue
-        database = container.privateCloudDatabase
-        zoneID = CKRecordZone.ID(zoneName: CloudKitSchema.zoneName(vault: try engine.core.vaultName()))
+        self.scope = scope
+        let zoneName = CloudKitSchema.zoneName(vault: try engine.core.vaultName())
+        switch scope {
+        case .personal, .sharedByMe:
+            database = container.privateCloudDatabase
+            zoneID = CKRecordZone.ID(zoneName: zoneName)
+        case .sharedWithMe(let owner):
+            database = container.sharedCloudDatabase
+            zoneID = CKRecordZone.ID(zoneName: zoneName, ownerName: owner)
+        }
     }
 
     public func start() {
@@ -34,7 +68,9 @@ public actor VaultSync: CKSyncEngineDelegate {
             delegate: self
         )
         let engine = CKSyncEngine(configuration)
-        engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
+        if scope.ownsZone {
+            engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
+        }
         self.engine = engine
     }
 
@@ -117,15 +153,19 @@ public actor VaultSync: CKSyncEngineDelegate {
         }
     }
 
+    // 같은 DB에 금고가 여럿이면 엔진도 여럿이고, 엔진은 DB의 모든 존 변경을 받는다. 내 존 것만 쓴다.
     private func fetched(_ changes: CKSyncEngine.Event.FetchedRecordZoneChanges) {
-        for modification in changes.modifications {
+        for modification in changes.modifications where modification.record.recordID.zoneID == zoneID {
             receive(modification.record)
         }
-        for deletion in changes.deletions {
+        for deletion in changes.deletions where deletion.recordID.zoneID == zoneID {
             let name = deletion.recordID.recordName
             if name.hasPrefix(Self.devicePrefix) {
                 deviceRecords[name] = nil
                 try? handle.core.forgetDevice(id: String(name.dropFirst(Self.devicePrefix.count)))
+                continue
+            }
+            if sharingRecords.removeValue(forKey: name) != nil {
                 continue
             }
             cache.remove(name)
@@ -201,6 +241,10 @@ public actor VaultSync: CKSyncEngineDelegate {
             receiveDevice(record)
             return
         }
+        if Self.sharingTypes.contains(record.recordType) {
+            sharingRecords[name] = record
+            return
+        }
         guard record.recordType == CloudKitSchema.RecordType.item.rawValue,
             let key = record["key"] as? Data,
             let content = record["content"] as? Data,
@@ -236,6 +280,7 @@ public actor VaultSync: CKSyncEngineDelegate {
             }
             syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
         case .zoneNotFound:
+            guard scope.ownsZone else { break }
             syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
             syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
         case .unknownItem:

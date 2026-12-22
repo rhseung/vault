@@ -1,4 +1,5 @@
 import Foundation
+import VaultKit
 
 public struct ItemSummary: Decodable, Identifiable, Equatable, Sendable {
     public let id: String
@@ -207,4 +208,24 @@ struct RecoveryCode: Decodable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey { case code, used }
+}
+
+public struct VaultChoice: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+public struct VaultBinding {
+    public let engine: VaultEngine
+    public let record: @MainActor ([Data]) -> Void
+
+    public init(engine: VaultEngine, record: @escaping @MainActor ([Data]) -> Void) {
+        self.engine = engine
+        self.record = record
+    }
 }

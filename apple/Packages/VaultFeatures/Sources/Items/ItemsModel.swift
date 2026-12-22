@@ -36,8 +36,13 @@ public final class ItemsModel {
     var breachRanges: [String: String] = [:]
     var summaries: [String: ItemSummary] = [:]
 
-    let engine: VaultEngine
-    let record: @MainActor ([Data]) -> Void
+    var engine: VaultEngine
+    var record: @MainActor ([Data]) -> Void
+    // 개인 금고 말고 공유 금고도 고를 수 있다. 고른 금고의 엔진과 동기화로 목록과 편집이 바뀐다.
+    public internal(set) var vaults: [VaultChoice] = []
+    public internal(set) var vault: String?
+    let personal: (engine: VaultEngine, record: @MainActor ([Data]) -> Void)
+    var resolve: @MainActor (String) -> VaultBinding? = { _ in nil }
     let copier: @MainActor (String, Bool) -> Void
     let breaches: BreachRanges?
     let decoder: JSONDecoder = {
@@ -54,6 +59,7 @@ public final class ItemsModel {
     ) {
         self.engine = engine
         self.record = record
+        personal = (engine, record)
         self.copier = copier
         self.breaches = breaches
     }

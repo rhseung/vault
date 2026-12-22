@@ -5,12 +5,14 @@ import CloudKit
 import Developer
 import Items
 import Setup
+import Sharing
 import SwiftUI
 import VaultKit
 import VaultUI
 
 @main
 struct VaultApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: VaultAppDelegate
     @State private var services = AppServices()
     @AppStorage("showsMenuBarExtra") private var showsMenuBarExtra = true
 
@@ -56,6 +58,9 @@ struct VaultApp: App {
                 Tab("백업", systemImage: "externaldrive") {
                     BackupSettings(schedule: services.backups, session: services.session)
                 }
+                Tab("공유", systemImage: "person.2") {
+                    SharingView(model: services.shared)
+                }
             }
         }
     }
@@ -73,6 +78,7 @@ final class AppServices {
     let autofillSetup = AutofillSetupModel { url in NSWorkspace.shared.open(url) }
     let developer = DeveloperModel { text in Clipboard.shared.copy(text, concealed: false) }
     let backups = BackupSchedule()
+    let shared: SharedVaults
     private let syncBox: SyncBox
 
     init() {
@@ -92,6 +98,7 @@ final class AppServices {
             copier: { text, concealed in Clipboard.shared.copy(text, concealed: concealed) },
             breaches: BreachRanges()
         )
+        let sharedBox = SharedBox()
         let session = VaultSession(
             engine: engine,
             account: "default",
@@ -113,15 +120,21 @@ final class AppServices {
                 await started?.loadCache()
                 await CredentialIdentities.refresh(from: engine)
                 box.startRelay(engine: engine)
+                await sharedBox.shared?.discover()
             },
-            onRestore: { ids in
-                await box.sync?.upload(ids: ids)
-            }
+            onRestore: { ids in await box.sync?.upload(ids: ids) }
         )
         self.session = session
+        shared = Self.makeShared(engine: engine, session: session, container: container, directory: directory, items: model)
+        sharedBox.shared = shared
+        VaultAppDelegate.shared = shared
         setup = Self.makeSetup(engine: engine, box: box, items: model, session: session)
-        // 창을 닫아도 에이전트 승인 요청은 계속 받아야 하므로 창이 아니라 앱 수명에 묶는다.
-        let watcher = self.approvals
+        startBackground()
+    }
+
+    // 창을 닫아도 에이전트 승인 요청과 예약 백업은 계속 돌아야 하므로 창이 아니라 앱 수명에 묶는다.
+    private func startBackground() {
+        let watcher = approvals
         Task { await watcher.watch() }
         Self.scheduleBackups(backups, session: session)
         DaemonAgent.register()
@@ -134,6 +147,32 @@ final class AppServices {
                 try? await Task.sleep(for: .seconds(15 * 60))
             }
         }
+    }
+
+    private static func makeShared(
+        engine: VaultEngine,
+        session: VaultSession,
+        container: CKContainer,
+        directory: URL,
+        items: ItemsModel
+    ) -> SharedVaults {
+        let shared = SharedVaults(
+            personal: engine,
+            session: session,
+            container: container,
+            device: SharedDevice.id(appGroup: appGroup),
+            directory: directory
+        )
+        shared.onChange = { vaults in
+            let open = vaults.filter(\.isOpen).map { VaultChoice(id: $0.id, name: $0.name) }
+            items.setVaults(open) { id in
+                guard let engine = shared.engine(for: id) else { return nil }
+                return VaultBinding(engine: engine) { effects in
+                    Task { await shared.sync(for: id)?.record(effects: effects) }
+                }
+            }
+        }
+        return shared
     }
 
     private static func makeSetup(engine: VaultEngine, box: SyncBox, items: ItemsModel, session: VaultSession) -> SetupModel {
@@ -164,6 +203,20 @@ private struct ActivityCommands: Commands {
         CommandGroup(after: .appSettings) {
             Button("\(SetupView.title)…") { openWindow(id: "setup") }
         }
+    }
+}
+
+@MainActor
+private final class SharedBox {
+    var shared: SharedVaults?
+}
+
+// 초대 링크를 누르면 macOS가 공유 메타데이터를 앱에 넘긴다(Info.plist CKSharingSupported).
+final class VaultAppDelegate: NSObject, NSApplicationDelegate {
+    @MainActor static var shared: SharedVaults?
+
+    func application(_ application: NSApplication, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
+        Task { @MainActor in try? await Self.shared?.accept(metadata) }
     }
 }
 
