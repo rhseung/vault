@@ -28,7 +28,7 @@ struct VaultLockTests {
     @Test func systemIdleTimeCountsAsActivity() {
         let clock = Clock()
         let idle = Counter()
-        let lock = VaultLock(autoLockAfter: 60, idleTime: { idle.value }) { clock.now }
+        let lock = VaultLock(autoLockAfter: 60, idleTime: { idle.value }, now: { clock.now })
         lock.unlocked()
         clock.now += 89
         idle.value = 10
