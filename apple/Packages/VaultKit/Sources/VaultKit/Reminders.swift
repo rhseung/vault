@@ -60,7 +60,8 @@ public final class ReminderScheduler {
                     case (.expires, _): "\(reminder.label) \(before)일 뒤 만료"
                     case (.remind, _): reminder.label
                     }
-                out.append(Planned(id: "\(prefix)\(reminder.item).\(reminder.field).\(before)", title: reminder.title, body: body, fire: fire))
+                let id = "\(prefix)\(reminder.item).\(reminder.field).\(before)"
+                out.append(Planned(id: id, title: reminder.title, body: body, fire: fire))
             }
         }
         return Array(out.sorted { $0.fire < $1.fire }.prefix(limit))
