@@ -21,6 +21,7 @@ use zeroize::{Zeroize as _, Zeroizing};
 mod agents;
 mod approvals;
 mod audit;
+mod fill;
 mod grants;
 mod peer;
 mod proxy;
@@ -240,6 +241,9 @@ impl Daemon {
             return response;
         }
         if let Some(response) = self.ssh_control(op, &input, caller, now_ms, seed) {
+            return response;
+        }
+        if let Some(response) = self.fill_control(op, input.clone(), caller, now_ms) {
             return response;
         }
         if matches!(caller, Caller::Agent { .. }) && matches!(op, "unlock" | "lock" | "changes") {
