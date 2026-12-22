@@ -168,6 +168,19 @@ dark = "#F0A85A"
 light = "#FBEBD6"
 dark = "#F0A85A24"
 
+# 일회용 코드 링. 남은 시간에 따라 초록에서 주황, 빨강으로 이어서 바뀐다.
+[color.countdown-fresh]
+light = "#1F9A6E"
+dark = "#3FC49A"
+
+[color.countdown-soon]
+light = "#E08A1E"
+dark = "#F0A85A"
+
+[color.countdown-late]
+light = "#D9452B"
+dark = "#F2584A"
+
 [color.danger]
 light = "#A3341A"
 dark = "#F28C70"

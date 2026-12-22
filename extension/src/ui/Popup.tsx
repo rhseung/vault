@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { call, status, unlock, type Status } from "../platform/native";
 
 import "./base.css";
+import "./fonts.css";
 import "./popup.css";
 import { type PopupItem, type PopupState, PopupView } from "./PopupView";
 
