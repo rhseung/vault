@@ -97,7 +97,7 @@ extension EmergencyAccess {
         let deniedAt = Self.signedTime(named(Name.denial), field: "deniedAt") {
             emergencyDenialIsValid(zone: id, deniedAtMs: $0, signature: $1, owner: owner)
         }
-        let shareURL = (named(Name.release)?["shareURL"] as? Data).flatMap { URL(string: String(decoding: $0, as: UTF8.self)) }
+        let shareURL = (named(Name.release)?["shareURL"] as? Data).flatMap { String(bytes: $0, encoding: .utf8) }.flatMap(URL.init(string:))
         return Zone(
             id: id,
             owner: owner,

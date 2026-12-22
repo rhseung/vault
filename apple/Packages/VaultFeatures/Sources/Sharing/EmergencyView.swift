@@ -153,12 +153,7 @@ struct EmergencyView: View {
     }
 
     private struct Check: Identifiable {
-        enum Target {
-            case newContact(MemberIdentity)
-            case grantor(EmergencyAccess.Grantor)
-        }
-
-        let target: Target
+        let target: CheckTarget
         let number: String
 
         var id: String { number }
@@ -169,6 +164,11 @@ struct EmergencyView: View {
             }
         }
     }
+}
+
+private enum CheckTarget {
+    case newContact(MemberIdentity)
+    case grantor(EmergencyAccess.Grantor)
 }
 
 struct ContactRow: View {
