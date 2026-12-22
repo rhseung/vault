@@ -199,6 +199,47 @@ actor Asked {
     #expect(model.detail?.fields.last?.label == "웹사이트")
 }
 
+@Test @MainActor func editsSectionsTagsOrderAndStructuredFields() throws {
+    let model = try seededModel()
+    model.query = "AWS"
+    model.beginEditing()
+    model.draft?.tags = "업무, 클라우드"
+    model.addSection()
+    let section = try #require(model.draft?.sections.last?.id)
+    model.draft?.sections[0].label = "IAM"
+    model.addField(.name, section: section)
+    let name = try #require(model.draft?.fields.last?.id)
+    if let last = model.draft?.fields.indices.last {
+        model.draft?.fields[last].label = "담당자"
+        model.draft?.fields[last].value = JSONFields.encode(["family": "류", "given": "현승"])
+    }
+    model.addField(.multiline)
+    if let last = model.draft?.fields.indices.last {
+        model.draft?.fields[last].label = "메모"
+        model.draft?.fields[last].value = "첫 줄\n둘째 줄"
+    }
+    model.moveField("password", by: -1)
+    model.moveField(name, by: -1)
+    model.saveEditing()
+    #expect(model.failure == nil)
+    model.query = "AWS"
+    let detail = try #require(model.detail)
+    #expect(detail.tags == ["업무", "클라우드"])
+    #expect(detail.sections.map(\.label) == ["IAM"])
+    let owner = try #require(detail.fields.first { $0.label == "담당자" })
+    #expect(owner.section == detail.sections.first?.id)
+    #expect(owner.text.contains("류현승"))
+    #expect(detail.fields.first { $0.label == "메모" }?.value == "첫 줄\n둘째 줄")
+    let order = detail.fields.map(\.id)
+    #expect((order.firstIndex(of: "password") ?? 0) < (order.firstIndex(of: "username") ?? 0))
+
+    model.beginEditing()
+    model.removeSection(try #require(model.detail?.sections.first?.id))
+    model.saveEditing()
+    #expect(model.detail?.sections.isEmpty == true)
+    #expect(model.detail?.fields.contains { $0.label == "담당자" } == false)
+}
+
 @Test @MainActor func trashesAndRestores() throws {
     let model = try seededModel()
     model.query = "카카오"
