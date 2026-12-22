@@ -48,7 +48,9 @@ import Testing
     model.toggleFavorite()
     UserDefaults.standard.set(true, forKey: key)
     model.reload()
-    #expect(model.items.first?.id == last.id)
+    let leading = model.items.prefix { $0.favorite }
+    #expect(leading.contains { $0.id == last.id })
+    #expect(model.items.dropFirst(leading.count).allSatisfy { !$0.favorite })
 }
 
 @Test @MainActor func anItemWindowKeepsItsOwnSelection() throws {
