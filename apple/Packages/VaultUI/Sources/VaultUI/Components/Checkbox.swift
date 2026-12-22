@@ -1,0 +1,40 @@
+import SwiftUI
+
+// 여러 개 중에 고르는 자리에 쓴다. 바로 켜고 끄는 설정은 vaultSwitch.
+// 라벨까지 눌러 고를 수 있게 상자와 라벨을 한 줄로 묶는다.
+public struct VaultCheckboxStyle: ToggleStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.checkbox, style: .continuous)
+        HStack(spacing: 0) {
+            shape
+                .fill(configuration.isOn ? SwiftUI.Color(Tokens.Colors.accent) : .clear)
+                .overlay {
+                    if !configuration.isOn {
+                        shape.strokeBorder(SwiftUI.Color(Tokens.Colors.outline), lineWidth: 1.5)
+                    }
+                }
+                .overlay {
+                    if configuration.isOn {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.token(Tokens.Colors.onAccent))
+                    }
+                }
+                .frame(width: Tokens.Size.checkbox, height: Tokens.Size.checkbox)
+                .padding(.leading, Tokens.Space.rowLeading)
+            configuration.label
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { configuration.isOn.toggle() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
+    }
+}
+
+extension ToggleStyle where Self == VaultCheckboxStyle {
+    public static var vaultCheckbox: VaultCheckboxStyle { VaultCheckboxStyle() }
+}

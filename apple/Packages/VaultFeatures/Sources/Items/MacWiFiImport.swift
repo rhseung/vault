@@ -67,13 +67,14 @@ struct MacWiFiImport: View {
     private var networks: some View {
         FieldGroup {
             ForEach(saved) { network in
-                FieldRow(network.ssid) {
-                    Text(Self.securityTitle(network.security))
-                } actions: {
-                    Toggle(network.ssid, isOn: binding(network.ssid))
-                        .labelsHidden()
-                        .toggleStyle(.vaultSwitch)
+                Toggle(isOn: binding(network.ssid)) {
+                    FieldRow(network.ssid) {
+                        Text(Self.securityTitle(network.security))
+                    } actions: {
+                        EmptyView()
+                    }
                 }
+                .toggleStyle(.vaultCheckbox)
             }
         }
     }

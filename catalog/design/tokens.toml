@@ -274,6 +274,7 @@ section-gap = 18
 toolbar = 44
 
 [size]
+checkbox = 16
 control = 28
 # iOS는 손가락으로 누르므로 버튼을 HIG 최소 터치 영역에 맞춘다.
 control-touch = 44
@@ -296,6 +297,7 @@ window-min-width = 720
 window-min-height = 480
 
 [radius]
+checkbox = 4
 menu-item = 6
 # 겹친 모서리는 안쪽 반경 + 간격 = 바깥 반경으로 맞춘다.
 # 아이콘 5 + 줄 안 여백 7 = 줄 12, 줄 12 + list-padding 6 = 판 18, 판 18 + panel-inset 6 = 창 24.
