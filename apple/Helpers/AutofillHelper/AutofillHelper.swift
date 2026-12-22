@@ -52,10 +52,24 @@ final class Shortcut {
             nil,
             nil
         )
-        let fill = EventHotKeyID(signature: OSType(0x5641_4C54), id: 1)
-        RegisterEventHotKey(UInt32(kVK_ANSI_Backslash), UInt32(cmdKey), fill, GetApplicationEventTarget(), 0, &hotKey)
-        let palette = EventHotKeyID(signature: OSType(0x5641_4C54), id: 2)
-        RegisterEventHotKey(UInt32(kVK_ANSI_Backslash), UInt32(cmdKey | optionKey), palette, GetApplicationEventTarget(), 0, &paletteKey)
+        register()
+    }
+
+    // 맥 앱이 설정에서 바꾼 단축키는 데몬에 있다. 데몬이 아직 없으면 기본값으로 건다.
+    func register() {
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        if let paletteKey { UnregisterEventHotKey(paletteKey) }
+        hotKey = nil
+        paletteKey = nil
+        let saved = try? DaemonClient().call("daemon.shortcuts")
+        if let fill = HelperShortcut.read(saved, .fill) {
+            let id = EventHotKeyID(signature: OSType(0x5641_4C54), id: 1)
+            RegisterEventHotKey(fill.key, fill.modifiers, id, GetApplicationEventTarget(), 0, &hotKey)
+        }
+        if let palette = HelperShortcut.read(saved, .palette) {
+            let id = EventHotKeyID(signature: OSType(0x5641_4C54), id: 2)
+            RegisterEventHotKey(palette.key, palette.modifiers, id, GetApplicationEventTarget(), 0, &paletteKey)
+        }
     }
 
     func pressed(palette: Bool) {
@@ -327,6 +341,8 @@ final class StatusReporter {
             }
         case .report:
             break
+        case .shortcuts:
+            Shortcut.shared.register()
         }
         report()
     }

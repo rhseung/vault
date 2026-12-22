@@ -30,6 +30,7 @@ mod projects;
 mod proxy;
 mod rng;
 mod sealed;
+mod shortcuts;
 mod ssh;
 
 use rng::OsRng;
@@ -65,6 +66,7 @@ pub struct Daemon {
     helper: Option<Value>,
     agents: agents::Agents,
     projects: projects::Projects,
+    shortcuts: shortcuts::Shortcuts,
 }
 
 impl Daemon {
@@ -94,6 +96,7 @@ impl Daemon {
             helper: None,
             agents: agents::Agents::default(),
             projects: projects::Projects::default(),
+            shortcuts: shortcuts::Shortcuts::default(),
         }
     }
 
@@ -276,20 +279,9 @@ impl Daemon {
                     "only people and the Vault app read the audit log",
                 ),
             },
-            "helper.report" | "helper" if matches!(caller, Caller::Agent { .. }) => error(
-                ErrorCode::Denied,
-                "only the Vault app and its helper read helper status",
-            ),
-            // 헬퍼의 권한 상태는 헬퍼 프로세스만 알 수 있다. 샌드박스 안의 맥 앱은 데몬을 거쳐 읽는다.
-            "helper.report" => {
-                let mut report = input;
-                if let Some(object) = report.as_object_mut() {
-                    object.insert("reported_ms".into(), json!(now_ms));
-                }
-                self.helper = Some(report);
-                Response::Ok(json!({}))
+            "helper.report" | "helper" | "shortcuts" | "shortcuts.set" => {
+                self.helper_op(op, input, caller, now_ms)
             }
-            "helper" => Response::Ok(self.helper.clone().unwrap_or_else(|| json!({ "running": false }))),
             "projects" | "project.add" | "project.forget" if matches!(caller, Caller::Agent { .. }) => {
                 error(ErrorCode::Denied, "only the Vault app and people manage projects")
             }
@@ -341,6 +333,35 @@ impl Daemon {
                 code: ErrorCode::UnknownOp,
                 message: format!("no op `daemon.{op}`"),
             },
+        }
+    }
+
+    fn helper_op(&mut self, op: &str, input: Value, caller: &Caller, now_ms: u64) -> Response {
+        match op {
+            "helper.report" | "helper" if matches!(caller, Caller::Agent { .. }) => error(
+                ErrorCode::Denied,
+                "only the Vault app and its helper read helper status",
+            ),
+            // 헬퍼의 권한 상태는 헬퍼 프로세스만 알 수 있다. 샌드박스 안의 맥 앱은 데몬을 거쳐 읽는다.
+            "helper.report" => {
+                let mut report = input;
+                if let Some(object) = report.as_object_mut() {
+                    object.insert("reported_ms".into(), json!(now_ms));
+                }
+                self.helper = Some(report);
+                Response::Ok(json!({}))
+            }
+            "helper" => Response::Ok(self.helper.clone().unwrap_or_else(|| json!({ "running": false }))),
+            "shortcuts" | "shortcuts.set" if matches!(caller, Caller::Agent { .. }) => error(
+                ErrorCode::Denied,
+                "only the Vault app and its helper change shortcuts",
+            ),
+            "shortcuts" => Response::Ok(self.shortcuts.get()),
+            "shortcuts.set" => match self.shortcuts.set(&input) {
+                Ok(()) => Response::Ok(self.shortcuts.get()),
+                Err(message) => error(ErrorCode::Input, &message),
+            },
+            _ => error(ErrorCode::UnknownOp, op),
         }
     }
 
@@ -524,6 +545,7 @@ impl Daemon {
             self.grant_cache.set_file(dir.join("grant-cache.bin"));
             self.audit.open(dir.join("audit.jsonl"))?;
             self.projects.open(dir.join("projects.json"))?;
+            self.shortcuts.open(dir.join("shortcuts.json"))?;
         }
         match std::fs::remove_file(socket) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),

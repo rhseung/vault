@@ -288,6 +288,7 @@ public struct VaultMenuBarContent: View {
 
 public struct VaultSettings: View {
     @AppStorage("showsMenuBarExtra") private var showsMenuBarExtra = true
+    @AppStorage(Clipboard.clearAfterKey) private var clipboardSeconds = 90
     @Bindable private var lock: VaultLock
 
     public init(lock: VaultLock) {
@@ -306,6 +307,13 @@ public struct VaultSettings: View {
             }
             Toggle("잠자기 때 잠그기", isOn: $lock.lockOnSleep)
             Toggle("화면 잠금 때 잠그기", isOn: $lock.lockOnScreenLock)
+            Picker("복사한 비밀번호 지우기", selection: $clipboardSeconds) {
+                Text("30초 뒤").tag(30)
+                Text("90초 뒤").tag(90)
+                Text("3분 뒤").tag(180)
+                Text("10분 뒤").tag(600)
+                Text("안 함").tag(0)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 380)
