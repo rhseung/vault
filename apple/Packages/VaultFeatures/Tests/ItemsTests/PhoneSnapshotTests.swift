@@ -36,6 +36,21 @@ import VaultUI
             .frame(width: 393, height: 852, alignment: .top)
             .background(.token(Tokens.Colors.background))
     }
+    try write("ipad-split", to: folder) {
+        HStack(spacing: 0) {
+            PadSidebar(model: model, open: { _ in }, lock: {})
+                .padding(.top, 24)
+                .frame(maxHeight: .infinity, alignment: .top)
+            Divider()
+            PadItemList(model: model)
+                .frame(width: 360)
+                .frame(maxHeight: .infinity, alignment: .top)
+            Divider()
+            ItemDetailColumn(model: model, staticRendering: true)
+        }
+        .frame(width: 1180, height: 820)
+        .background(.token(Tokens.Colors.background))
+    }
     try write("ios-locked", to: folder) {
         PhoneLockedView(needsAccount: false, unlock: {}, create: {})
             .frame(width: 393, height: 852)
