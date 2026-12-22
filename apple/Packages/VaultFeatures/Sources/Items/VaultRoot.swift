@@ -302,6 +302,7 @@ public struct VaultMenuBarContent: View {
 
 public struct VaultSettings: View {
     @AppStorage("showsMenuBarExtra") private var showsMenuBarExtra = true
+    @AppStorage(ReminderScheduler.leadDaysKey) private var expiryLeadDays = 30
     @AppStorage(Clipboard.clearAfterKey) private var clipboardSeconds = 90
     @Bindable private var lock: VaultLock
 
@@ -321,6 +322,13 @@ public struct VaultSettings: View {
             }
             Toggle("잠자기 때 잠그기", isOn: $lock.lockOnSleep)
             Toggle("화면 잠금 때 잠그기", isOn: $lock.lockOnScreenLock)
+            Picker("만료 알림", selection: $expiryLeadDays) {
+                Text("30일 전").tag(30)
+                Text("7일 전").tag(7)
+                Text("하루 전").tag(1)
+                Text("당일만").tag(0)
+                Text("안 함").tag(-1)
+            }
             Picker("복사한 비밀번호 지우기", selection: $clipboardSeconds) {
                 Text("30초 뒤").tag(30)
                 Text("90초 뒤").tag(90)
