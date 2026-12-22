@@ -64,6 +64,7 @@ public final class VaultSession {
         self.slotCloud = slotCloud
         self.onUnlock = onUnlock
         self.onRestore = onRestore
+        lock.whenLocked { try? engine.lock() }
     }
 
     // 이 기기에 KeyBundle이 없으면 처음부터 금고 만들기를 보여 준다. 그전에는 물어볼 기기 사본이 없어 생체 인증이 뜨지 않는다.

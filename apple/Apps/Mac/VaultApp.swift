@@ -24,6 +24,7 @@ struct VaultApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             VaultCopyCommands()
+            LockCommands(lock: services.session.lock)
             ActivityCommands()
             UpdateCommands(updater: services.updater)
         }
@@ -103,6 +104,7 @@ final class AppServices {
         let sharedBox = SharedBox()
         let session = VaultSession(
             engine: engine,
+            lock: VaultLock(store: .standard, idleTime: VaultLock.systemIdleTime),
             account: "default",
             deviceCopy: DeviceKeyCache(methods: UnlockMethods.load(appGroup: Self.appGroup)),
             bundles: KeyBundleFile(directory: directory),
@@ -139,9 +141,22 @@ final class AppServices {
     private func startBackground() {
         let watcher = approvals
         Task { await watcher.watch() }
+        Self.watchLock(session.lock, items: model)
         Self.scheduleBackups(backups, session: session)
         DaemonAgent.register()
         updater.start()
+    }
+
+    // 창을 닫아 둬도 자동 잠금 시계와 잠자기·화면 잠금 감시는 돌아야 한다.
+    private static func watchLock(_ lock: VaultLock, items: ItemsModel) {
+        lock.whenLocked { items.lockDown() }
+        lock.observeSystem()
+        Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                lock.tick()
+            }
+        }
     }
 
     private static func scheduleBackups(_ backups: BackupSchedule, session: VaultSession) {
@@ -191,6 +206,18 @@ final class AppServices {
             },
             apply: { methods in try? session.useUnlockMethods(methods) }
         )
+    }
+}
+
+private struct LockCommands: Commands {
+    let lock: VaultLock
+
+    var body: some Commands {
+        CommandGroup(after: .appSettings) {
+            Button("지금 잠그기") { lock.lock() }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(lock.isLocked)
+        }
     }
 }
 
