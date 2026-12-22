@@ -96,7 +96,7 @@ const EXPIRING_DAYS: u32 = 60;
 pub fn run(state: &State, input: Input, env: &Env) -> Result<Output, OpError> {
     let items: Vec<&Item> = state
         .items()
-        .filter(|item| item.trashed_ms.is_none() && !item.draft)
+        .filter(|item| item.in_use() && !item.draft)
         .collect();
     let mut reuse: BTreeMap<&str, usize> = BTreeMap::new();
     let mut accounts: BTreeMap<(String, &str), usize> = BTreeMap::new();

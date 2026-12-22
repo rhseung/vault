@@ -11,6 +11,12 @@ public final class ItemsModel {
     public var query = "" {
         didSet { reload() }
     }
+    public var sort = ItemSort(rawValue: UserDefaults.standard.string(forKey: "itemSort") ?? "") ?? .title {
+        didSet {
+            UserDefaults.standard.set(sort.rawValue, forKey: "itemSort")
+            reload()
+        }
+    }
     public var selection: String? {
         didSet {
             guard selection != oldValue else { return }
@@ -27,6 +33,7 @@ public final class ItemsModel {
     public private(set) var twoFactorCount = 0
     public private(set) var atRiskCount = 0
     public private(set) var trashCount = 0
+    public private(set) var archiveCount = 0
     public private(set) var categoryCounts: [ItemCategory: Int] = [:]
     public internal(set) var failure: String?
     public internal(set) var health = HealthReport.empty
@@ -79,6 +86,7 @@ public final class ItemsModel {
         do {
             let active = try list(trashed: false)
             let trashed = try list(trashed: true)
+            let archived = try list(trashed: false, archived: true)
             health = try checkHealth()
             summaries = Dictionary(active.map { ($0.id, $0) }) { first, _ in first }
             allCount = active.count
@@ -86,9 +94,10 @@ public final class ItemsModel {
             twoFactorCount = active.count(where: \.twoFactor)
             atRiskCount = health.findings.count
             trashCount = trashed.count
+            archiveCount = archived.count
             tags = Array(Set(active.flatMap(\.tags))).sorted()
             categoryCounts = Dictionary(grouping: active) { ItemCategory.of($0.type) }.mapValues(\.count)
-            items = filtered(filter == .trash ? trashed : active)
+            items = sorted(filtered(filter == .trash ? trashed : filter == .archive ? archived : active))
             failure = nil
         } catch {
             failure = "\(error)"
@@ -185,15 +194,16 @@ public final class ItemsModel {
         record(try engine.run(op, input: IdInput(id: id)).effects)
     }
 
-    private func list(trashed: Bool) throws -> [ItemSummary] {
+    private func list(trashed: Bool, archived: Bool = false) throws -> [ItemSummary] {
         let text = query.trimmingCharacters(in: .whitespaces)
-        let result = try engine.run("item.list", input: ListInput(query: text.isEmpty ? nil : text, trashed: trashed))
+        let input = ListInput(query: text.isEmpty ? nil : text, trashed: trashed, archived: archived)
+        let result = try engine.run("item.list", input: input)
         return try decoder.decode(ListOutput.self, from: result.output).items
     }
 
     private func filtered(_ items: [ItemSummary]) -> [ItemSummary] {
         switch filter {
-        case .all, .trash: items
+        case .all, .trash, .archive: items
         case .favorites: items.filter(\.favorite)
         case .twoFactor: items.filter(\.twoFactor)
         case .atRisk: items.filter { health.items.contains($0.id) }
@@ -268,6 +278,7 @@ private struct CreateInput: Encodable {
 private struct ListInput: Encodable {
     let query: String?
     let trashed: Bool
+    let archived: Bool
 }
 
 private struct ListOutput: Decodable {
