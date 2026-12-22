@@ -79,19 +79,23 @@ struct SecurityView: View {
         }
     }
 
+    private static let labels: [HealthReport.Problem: String] = [
+        .breached: "유출됨",
+        .siteBreach: "사이트 유출 뒤 그대로",
+        .weak: "약함",
+        .insecure: "http 주소",
+        .expired: "만료됨",
+        .expiring: "곧 만료",
+        .twoFactor: "2FA 가능",
+        .passkey: "패스키 가능",
+    ]
+
     static func status(_ issue: HealthReport.Issue) -> String {
         switch issue.problem {
-        case .breached: "유출됨"
         case .reused: "\(issue.detail ?? "2")곳에서 씀"
-        case .weak: "약함"
-        case .expired: "만료됨"
         case .recoveryCodes: "코드 \(issue.detail ?? "0")개 남음"
-        case .expiring: "곧 만료"
-        case .twoFactor: "2FA 가능"
-        case .siteBreach: "사이트 유출 뒤 그대로"
-        case .insecure: "http 주소"
         case .duplicate: "같은 계정 \(issue.detail ?? "2")개"
-        case .passkey: "패스키 가능"
+        default: labels[issue.problem] ?? ""
         }
     }
 

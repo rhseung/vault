@@ -35,20 +35,10 @@ public struct BreachRanges: Sendable {
         guard let url = URL(string: "https://haveibeenpwned.com/api/v3/breaches") else { return [] }
         var request = URLRequest(url: url)
         request.setValue("Vault", forHTTPHeaderField: "User-Agent")
-        guard let data = try? await fetch(request), let listed = try? JSONDecoder().decode([Listed].self, from: data) else { return [] }
+        guard let data = try? await fetch(request), let listed = try? JSONDecoder().decode([ListedBreach].self, from: data) else { return [] }
         return listed.compactMap { entry in
             guard let domain = entry.domain, !domain.isEmpty else { return nil }
             return SiteBreach(domain: domain.lowercased(), date: entry.breachDate)
-        }
-    }
-
-    private struct Listed: Decodable {
-        let domain: String?
-        let breachDate: String
-
-        enum CodingKeys: String, CodingKey {
-            case domain = "Domain"
-            case breachDate = "BreachDate"
         }
     }
 
@@ -64,5 +54,15 @@ public struct SiteBreach: Codable, Equatable, Sendable {
     public init(domain: String, date: String) {
         self.domain = domain
         self.date = date
+    }
+}
+
+private struct ListedBreach: Decodable {
+    let domain: String?
+    let breachDate: String
+
+    enum CodingKeys: String, CodingKey {
+        case domain = "Domain"
+        case breachDate = "BreachDate"
     }
 }
