@@ -22,9 +22,11 @@ struct WiFiPanel: View {
                         .controlSize(.small)
                         .frame(width: Tokens.Size.button, height: Tokens.Size.button)
                 } else {
-                    Button("연결") { Task { await join() } }
-                        .buttonStyle(.capsule(.primary))
-                        .padding(.trailing, Tokens.Space.grid)
+                    Button("연결") {
+                        model.withWiFiPassword("Wi-Fi 연결") { approved in Task { await join(approved: approved) } }
+                    }
+                    .buttonStyle(.capsule(.primary))
+                    .padding(.trailing, Tokens.Space.grid)
                 }
             }
             FieldRow("QR 코드") {
@@ -39,7 +41,11 @@ struct WiFiPanel: View {
                 }
             } actions: {
                 Button {
-                    qr = qr == nil ? Self.image(model.wifiQR()) : nil
+                    if qr != nil {
+                        qr = nil
+                    } else {
+                        model.withWiFiPassword("QR 보기") { approved in qr = Self.image(model.wifiQR(approved: approved)) }
+                    }
                 } label: {
                     Image(systemName: qr == nil ? "qrcode" : "eye.slash")
                 }
@@ -55,8 +61,8 @@ struct WiFiPanel: View {
         }
     }
 
-    private func join() async {
-        guard let network = model.wifiNetwork() else { return }
+    private func join(approved: Bool) async {
+        guard let network = model.wifiNetwork(approved: approved) else { return }
         joining = true
         defer { joining = false }
         do {
