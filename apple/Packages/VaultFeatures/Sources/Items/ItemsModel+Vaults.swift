@@ -16,10 +16,12 @@ extension ItemsModel {
         if let id, let binding = resolve(id) {
             engine = binding.engine
             record = binding.record
+            files = binding.files
             vault = id
         } else {
             engine = personal.engine
             record = personal.record
+            files = personalFiles
             vault = nil
         }
         selection = nil

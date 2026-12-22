@@ -56,7 +56,7 @@ import VaultUI
 }
 
 @MainActor
-private func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
+func writeView(_ scene: String, to folder: URL, @ViewBuilder content: () -> some View) throws {
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua

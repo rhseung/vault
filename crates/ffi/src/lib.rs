@@ -6,6 +6,7 @@ use vault_core::model::{Clock, Effect, Item, State};
 use vault_core::registry::{self, Caller, Env, FieldSpec, ItemTypeSpec, OpError, OpKind};
 use vault_core::sync::record::RecordType;
 
+mod attachment;
 mod backup;
 mod browser;
 mod cxp;

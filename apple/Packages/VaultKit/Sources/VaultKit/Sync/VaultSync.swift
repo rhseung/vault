@@ -21,8 +21,8 @@ public enum VaultScope: Sendable, Equatable {
 }
 
 public actor VaultSync: CKSyncEngineDelegate {
-    private let handle: CoreHandle
-    private let cache: RecordCache
+    let handle: CoreHandle
+    let cache: RecordCache
     private let queue: PendingQueue?
     let database: CKDatabase
     let zoneID: CKRecordZone.ID
@@ -114,6 +114,7 @@ public actor VaultSync: CKSyncEngineDelegate {
                 engine?.state.add(pendingRecordZoneChanges: [.saveRecord(recordID(id))])
             case "delete-item":
                 cache.remove(id)
+                for file in files.ids(of: id) { files.remove(file) }
                 engine?.state.add(pendingRecordZoneChanges: [
                     .deleteRecord(recordID(id)), .saveRecord(recordID(Self.tombstonePrefix + id)),
                 ])
@@ -171,6 +172,10 @@ public actor VaultSync: CKSyncEngineDelegate {
             if sharingRecords.removeValue(forKey: name) != nil {
                 continue
             }
+            if name.hasPrefix(Self.attachmentPrefix) {
+                files.remove(String(name.dropFirst(Self.attachmentPrefix.count)))
+                continue
+            }
             cache.remove(name)
             try? handle.core.forgetItem(id: name)
         }
@@ -178,7 +183,11 @@ public actor VaultSync: CKSyncEngineDelegate {
 
     private func sentChanges(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, syncEngine: CKSyncEngine) {
         for record in sent.savedRecords {
-            try? cache.store(systemFieldsOf: record)
+            if record.recordType == CloudKitSchema.RecordType.attachment.rawValue {
+                storeAttachmentSystemFields(of: record)
+            } else {
+                try? cache.store(systemFieldsOf: record)
+            }
         }
         for failure in sent.failedRecordSaves {
             failed(failure, syncEngine: syncEngine)
@@ -214,6 +223,9 @@ public actor VaultSync: CKSyncEngineDelegate {
         if name.hasPrefix(Self.devicePrefix) {
             return outgoingDevice(id)
         }
+        if name.hasPrefix(Self.attachmentPrefix) {
+            return outgoingAttachment(id)
+        }
         let previous = cache.entry(name)
         guard let sealed = try? handle.core.sealItem(id: name, previousKey: previous?.key) else {
             engine?.state.remove(pendingRecordZoneChanges: [.saveRecord(id)])
@@ -228,6 +240,9 @@ public actor VaultSync: CKSyncEngineDelegate {
             .init(systemFields: previous?.systemFields, schema: sealed.schema, key: sealed.key, content: sealed.content),
             for: name
         )
+        if let old = previous?.key {
+            rekeyAttachments(of: name, from: old, to: sealed.key)
+        }
         return record
     }
 
@@ -246,6 +261,10 @@ public actor VaultSync: CKSyncEngineDelegate {
         }
         if Self.sharingTypes.contains(record.recordType) {
             sharingRecords[name] = record
+            return
+        }
+        if record.recordType == CloudKitSchema.RecordType.attachment.rawValue {
+            receiveAttachment(record)
             return
         }
         guard record.recordType == CloudKitSchema.RecordType.item.rawValue,
@@ -278,7 +297,10 @@ public actor VaultSync: CKSyncEngineDelegate {
         let id = failure.record.recordID
         switch failure.error.code {
         case .serverRecordChanged:
-            if let server = failure.error.serverRecord {
+            // 파일은 내 쪽 암호문이 항상 최신 항목 키로 봉인한 것이다. 서버 판의 태그만 받아 덮어쓴다.
+            if let server = failure.error.serverRecord, server.recordType == CloudKitSchema.RecordType.attachment.rawValue {
+                storeAttachmentSystemFields(of: server)
+            } else if let server = failure.error.serverRecord {
                 receive(server)
             }
             syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
@@ -325,6 +347,9 @@ extension VaultSync {
         let rotated = try handle.core.rotateVaultKey(rootKey: rootKey, account: account, nowMs: now)
         try await saveBundle(rotated.bundle)
         for item in rotated.items {
+            if let old = cache.entry(item.id)?.key {
+                rekeyAttachments(of: item.id, from: old, to: item.key)
+            }
             let entry = RecordCache.Entry(
                 systemFields: cache.entry(item.id)?.systemFields,
                 schema: item.schema,
