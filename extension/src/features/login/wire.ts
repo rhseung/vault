@@ -9,7 +9,9 @@ export type LoginRequest =
   | { action: "save"; username: string; password: string }
   | { action: "offer"; username: string; password: string }
   | { action: "pending" }
-  | { action: "last" };
+  | { action: "last" }
+  | { action: "identifier"; username: string }
+  | { action: "identifier-get" };
 
 export type Accounts = { host: string; accounts: SiteAccount[] };
 export type Filled = {
@@ -21,6 +23,7 @@ export type Filled = {
 };
 export type Offer = { host: string; username: string; password: string };
 export type LastFilled = { item: string; title: string; host: string; at: number };
+export type Identifier = { host: string; username: string; at: number };
 
 export const ask = <T>(request: LoginRequest) =>
   browser.runtime.sendMessage({ kind: LOGIN, request }) as Promise<T | undefined>;
