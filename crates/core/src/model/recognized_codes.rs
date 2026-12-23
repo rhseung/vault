@@ -144,6 +144,42 @@ impl Area {
     }
 }
 
+/// Text recognition reads some Latin letters as Cyrillic ones that look the same, which breaks codes and keys.
+#[must_use]
+pub fn fold_lookalikes(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\u{0430}' => 'a',
+            '\u{0441}' => 'c',
+            '\u{0435}' => 'e',
+            '\u{0456}' => 'i',
+            '\u{0458}' => 'j',
+            '\u{043E}' => 'o',
+            '\u{0440}' => 'p',
+            '\u{0455}' => 's',
+            '\u{0445}' => 'x',
+            '\u{0443}' => 'y',
+            '\u{0410}' => 'A',
+            '\u{0412}' => 'B',
+            '\u{0421}' => 'C',
+            '\u{0415}' => 'E',
+            '\u{041D}' => 'H',
+            '\u{0406}' => 'I',
+            '\u{0408}' => 'J',
+            '\u{041A}' => 'K',
+            '\u{041C}' => 'M',
+            '\u{041E}' => 'O',
+            '\u{0420}' => 'P',
+            '\u{0405}' => 'S',
+            '\u{0422}' => 'T',
+            '\u{0425}' => 'X',
+            '\u{0423}' => 'Y',
+            '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
+            other => other,
+        })
+        .collect()
+}
+
 /// Finds recovery codes among all the text on a screen, where most words are not codes.
 ///
 /// Codes come as a list of same-length strings close together. A lone code counts only under a title.
@@ -252,7 +288,7 @@ fn with_letter_only<'a>(run: Vec<&'a Token<'a>>, area: &Area, tokens: &'a [Token
 
 #[cfg(test)]
 mod tests {
-    use super::{RecognizedLine, find_recovery_codes};
+    use super::{RecognizedLine, find_recovery_codes, fold_lookalikes};
 
     const ROW: f64 = 0.02;
 
@@ -383,6 +419,12 @@ mod tests {
             found(&lines).0,
             ["1a2b3-c4d5e", "6f7g8-h9j2k", "3m4n5-p6q7r", "8s9t2-u3v4w"]
         );
+    }
+
+    #[test]
+    fn lookalike_letters_become_latin() {
+        assert_eq!(fold_lookalikes("5\u{0445}6y7\u{2013}z8a9b"), "5x6y7-z8a9b");
+        assert_eq!(fold_lookalikes("복구 코드"), "복구 코드");
     }
 
     #[test]

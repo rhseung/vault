@@ -67,6 +67,13 @@ pub fn find_recovery_codes(lines: Vec<ScreenLine>, titles: Vec<ScreenLine>) -> S
     }
 }
 
+/// Turns Cyrillic letters that text recognition mistook for Latin ones back into Latin.
+#[uniffi::export]
+#[must_use]
+pub fn fold_lookalikes(text: &str) -> String {
+    model::fold_lookalikes(text)
+}
+
 /// Builds an `otpauth://totp/` link from a setup key a site shows next to its QR code.
 ///
 /// # Errors

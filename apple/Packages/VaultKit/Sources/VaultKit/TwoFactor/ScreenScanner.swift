@@ -95,7 +95,7 @@ public enum ScreenScanner {
         return (request.results ?? []).compactMap { observation in
             guard let text = observation.topCandidates(1).first?.string else { return nil }
             let box = observation.boundingBox
-            return ScreenLine(text: text, x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+            return ScreenLine(text: foldLookalikes(text: text), x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
         }
     }
 
