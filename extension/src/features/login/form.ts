@@ -81,11 +81,24 @@ export function submits(target: EventTarget | null): boolean {
   if (button === null) {
     return false;
   }
-  if (button.matches('button[type="submit"], input[type="submit"], button:not([type])')) {
+  if (button.matches('button[type="submit"], input[type="submit"]')) {
     return true;
   }
   const name = label(button);
-  return name !== "" && !ASIDE.test(name) && !REVEAL.test(name);
+  if (ASIDE.test(name) || REVEAL.test(name)) {
+    return false;
+  }
+  return name !== "" || button.matches("button:not([type])");
+}
+
+// 제출한 뒤 로그인을 그만두는 클릭인지. 폼이 남아 있을 때 누른 이름 없는 버튼은 창을 닫는 ×로 본다.
+export function abandons(target: EventTarget | null): boolean {
+  const button = target instanceof Element ? target.closest<HTMLElement>(`a, ${BUTTONS}`) : null;
+  if (button === null || submits(button)) {
+    return false;
+  }
+  const name = label(button);
+  return ASIDE.test(name) || (name === "" && passwordInputs().length > 0);
 }
 
 // 사이트가 onclick으로 로그인을 거는 type="button"과 role="button"까지 버튼으로 본다.

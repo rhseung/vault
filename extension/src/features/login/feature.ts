@@ -3,6 +3,7 @@ import { readSettings } from "../../platform/settings";
 import { defineFeature } from "../feature";
 
 import {
+  abandons,
   codeInput,
   formGone,
   identifierInput,
@@ -238,6 +239,7 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
       return withoutPassword(offer);
     }
     case "dismiss": {
+      await offering.get(tab);
       await forget(tab);
       return true;
     }
@@ -341,14 +343,22 @@ function capture() {
     void browser.runtime.sendMessage({ kind: LOGIN, request: { action: "dismiss" } });
     return;
   }
+  clearInterval(settling);
+  submitted = true;
+  const attempt = ++attempts;
   void ask({
     action: "offer",
     username,
     password: field.value,
     ...(newPassword === undefined ? {} : { newPassword }),
   }).then((offered) => {
+    if (attempt !== attempts || !submitted) {
+      return undefined;
+    }
     if (offered === true) {
       settle();
+    } else {
+      submitted = false;
     }
     return undefined;
   });
@@ -356,6 +366,19 @@ function capture() {
 
 const SETTLE_EVERY_MS = 400;
 let settling: ReturnType<typeof setInterval> | undefined;
+// 제출한 뒤 결과를 기다리는 중인지. 답이 늦게 온 앞 제출은 attempts로 가려낸다.
+let submitted = false;
+let attempts = 0;
+
+// 틀린 비밀번호로 제출한 뒤 취소하거나 비밀번호 찾기로 가도 칸이 사라진다. 로그인한 것으로 보지 않게 제안을 지운다.
+function abandon() {
+  if (!submitted) {
+    return;
+  }
+  submitted = false;
+  clearInterval(settling);
+  void ask({ action: "dismiss" });
+}
 
 // 페이지를 새로 열지 않는 사이트에서는 비밀번호 칸이 사라진 것을 로그인이 끝난 신호로 본다.
 // 폼을 다시 그리는 사이 잠깐 없어지는 일이 있어 두 번 이어서 없을 때만 묻는다.
@@ -369,6 +392,7 @@ function settle() {
       void ask({ action: "settled" });
     }
     if (gone >= 2 || Date.now() > until) {
+      submitted = false;
       clearInterval(settling);
     }
   }, SETTLE_EVERY_MS);
@@ -389,6 +413,8 @@ function watchSubmit(user?: string, password?: string) {
     (event) => {
       if (submits(event.target)) {
         capture();
+      } else if (abandons(event.target)) {
+        abandon();
       }
     },
     true,
@@ -396,6 +422,9 @@ function watchSubmit(user?: string, password?: string) {
   document.addEventListener(
     "keydown",
     (event) => {
+      if (event.key === "Escape") {
+        abandon();
+      }
       if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
         capture();
       }
@@ -407,11 +436,18 @@ function watchSubmit(user?: string, password?: string) {
 // 같은 입력란으로 두 번 묻지 않는다. 화면이 바뀌어 새 입력란이 생기면 다시 묻는다.
 const seen = new WeakSet<HTMLInputElement>();
 
+async function recall(password: HTMLInputElement | undefined) {
+  if (password !== undefined && usernameInput(password) === undefined) {
+    remembered = (await ask({ action: "identifier-get" })) as string | undefined;
+  }
+}
+
 async function scan() {
   // 패널은 하나뿐이라 저장을 묻는 동안에는 다른 패널로 덮지 않는다. 틀린 비밀번호를 고쳐 다시 보내는 것은 계속 본다.
   if (show.saving()) {
     if (passwordInputs().length > 0 || identifierInput() !== undefined) {
       watchSubmit();
+      await recall(passwordInputs()[0]);
     }
     return;
   }
@@ -433,9 +469,7 @@ async function scan() {
   }
   seen.add(target);
   watchSubmit();
-  if (password !== undefined && usernameInput(password) === undefined) {
-    remembered = (await ask({ action: "identifier-get" })) as string | undefined;
-  }
+  await recall(password);
   const accounts = (await ask({ action: "accounts" })) as Accounts | undefined;
   const usable = accounts?.accounts.filter((a) => a.password) ?? [];
   const same = usable.filter((a) => remembered !== undefined && a.user === remembered);
