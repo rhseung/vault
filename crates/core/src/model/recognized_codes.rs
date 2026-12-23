@@ -156,6 +156,7 @@ pub fn find_recovery_codes(lines: &[RecognizedLine], titles: &[RecognizedLine]) 
         .flat_map(|line| {
             RecoveryCodes::parse(&line.text)
                 .into_iter()
+                .flat_map(mend_spaces)
                 .map(move |code| Token { code, line })
         })
         .filter(Token::looks_like_code)
@@ -194,6 +195,19 @@ pub fn find_recovery_codes(lines: &[RecognizedLine], titles: &[RecognizedLine]) 
         codes,
         titled: is_titled,
         wants_title: has_candidate && !is_titled,
+    }
+}
+
+// 글자 인식은 두 열을 한 칸만 띄어 한 줄로 잇거나, 하이픈이 든 코드 안에 없는 칸을 넣는다.
+fn mend_spaces(code: String) -> Vec<String> {
+    if !code.contains('-') || !code.contains(' ') {
+        return vec![code];
+    }
+    let parts: Vec<&str> = code.split(' ').collect();
+    if parts.iter().all(|p| p.trim_matches('-').contains('-')) {
+        parts.into_iter().map(str::to_owned).collect()
+    } else {
+        vec![parts.concat()]
     }
 }
 
@@ -356,6 +370,19 @@ mod tests {
         assert!(find_recovery_codes(&lines, &korean).titled);
         let elsewhere = [at("백업 코드", 0.3, 40.0)];
         assert!(!find_recovery_codes(&lines, &elsewhere).titled);
+    }
+
+    #[test]
+    fn spaces_added_by_recognition_are_mended() {
+        let lines = column(
+            &["1a2b3-c4d5e 6f7g8-h9j2k", "3m4n5- p6q7r", "8s9t2-u3v4 w"],
+            0.3,
+            4.0,
+        );
+        assert_eq!(
+            found(&lines).0,
+            ["1a2b3-c4d5e", "6f7g8-h9j2k", "3m4n5-p6q7r", "8s9t2-u3v4w"]
+        );
     }
 
     #[test]
