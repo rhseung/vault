@@ -14,6 +14,7 @@ type SavePanelProps = {
   vault?: string;
   saving?: boolean;
   update?: boolean;
+  onUnlock?: () => void;
   name?: string;
   onName?: (name: string) => void;
   onSave: () => void;
@@ -42,6 +43,7 @@ export function SavePanel({
   vault = "개인",
   saving = false,
   update = false,
+  onUnlock,
   name,
   onName,
   onSave,
@@ -70,9 +72,9 @@ export function SavePanel({
           )}
           <span className="panel__actions">
             {onNever === undefined ? null : <Button onClick={onDismiss}>나중에</Button>}
-            <Button kind="primary" disabled={saving} onClick={onSave}>
-              {kind === "passkey" ? <FingerprintIcon size={14} /> : null}
-              {update ? "업데이트" : "저장"}
+            <Button kind="primary" disabled={saving} onClick={onUnlock ?? onSave}>
+              {kind === "passkey" || onUnlock !== undefined ? <FingerprintIcon size={14} /> : null}
+              {onUnlock !== undefined ? "잠금 해제" : update ? "업데이트" : "저장"}
             </Button>
           </span>
         </>

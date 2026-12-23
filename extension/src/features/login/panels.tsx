@@ -1,10 +1,18 @@
 import { AccountPanel, type SiteAccount } from "../../ui/AccountPanel";
 import { CodePanel } from "../../ui/CodePanel";
-import { mountPanel } from "../../ui/mount";
+import { enterBelongsToPage } from "../../ui/keys";
+import { type Mounted, mountPanel } from "../../ui/mount";
 import { SavePanel } from "../../ui/SavePanel";
 
 import { setValue } from "./form";
-import { type Filled, LOGIN, type LastFilled, type ShownOffer } from "./wire";
+import {
+  ask,
+  type Filled,
+  LOGIN,
+  type LastFilled,
+  type LoginRequest,
+  type ShownOffer,
+} from "./wire";
 
 function accounts(site: string, list: SiteAccount[], fill: (item: string) => Promise<boolean>) {
   const panel = mountPanel();
@@ -21,46 +29,98 @@ function accounts(site: string, list: SiteAccount[], fill: (item: string) => Pro
   );
 }
 
-function save(offer: ShownOffer) {
+const RECHECK_MS = 1500;
+const UNLOCK_WAIT_MS = 30_000;
+
+let savePanel: Mounted | undefined;
+
+function save(first: ShownOffer) {
   const panel = mountPanel();
+  savePanel = panel;
+  let offer = first;
   let name = offer.title;
-  const send = (request: object) =>
-    browser.runtime.sendMessage({ kind: LOGIN, request }).finally(() => panel.close());
-  const render = (saving: boolean) =>
+  let busy = false;
+  let unlockUntil = 0;
+  const send = (request: LoginRequest) => ask(request).finally(() => panel.close());
+  const change = (value: string) => {
+    name = value;
+    render();
+  };
+  const submit = async () => {
+    busy = true;
+    render();
+    const reply = await ask<{ locked?: ShownOffer }>({ action: "save", title: name }).catch(
+      () => undefined,
+    );
+    if (reply?.locked === undefined) {
+      panel.close();
+      return;
+    }
+    offer = reply.locked;
+    busy = false;
+    render();
+    void recheck();
+  };
+  const unlock = () => {
+    unlockUntil = Date.now() + UNLOCK_WAIT_MS;
+    render();
+    void ask({ action: "unlock" });
+  };
+  const render = () => {
+    const locked = offer.kind === "locked";
     panel.render(
       <SavePanel
         site={offer.host}
         kind="login"
         user={offer.username}
-        saving={saving}
-        update={offer.kind !== "new"}
-        {...(offer.kind === "new"
-          ? {
-              name,
-              onName: (value: string) => {
-                name = value;
-                render(saving);
-              },
-            }
-          : { itemTitle: offer.title })}
-        onSave={() => {
-          render(true);
-          void send({ action: "save", title: name });
-        }}
+        saving={busy || (locked && Date.now() < unlockUntil)}
+        update={offer.kind === "update" || offer.kind === "finish"}
+        {...(offer.kind === "new" ? { name, onName: change } : {})}
+        {...(offer.kind === "update" || offer.kind === "finish" ? { itemTitle: offer.title } : {})}
+        {...(locked ? { onUnlock: unlock } : { onNever: () => void send({ action: "never" }) })}
+        onSave={() => void submit()}
         onDismiss={() => void send({ action: "dismiss" })}
-        onNever={() => void send({ action: "never" })}
         onClose={() => void send({ action: "dismiss" })}
       />,
     );
-  render(false);
+  };
+  // 잠금은 이 버튼이 아니라 맥 앱에서 풀 수도 있어, 풀릴 때까지 보고 있다가 저장할 것인지 맞춰 본다.
+  const recheck = async (): Promise<void> => {
+    await new Promise((done) => setTimeout(done, RECHECK_MS));
+    if (!panel.isOpen() || offer.kind !== "locked") {
+      return undefined;
+    }
+    if (document.visibilityState === "visible") {
+      const next = await ask<ShownOffer>({ action: "recheck" });
+      if (!panel.isOpen()) {
+        return undefined;
+      }
+      if (next === undefined || next === null) {
+        panel.close();
+        return undefined;
+      }
+      if (next.kind !== "locked") {
+        name = next.title;
+      }
+      offer = next;
+      render();
+    }
+    return recheck();
+  };
+  render();
+  if (offer.kind === "locked") {
+    void recheck();
+  }
 }
+
+const saving = () => savePanel?.isOpen() === true;
 
 function code(last: LastFilled, input: HTMLInputElement) {
   const panel = mountPanel();
   let value: { value: string; remaining: number; period: number } | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   function onKey(event: KeyboardEvent) {
-    if (event.key === "Enter" && value !== undefined) {
+    if (event.key === "Enter" && value !== undefined && !enterBelongsToPage(event)) {
       event.preventDefault();
       fill();
     }
@@ -116,4 +176,4 @@ function code(last: LastFilled, input: HTMLInputElement) {
     });
 }
 
-export const show = { accounts, save, code };
+export const show = { accounts, save, saving, code };

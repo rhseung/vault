@@ -3,8 +3,22 @@
 const visible = (input: HTMLInputElement) =>
   !input.disabled && !input.readOnly && input.offsetParent !== null && input.type !== "hidden";
 
+// "비밀번호 보기"를 누르면 type이 text로 바뀐다. 그래도 비밀번호 칸으로 본다.
+const passwords = new WeakSet<HTMLInputElement>();
+
 export function passwordInputs(root: ParentNode = document): HTMLInputElement[] {
-  return [...root.querySelectorAll<HTMLInputElement>('input[type="password"]')].filter(visible);
+  return [...root.querySelectorAll<HTMLInputElement>("input")].filter((input) => {
+    if (input.type === "password") {
+      passwords.add(input);
+    }
+    return passwords.has(input) && visible(input);
+  });
+}
+
+// 비밀번호 칸이 화면에서 모두 없어졌는지. 단일 페이지 앱은 로그인에 성공하면 폼을 치운다.
+// 인증 코드 칸이 남아 있으면 로그인이 아직 끝나지 않은 것이다.
+export function formGone(): boolean {
+  return passwordInputs().length === 0 && codeInput() === undefined;
 }
 
 export function usernameInput(password: HTMLInputElement): HTMLInputElement | undefined {
@@ -13,7 +27,7 @@ export function usernameInput(password: HTMLInputElement): HTMLInputElement | un
     ...scope.querySelectorAll<HTMLInputElement>(
       'input[type="email"], input[type="text"], input[type="tel"], input:not([type])',
     ),
-  ].filter(visible);
+  ].filter((input) => visible(input) && !passwords.has(input));
   const named = candidates.find((input) =>
     /username|email|login|user|account|id$/i.test(
       `${input.autocomplete} ${input.name} ${input.id}`,
@@ -57,6 +71,21 @@ export function codeInput(root: ParentNode = document): HTMLInputElement | undef
     const short = input.maxLength > 0 && input.maxLength <= 8;
     return short && ONE_TIME.test(`${input.name} ${input.id} ${input.placeholder}`);
   });
+}
+
+// 누르면 로그인으로 이어질 만한 버튼. 취소나 비밀번호 보기는 제출이 아니다.
+const ASIDE = /cancel|close|dismiss|\bback\b|forgot|취소|닫기|뒤로|이전|찾기|잊|지우기/i;
+
+export function submits(target: EventTarget | null): boolean {
+  const button = target instanceof Element ? target.closest<HTMLElement>(BUTTONS) : null;
+  if (button === null) {
+    return false;
+  }
+  if (button.matches('button[type="submit"], input[type="submit"], button:not([type])')) {
+    return true;
+  }
+  const name = label(button);
+  return name !== "" && !ASIDE.test(name) && !REVEAL.test(name);
 }
 
 // 사이트가 onclick으로 로그인을 거는 type="button"과 role="button"까지 버튼으로 본다.

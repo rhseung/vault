@@ -4,7 +4,11 @@ import styles from "./base.css?inline";
 
 import type { ReactNode } from "react";
 
-export type Mounted = { render: (node: ReactNode) => void; close: () => void };
+export type Mounted = {
+  render: (node: ReactNode) => void;
+  close: () => void;
+  isOpen: () => boolean;
+};
 
 // 페이지 CSS가 섞이지 않게 닫힌 shadow root에 그리고 오른쪽 위에 띄운다. 패널은 한 번에 하나만 둔다.
 let current: Mounted | undefined;
@@ -33,6 +37,7 @@ export function mountPanel(): Mounted {
         current = undefined;
       }
     },
+    isOpen: () => current === mounted,
   };
   current = mounted;
   return mounted;

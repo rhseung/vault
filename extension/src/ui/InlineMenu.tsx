@@ -90,7 +90,7 @@ export function InlineMenu({
           >
             <Glyph />
             <span className="menu-row__title">Vault 잠금 해제</span>
-            <span className="inline-menu__key">↩</span>
+            {active === 0 ? <span className="inline-menu__key">↩</span> : null}
           </button>
         </div>
       );
