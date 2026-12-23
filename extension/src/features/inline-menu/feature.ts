@@ -57,7 +57,8 @@ function render() {
   open.menu.render(open.state, open.active, {
     onPick: (item, guessed) => void pick(item, guessed),
     onHover: (index) => {
-      if (open !== undefined) {
+      // 메뉴가 멈춰 있는 포인터 밑에 뜨기만 해도 불리므로, 고르지 않은 상태를 바꾸지 않는다.
+      if (open !== undefined && open.active >= 0) {
         open.active = index;
         render();
       }
@@ -93,7 +94,7 @@ async function suggest(
   const rules = target.getAttribute("passwordrules") ?? undefined;
   const reply = await ask({ kind: "passwords", ...(rules === undefined ? {} : { rules }) });
   const passwords = ok<{ passwords: GeneratedPassword[] }>(reply)?.passwords ?? [];
-  if (passwords.length === 0 || document.activeElement !== target) {
+  if (passwords.length === 0 || document.activeElement !== target || typed(target)) {
     return false;
   }
   show(target, controls, fields, plan, { kind: "generate", passwords });
@@ -126,13 +127,18 @@ function useGenerated(value: string) {
   close();
 }
 
+const typed = (target: Control) => target instanceof HTMLInputElement && target.value !== "";
+
 function show(
   target: Control,
   controls: Control[],
   fields: PageField[],
   plan: Plan | undefined,
   state: MenuState,
+  asked = false,
 ) {
+  // 이미 값이 있는 칸의 Enter는 폼 제출이다. 화살표로 고르기 전에는 어느 줄도 고르지 않은 상태로 둔다.
+  const active = typed(target) && !asked ? -1 : 0;
   if (open?.target !== target) {
     close();
     open = {
@@ -143,10 +149,10 @@ function show(
       index: controls.indexOf(target),
       plan,
       state,
-      active: 0,
+      active,
     };
   } else {
-    Object.assign(open, { controls, fields, plan, state, active: 0 });
+    Object.assign(open, { controls, fields, plan, state, active });
   }
   render();
 }
@@ -171,13 +177,22 @@ async function code(controls: Control[], fields: PageField[], index: number): Pr
   return (await fillValues(controls, await ask({ kind: "code", fields, index }))) > 0;
 }
 
-async function focus(target: Control) {
+// asked는 화살표나 잠금 해제로 직접 부른 것, cleared는 칸을 비워 다시 여는 것이다.
+async function focus(target: Control, from: "focus" | "asked" | "cleared" = "focus") {
+  const asked = from === "asked";
   if (!(await readSettings()).inlineMenu) {
     return;
   }
   const controls = form(target);
   const fields = controls.map(describe);
   const index = controls.indexOf(target);
+  const before = target.value;
+  // 답을 기다리는 동안 다른 칸으로 옮겼거나 직접 치기 시작했으면 메뉴를 열지 않는다.
+  const left = () =>
+    document.activeElement !== target || (typed(target) && target.value !== before);
+  // 비밀번호가 이미 있으면 다음은 로그인 버튼이라 가리지 않는다. 아래 화살표로 부르면 연다.
+  const quiet =
+    !asked && target instanceof HTMLInputElement && target.type === "password" && typed(target);
   const reply = await ask({ kind: "candidates", fields });
   if (document.activeElement !== target) {
     return;
@@ -190,7 +205,9 @@ async function focus(target: Control) {
       ) {
         return;
       }
-      show(target, controls, fields, undefined, { kind: "locked", unlocking: false });
+      if (!quiet && !left()) {
+        show(target, controls, fields, undefined, { kind: "locked", unlocking: false }, asked);
+      }
     }
     return;
   }
@@ -208,7 +225,9 @@ async function focus(target: Control) {
     show(target, controls, fields, plan, { kind: "lookalike", imitates: found.lookalike });
     return;
   }
+  // 넣어 준 코드를 지운 것은 다른 코드를 치려는 것이라 다시 채우지 않는다.
   if (
+    from !== "cleared" &&
     plan.kind === "one-time-code" &&
     target.value === "" &&
     (await code(controls, fields, index))
@@ -216,8 +235,11 @@ async function focus(target: Control) {
     close();
     return;
   }
-  // 코드 승인을 기다리는 동안 다른 칸으로 옮겼으면 떠난 칸에 메뉴를 열지 않는다.
-  if (document.activeElement !== target) {
+  if (left()) {
+    return;
+  }
+  if (quiet) {
+    close();
     return;
   }
   const sure: MenuItem[] = [];
@@ -237,7 +259,7 @@ async function focus(target: Control) {
     close();
     return;
   }
-  show(target, controls, fields, plan, { kind: "items", sure, maybe });
+  show(target, controls, fields, plan, { kind: "items", sure, maybe }, asked);
 }
 
 async function pick(item: MenuItem, guessed: boolean) {
@@ -322,13 +344,15 @@ async function unlock() {
   if (current === undefined) {
     return;
   }
+  const before = current.target.value;
   current.state = { kind: "locked", unlocking: true };
   render();
   await ask({ kind: "unlock" });
-  if (await waitForUnlock(Date.now() + UNLOCK_WAIT_MS)) {
+  const unlocked = await waitForUnlock(Date.now() + UNLOCK_WAIT_MS);
+  if (unlocked && current.target.isConnected && current.target.value === before) {
     current.target.focus();
-    await focus(current.target);
-  } else {
+    await focus(current.target, "asked");
+  } else if (open === current) {
     close();
   }
 }
@@ -345,12 +369,27 @@ function keyInGenerator(event: KeyboardEvent, current: Open, passwords: Generate
   } else {
     return;
   }
+  consume(event);
+}
+
+// 로그인 패널도 window에서 같은 키를 듣는다. 칸 옆 메뉴가 먼저 받고 거기까지 가지 않게 한다.
+function consume(event: KeyboardEvent) {
   event.preventDefault();
-  event.stopPropagation();
+  event.stopImmediatePropagation();
 }
 
 function key(event: KeyboardEvent) {
   if (open === undefined) {
+    const target = event.target;
+    if (
+      event.key === "ArrowDown" &&
+      !waiting &&
+      target instanceof HTMLInputElement &&
+      target.type === "password" &&
+      fillable(target)
+    ) {
+      void focus(target, "asked");
+    }
     return;
   }
   if (open.state.kind === "generate") {
@@ -365,9 +404,12 @@ function key(event: KeyboardEvent) {
     open.active = (open.active + 1) % list.length;
     render();
   } else if (event.key === "ArrowUp" && list.length > 0) {
-    open.active = (open.active - 1 + list.length) % list.length;
+    open.active = (Math.max(open.active, 0) - 1 + list.length) % list.length;
     render();
-  } else if (event.key === "Enter" && open.state.kind === "locked") {
+  } else if (event.key === "ArrowDown" && open.state.kind === "locked") {
+    open.active = 0;
+    render();
+  } else if (event.key === "Enter" && open.state.kind === "locked" && open.active === 0) {
     void unlock();
   } else if (event.key === "Enter" && list[open.active] !== undefined) {
     const item = list[open.active] as MenuItem;
@@ -385,8 +427,25 @@ function key(event: KeyboardEvent) {
   } else {
     return;
   }
-  event.preventDefault();
-  event.stopPropagation();
+  consume(event);
+}
+
+// 직접 치기 시작하면 메뉴를 닫아 Enter와 그 아래 버튼을 돌려주고, 칸을 비우면 다시 연다.
+function input(event: Event) {
+  const target = event.target;
+  if (filling || waiting || !event.isTrusted || !(target instanceof HTMLInputElement)) {
+    return;
+  }
+  if (target.value === "") {
+    if (open === undefined && fillable(target)) {
+      void focus(target, "cleared");
+    }
+  } else if (
+    open?.target === target &&
+    (open.state.kind === "items" || open.state.kind === "locked" || open.state.kind === "generate")
+  ) {
+    close();
+  }
 }
 
 export const feature = defineFeature({
@@ -420,6 +479,7 @@ export const feature = defineFeature({
       },
       true,
     );
-    document.addEventListener("keydown", key, true);
+    document.addEventListener("input", input, true);
+    window.addEventListener("keydown", key, true);
   },
 });

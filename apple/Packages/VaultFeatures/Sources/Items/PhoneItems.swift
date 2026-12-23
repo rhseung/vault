@@ -31,6 +31,7 @@ enum PhoneChip: CaseIterable {
 
 struct PhoneItemList: View {
     @Bindable var model: ItemsModel
+    @Binding var path: [String]
     @State private var scanning = false
 
     var body: some View {
@@ -64,7 +65,8 @@ struct PhoneItemList: View {
                 Menu {
                     ForEach(ItemCategory.allCases, id: \.self) { category in
                         Button(category.title, systemImage: category.systemImage) {
-                            model.create(type: category.types.min() ?? "login", title: "")
+                            model.create(type: category.types.first ?? "login", title: "")
+                            showDraft()
                         }
                     }
                 } label: {
@@ -84,6 +86,11 @@ struct PhoneItemList: View {
         .fullScreenCover(isPresented: $scanning) {
             PhoneScanSheet(model: model)
         }
+        .onAppear(perform: showDraft)
+    }
+
+    private func showDraft() {
+        if model.isEditing, let id = model.selection { path = [id] }
     }
 }
 
@@ -182,12 +189,16 @@ struct PhoneDetail: View {
     let model: ItemsModel
     let id: String
     @State private var scanningCodes = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ItemDetailColumn(model: model, staticRendering: false)
             .background(.token(Tokens.Colors.background))
             .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(model.isEditing)
+            .toolbar(model.isEditing ? .hidden : .automatic, for: .tabBar)
             .onAppear { model.selection = id }
+            .onChange(of: model.selection) { if model.selection != id && model.summaries[id] == nil { dismiss() } }
             .toolbar {
                 if model.detail?.type == "login" {
                     ToolbarItem(placement: .topBarTrailing) {

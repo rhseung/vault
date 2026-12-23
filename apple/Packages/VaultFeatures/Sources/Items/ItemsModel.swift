@@ -125,7 +125,7 @@ public final class ItemsModel {
             }
             failure = nil
         } catch {
-            failure = "\(error)"
+            failure = "항목 읽지 못함"
         }
         picked.formIntersection(items.map(\.id))
         defer { for window in windows.allObjects { window.reload() } }
@@ -190,18 +190,6 @@ public final class ItemsModel {
         }
     }
 
-    public func create(type: String, title: String) {
-        perform {
-            let result = try engine.run("item.create", input: CreateInput(type: type, title: title))
-            record(result.effects)
-            let id = try decoder.decode(IdInput.self, from: result.output).id
-            filter = .all
-            selection = id
-            beginEditing()
-            draft?.isNew = true
-        }
-    }
-
     func trash() {
         guard let id = selection else { return }
         perform { try run("item.trash", id: id) }
@@ -233,13 +221,15 @@ public final class ItemsModel {
     }
 
     func perform(_ body: () throws -> Void) {
+        var failed: String?
         do {
             try body()
-            failure = nil
         } catch {
-            failure = "\(error)"
+            failed = (error as? SaveProblem)?.message ?? "변경하지 못함"
         }
+        // reload가 failure를 지우므로 다시 읽은 뒤에 적는다.
         reload()
+        if let failed { failure = failed }
     }
 
     private func run(_ op: String, id: String) throws {
@@ -331,11 +321,6 @@ private struct FavoriteInput: Encodable {
 private struct ColorInput: Encodable {
     let id: String
     let color: String
-}
-
-private struct CreateInput: Encodable {
-    let type: String
-    let title: String
 }
 
 private struct ListInput: Encodable {

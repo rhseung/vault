@@ -135,6 +135,10 @@ extension ItemsModel {
     }
 }
 
+struct SaveProblem: Error {
+    let message: String
+}
+
 @MainActor
 struct ItemEditing {
     let item: String
@@ -148,19 +152,20 @@ struct ItemEditing {
     }
 
     func save(_ draft: ItemDraft, over detail: ItemDetail) throws {
-        for id in draft.removed {
+        try checkPasted(draft, type: detail.type)
+        for id in draft.removed where detail.fields.contains(where: { $0.id == id }) {
             _ = try run("item.remove-field", RemoveField(item: item, field: id))
         }
-        for id in draft.removedSections {
+        for id in draft.removedSections where detail.sections.contains(where: { $0.id == id }) {
             _ = try run("item.remove-section", RemoveSection(item: item, section: id))
         }
         let sections = try saveSections(draft)
         var values: [String: String] = [:]
-        var placed: [String: String] = [:]
-        for field in draft.fields {
+        var placed = try saveTemplateFields(draft)
+        for field in draft.fields where !field.isTemplate {
             let section = field.section.map { sections[$0] ?? $0 }
             if field.isNew {
-                guard !field.label.isEmpty || !field.value.isEmpty else { continue }
+                guard field.isKept else { continue }
                 let input = AddField(
                     item: item,
                     kind: field.kind,
@@ -192,10 +197,25 @@ struct ItemEditing {
         }
     }
 
+    // 템플릿 칸은 item.edit로 넣어야 섹션과 순서를 템플릿에서 받는다.
+    private func saveTemplateFields(_ draft: ItemDraft) throws -> [String: String] {
+        let kept = draft.fields.filter { $0.isTemplate && $0.isKept }
+        let plain = kept.filter { $0.editor != .paste }
+        if !plain.isEmpty {
+            let values = Dictionary(uniqueKeysWithValues: plain.map { ($0.id, $0.value) })
+            _ = try run("item.edit", Edit(id: item, title: nil, tags: nil, fields: values))
+        }
+        for field in kept {
+            if field.editor == .paste { record(try paste(field, into: item, of: engine)) }
+            try saveSettings(field, label: field.templateLabel ?? "")
+        }
+        return Dictionary(uniqueKeysWithValues: kept.map { ($0.id, $0.id) })
+    }
+
     private func saveSections(_ draft: ItemDraft) throws -> [String: String] {
         var created: [String: String] = [:]
-        for section in draft.sections {
-            if section.isNew {
+        for section in draft.sections where draft.keeps(section) {
+            if section.isNew && !section.isTemplate {
                 let output = try run("item.add-section", AddSection(item: item, label: section.label.isEmpty ? "섹션" : section.label))
                 created[section.id] = try JSONDecoder().decode(AddedSection.self, from: output).section
             } else if section.label != section.original {
@@ -207,10 +227,39 @@ struct ItemEditing {
 
     private func saveExisting(_ field: FieldDraft, before: ItemDetail.Field?, values: inout [String: String]) throws {
         guard let before else { return }
+        try saveSettings(field, label: before.label)
+        guard field.value != field.original else { return }
+        switch field.editor {
+        case .paste: record(try paste(field, into: item, of: engine))
+        case .readOnly: break
+        default: values[field.id] = field.value
+        }
+    }
+
+    // 붙여넣은 글은 읽지 못할 수 있다. 버릴 엔진에 먼저 넣어 봐야 실패했을 때 이 항목은 바뀐 것 없이 남는다.
+    private func checkPasted(_ draft: ItemDraft, type: String) throws {
+        let pasted = draft.fields.filter { $0.editor == .paste && $0.value != $0.original && (!$0.isNew || $0.isTemplate) }
+        guard !pasted.isEmpty else { return }
+        let scratch = VaultEngine(device: "check")
+        let created = try scratch.run("item.create", input: CreateInput(type: type, title: ""))
+        let id = try JSONDecoder().decode(IdInput.self, from: created.output).id
+        for field in pasted { _ = try paste(field, into: id, of: scratch) }
+    }
+
+    private func paste(_ field: FieldDraft, into id: String, of engine: VaultEngine) throws -> [Data] {
+        let op = field.kind == "recovery-codes" ? "item.recovery-codes-set" : "item.env-paste"
+        do {
+            return try engine.run(op, input: Paste(id: id, text: field.value)).effects
+        } catch {
+            throw SaveProblem(message: "\(field.label) 읽지 못함")
+        }
+    }
+
+    private func saveSettings(_ field: FieldDraft, label: String) throws {
         let changedSettings =
             field.urlMatch != field.originalURLMatch || field.reauth != field.originalReauth
             || field.autosubmit != field.originalAutosubmit
-        if field.label != before.label || field.kind != field.originalKind || changedSettings {
+        if field.label != label || field.kind != field.originalKind || changedSettings {
             var edit = EditField(item: item, field: field.id, label: field.label, kind: nil, urlMatch: nil)
             edit.kind = field.kind == field.originalKind ? nil : field.kind
             edit.urlMatch = field.urlMatch == field.originalURLMatch ? nil : field.urlMatch.rawValue
@@ -218,22 +267,11 @@ struct ItemEditing {
             edit.autosubmit = field.autosubmit == field.originalAutosubmit ? nil : field.autosubmit.rawValue
             _ = try run("item.edit-field", edit)
         }
-        guard field.value != field.original else { return }
-        switch field.editor {
-        case .paste where field.kind == "recovery-codes":
-            _ = try run("item.recovery-codes-set", Paste(id: item, text: field.value))
-        case .paste:
-            _ = try run("item.env-paste", Paste(id: item, text: field.value))
-        case .readOnly:
-            break
-        default:
-            values[field.id] = field.value
-        }
     }
 
     // 고른 순서대로 하나씩 맨 뒤로 보내면 그 순서가 된다.
     private func arrange(_ draft: ItemDraft, sections: [String: String], placed: [String: String]) throws {
-        for section in draft.sections {
+        for section in draft.sections where draft.keeps(section) {
             _ = try run("item.move-section", MoveSection(item: item, section: sections[section.id] ?? section.id))
         }
         for field in draft.fields {

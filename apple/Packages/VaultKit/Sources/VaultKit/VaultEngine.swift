@@ -4,6 +4,7 @@ import VaultCore
 
 public typealias ItemTypeInfo = VaultCore.ItemTypeInfo
 public typealias FieldInfo = VaultCore.FieldInfo
+public typealias SectionInfo = VaultCore.SectionInfo
 public typealias OpInfo = VaultCore.OpInfo
 public typealias CoreError = VaultCore.CoreError
 

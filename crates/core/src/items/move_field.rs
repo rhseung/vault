@@ -37,10 +37,8 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
             field: input.field,
         });
     }
-    if let Some(section) = &input.section
-        && !item.sections.contains_key(section)
-    {
-        return Err(OpError::Input);
+    if let Some(section) = &input.section {
+        layout::ensure_section(&mut item, spec, section)?;
     }
     let anchor = input
         .anchor

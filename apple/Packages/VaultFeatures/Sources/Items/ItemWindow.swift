@@ -22,6 +22,7 @@ public struct ItemWindow: View {
                 ItemDetailColumn(model: own, staticRendering: false)
                     .navigationTitle(own.detail?.title ?? "")
                     .environment(\.siteIcons, .live)
+                    .failureAlert(own)
                     .focusedSceneValue(\.focusedItems, own)
                     .focusedSceneValue(\.vaultItemCopy, own.isEditing ? nil : own.selectionCopy)
             } else {

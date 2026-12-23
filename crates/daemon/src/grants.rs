@@ -342,9 +342,7 @@ impl Daemon {
         cached_for: Option<&str>,
         now_ms: u64,
     ) -> Result<Vec<(String, Secret)>, Response> {
-        if self.is_unlocked() && now_ms.saturating_sub(self.last_used_ms) > self.idle_lock_ms {
-            self.lock();
-        }
+        self.lock_if_idle(now_ms);
         let wanted: Vec<&Wanted> = entries.iter().filter(|e| !e.external).collect();
         if !self.is_unlocked() {
             return cached_for

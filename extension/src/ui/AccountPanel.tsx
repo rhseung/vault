@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { enterBelongsToPage } from "./keys";
 import { ItemIcon } from "./List";
 import { KeyCap, Panel } from "./Panel";
 
@@ -43,7 +44,11 @@ export function AccountPanel({ site, accounts, onPick, onClose }: AccountPanelPr
         event.preventDefault();
         const step = event.key === "ArrowDown" ? 1 : -1;
         setSelected((index) => (index + step + accounts.length) % accounts.length);
-      } else if (event.key === "Enter" && accounts[selected] !== undefined) {
+      } else if (
+        event.key === "Enter" &&
+        accounts[selected] !== undefined &&
+        !enterBelongsToPage(event)
+      ) {
         event.preventDefault();
         onPick(accounts[selected]);
       }

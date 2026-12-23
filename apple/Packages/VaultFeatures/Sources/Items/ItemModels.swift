@@ -47,15 +47,7 @@ public struct ItemDetail: Decodable, Equatable, Sendable {
         }
 
         var shown: String {
-            guard id == "security" else { return text }
-            return switch text {
-            case "unsecured": "열림"
-            case "wep": "WEP"
-            case "wpa-personal": "WPA"
-            case "wpa2-personal": "WPA2"
-            case "wpa3-personal": "WPA3"
-            default: text
-            }
+            id == "security" ? WiFiSecurity(rawValue: text)?.title ?? text : text
         }
     }
 
@@ -102,7 +94,8 @@ public enum ItemCategory: String, CaseIterable, Sendable {
         }
     }
 
-    public var types: Set<String> {
+    // 새 항목 메뉴도 이 순서다. 종류 하나만 고르게 하는 곳은 맨 앞 타입으로 만든다.
+    public var types: [String] {
         switch self {
         case .login: ["login"]
         case .payment: ["card", "bank-account"]
@@ -138,156 +131,6 @@ public enum ItemSort: String, CaseIterable, Sendable {
         case .title: "이름"
         case .updated: "최근 수정"
         }
-    }
-}
-
-struct FieldDraft: Identifiable, Equatable {
-    var id: String
-    var label: String
-    var value: String
-    var original: String
-    var section: String?
-    var concealed: Bool
-    var kind = "text"
-    var originalKind = "text"
-    var custom = true
-    var isNew = false
-    var urlMatch = URLMatch.domain
-    var originalURLMatch = URLMatch.domain
-    var autosubmit = AutoSubmit.usual
-    var originalAutosubmit = AutoSubmit.usual
-    var reauth = false
-    var originalReauth = false
-
-    // 복구 코드와 env 묶음은 값을 통째로 고치지 않고 붙여넣은 글을 더한다. 패스키와 파일은 편집 화면에서 고치지 않는다.
-    var editor: FieldEditor {
-        switch kind {
-        case "name": .name
-        case "address": .address
-        case "recovery-codes", "key-value": .paste
-        case "passkey", "file": .readOnly
-        case "multiline", "concealed-multiline": .multiline
-        case "url": .website
-        default: concealed ? .concealed : .line
-        }
-    }
-}
-
-enum URLMatch: String, CaseIterable, Identifiable {
-    case domain
-    case host
-    case exact
-    case regex
-    case never
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .domain: "같은 도메인"
-        case .host: "같은 호스트"
-        case .exact: "주소 전체"
-        case .regex: "정규식"
-        case .never: "제안 안 함"
-        }
-    }
-}
-
-enum AutoSubmit: String, CaseIterable, Identifiable {
-    case usual = ""
-    case always
-    case never
-
-    init(_ value: Bool?) {
-        switch value {
-        case .some(true): self = .always
-        case .some(false): self = .never
-        case .none: self = .usual
-        }
-    }
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .usual: "설정 따르기"
-        case .always: "항상 제출"
-        case .never: "제출 안 함"
-        }
-    }
-}
-
-enum FieldEditor {
-    case line, concealed, multiline, website, name, address, paste, readOnly
-}
-
-enum NewFieldKind: String, CaseIterable, Identifiable {
-    case text
-    case concealed
-    case multiline
-    case website = "url"
-    case email
-    case phone
-    case date
-    case monthYear = "month-year"
-    case number
-    case pin
-    case totp
-    case name
-    case address
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .text: "텍스트"
-        case .concealed: "숨긴 값"
-        case .multiline: "여러 줄"
-        case .website: "웹사이트"
-        case .email: "이메일"
-        case .phone: "전화번호"
-        case .date: "날짜"
-        case .monthYear: "월과 연도"
-        case .number: "숫자"
-        case .pin: "PIN"
-        case .totp: "일회용 코드"
-        case .name: "이름"
-        case .address: "주소"
-        }
-    }
-
-    var concealed: Bool { self == .concealed || self == .pin }
-}
-
-struct SectionDraft: Identifiable, Equatable {
-    var id: String
-    var label: String
-    var original: String
-    var isNew = false
-}
-
-struct ItemDraft: Equatable {
-    var title: String
-    var tags: String
-    var originalTags: [String]
-    var sections: [SectionDraft]
-    var fields: [FieldDraft]
-    var removed: [String] = []
-    var removedSections: [String] = []
-    var originalLayout: [String] = []
-    var isNew = false
-
-    // 섹션 순서와 섹션마다의 칸 순서. 바뀌었을 때만 저장에서 다시 늘어놓는다.
-    var layout: [String] {
-        sections.map { "s:" + $0.id } + fields.map { "f:\($0.section ?? "")/\($0.id)" }
-    }
-
-    func fields(in section: String?) -> [FieldDraft] {
-        fields.filter { $0.section == section }
-    }
-
-    var tagList: [String] {
-        tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 }
 

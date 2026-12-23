@@ -27,9 +27,7 @@ impl Daemon {
     }
 
     fn ssh_ready(&mut self, now_ms: u64) -> Result<(), Response> {
-        if self.is_unlocked() && now_ms.saturating_sub(self.last_used_ms) > self.idle_lock_ms {
-            self.lock();
-        }
+        self.lock_if_idle(now_ms);
         if !self.is_unlocked() {
             // 에이전트 요청이 오면 앱이 Touch ID를 띄우게 한다.
             self.unlock_requested = true;

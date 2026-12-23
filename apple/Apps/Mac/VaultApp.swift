@@ -25,7 +25,7 @@ struct VaultApp: App {
         .commands {
             VaultCopyCommands()
             ExchangeCommands(model: services.model)
-            ItemCommands(model: services.model)
+            ItemCommands(model: services.model, lock: services.session.lock)
             ScreenCodeCommands(model: services.model)
             LockCommands(lock: services.session.lock)
             ActivityCommands()
@@ -190,9 +190,12 @@ final class AppServices {
     // 터미널과 에이전트의 잠금 해제 요청은 앱이 Touch ID로 받아 데몬에 키를 넘긴다(developer-secrets.md 3절).
     private static func makeBridge(session: VaultSession, box: SyncBox, items: ItemsModel) -> DaemonBridge {
         DaemonBridge(
+            // iCloud 계정이 바뀌면 화면은 열린 채 엔진만 잠긴다. 그때도 데몬은 옛 계정의 키를 버려야 한다.
+            isOpen: { !session.lock.isLocked && session.engine.isUnlocked },
+            unlock: { try await session.unlock(reason: "터미널에서 Vault 열기") },
+            copyRevision: { await box.sync?.daemonRevision() ?? 0 },
             handoff: {
                 let engine = session.engine
-                if !engine.isUnlocked { try await session.unlock(reason: "터미널에서 Vault 열기") }
                 let records = await box.sync?.daemonRecords() ?? []
                 let copy = try engine.deviceCopy()
                 let vault = try engine.vaultName()
@@ -321,6 +324,16 @@ final class VaultAppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
         Task { @MainActor in try? await Self.shared?.accept(metadata) }
+    }
+
+    // 앱이 꺼지면 화면 잠금과 잠자기를 볼 곳이 없으므로 데몬도 잠근다. 답이 없는 데몬 때문에 종료가 멈추지 않게 1초만 기다린다.
+    func applicationWillTerminate(_ notification: Notification) {
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = try? DaemonClient().call("daemon.lock")
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 1)
     }
 }
 

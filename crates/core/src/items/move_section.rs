@@ -25,9 +25,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         .ok_or_else(|| OpError::NotFound(input.item.clone()))?;
     let spec = layout::spec(&item)?;
     layout::materialize(&mut item, spec);
-    if !item.sections.contains_key(&input.section) {
-        return Err(OpError::Input);
-    }
+    layout::ensure_section(&mut item, spec, &input.section)?;
     let anchor = input
         .anchor
         .as_deref()
@@ -41,4 +39,27 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         effects: vec![Effect::PutItem(Box::new(item))],
         output: Output {},
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::items::test_support::{apply, login};
+    use crate::registry::{Caller, Env, OpError};
+
+    #[test]
+    fn opens_an_unused_template_section() {
+        let (mut state, id) = login();
+        let input = json!({ "item": id, "section": "two-factor" });
+        assert!(apply(&mut state, &super::SPEC, input).is_some());
+        assert!(
+            state
+                .item(&id)
+                .is_some_and(|i| i.sections.contains_key("two-factor"))
+        );
+        let unknown = json!({ "item": id, "section": "nope" });
+        let outcome = super::SPEC.run(&state, unknown, &Env::fixed(Caller::Human));
+        assert!(matches!(outcome, Err(OpError::Input)));
+    }
 }
