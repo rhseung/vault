@@ -59,10 +59,13 @@ export function Monogram({ text, background, foreground = "#FFFFFF" }: MonogramP
   );
 }
 
-const swatch = (color: string | null | undefined) =>
-  color
-    ? { background: `var(--color-item-${color})`, foreground: `var(--color-item-${color}-glyph)` }
-    : { background: "var(--color-item-icon)", foreground: "var(--color-item-icon-glyph)" };
+const swatch = (color: string | null | undefined) => {
+  const name = `--color-item-${color || "icon"}`;
+  return {
+    background: `color-mix(in srgb, var(${name}) var(--item-icon-opacity, 100%), transparent)`,
+    foreground: `var(${name}-glyph)`,
+  };
+};
 
 type ItemIconProps = {
   title: string;

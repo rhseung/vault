@@ -14,7 +14,7 @@ public struct CountdownRing: View {
     public var body: some View {
         ZStack {
             Circle()
-                .stroke(.token(Tokens.Colors.fill), lineWidth: 2)
+                .stroke(.surface(Tokens.Colors.fill), lineWidth: 2)
             Circle()
                 .trim(from: 0, to: period > 0 ? max(0, min(1, remaining / period)) : 0)
                 .stroke(.token(Self.tint(remaining: remaining)), style: StrokeStyle(lineWidth: 2, lineCap: .round))

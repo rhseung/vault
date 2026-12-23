@@ -60,7 +60,20 @@ private struct SamplePanels: View {
                 }
             }
             VStack(spacing: 24) {
-                PanelCard("코드 복사함", subtitle: "GitHub", primary: PanelAction("완료") {})
+                PanelCard("2단계 인증 추가", subtitle: "github.com", primary: PanelAction("완료") {}) {
+                    ListSurface {
+                        ListRow("GitHub", subtitle: "test", selected: true) {
+                            ItemIcon(type: "login", title: "GitHub")
+                        } trailing: {
+                            CountdownRing(remaining: 20, period: 30, size: 16)
+                        }
+                        ListRow("카드", subtitle: "0000") {
+                            ItemIcon(type: "card", title: "카드", color: "orange")
+                        } trailing: {
+                            Tag("곧 만료", tone: .warning)
+                        }
+                    }
+                }
                 Toast("비밀번호를 복사했습니다") { Text("90초") }
             }
         }

@@ -24,11 +24,11 @@ public struct LargeType: View {
                             Text("\(index + 1)")
                                 .tokenFont(Tokens.Fonts.label)
                                 .monospacedDigit()
-                                .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                                .foregroundStyle(.surface(Tokens.Colors.textTertiary))
                         }
                         .frame(width: cell, height: cell * 1.5)
                         .background(
-                            index.isMultiple(of: 2) ? Color.token(Tokens.Colors.fill) : Color.clear,
+                            index.isMultiple(of: 2) ? AnyShapeStyle(.surface(Tokens.Colors.fill)) : AnyShapeStyle(.clear),
                             in: RoundedRectangle(cornerRadius: Tokens.Radius.field)
                         )
                     }

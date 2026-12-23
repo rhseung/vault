@@ -118,7 +118,7 @@ public struct MenuRow: View {
             if let trailing {
                 Text(trailing)
                     .tokenFont(Tokens.Fonts.secondary)
-                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                    .foregroundStyle(.surface(Tokens.Colors.textTertiary))
             }
         }
         .lineLimit(1)
@@ -141,7 +141,7 @@ extension View {
         background {
             if selected {
                 RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
-                    .fill(.token(Tokens.Colors.listSelection))
+                    .fill(.surface(Tokens.Colors.listSelection))
                     .strokeBorder(.token(Tokens.Colors.listSelectionEdge), lineWidth: 1)
             }
         }

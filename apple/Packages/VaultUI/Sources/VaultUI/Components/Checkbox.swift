@@ -11,10 +11,10 @@ public struct VaultCheckboxStyle: ToggleStyle {
         let filled = configuration.isOn || configuration.isMixed
         HStack(spacing: 0) {
             shape
-                .fill(filled ? SwiftUI.Color(Tokens.Colors.accent) : .clear)
+                .fill(filled ? AnyShapeStyle(.surface(Tokens.Colors.accent)) : AnyShapeStyle(.clear))
                 .overlay {
                     if !filled {
-                        shape.strokeBorder(SwiftUI.Color(Tokens.Colors.outline), lineWidth: 1.5)
+                        shape.strokeBorder(.surface(Tokens.Colors.outline), lineWidth: 1.5)
                     }
                 }
                 .overlay {

@@ -279,6 +279,22 @@
   font-size: var(--font-code-size);
 }
 
+/* 유리 위에서는 안쪽 컴포넌트의 바탕도 비치는 색으로 바꾼다. 불투명하면 혼자 떠 보인다. */
+.panel,
+.toast,
+.inline-menu {
+  --item-icon-opacity: 60%;
+  --color-fill: var(--color-glass-fill);
+  --color-separator: var(--color-glass-separator);
+  --color-list-selection: var(--color-glass-selection);
+  --color-text-tertiary: var(--color-text-secondary);
+}
+
+.panel .button--primary,
+.inline-menu .button--primary {
+  background: var(--color-glass-accent);
+}
+
 /* 페이지 오른쪽 위 패널. 그림자는 패널 바깥 틀에만 두고 안쪽 카드는 평평하게. */
 .panel {
   width: 340px;

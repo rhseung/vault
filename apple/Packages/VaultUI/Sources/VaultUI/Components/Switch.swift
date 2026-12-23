@@ -7,7 +7,7 @@ public struct VaultSwitchStyle: ToggleStyle {
     // 라벨은 행 제목이 이미 보여 주므로 그리지 않고 손쉬운 사용에만 넘긴다.
     public func makeBody(configuration: Configuration) -> some View {
         Capsule()
-            .fill(configuration.isOn ? SwiftUI.Color(Tokens.Colors.accent) : SwiftUI.Color(Tokens.Colors.outline))
+            .fill(.surface(configuration.isOn ? Tokens.Colors.accent : Tokens.Colors.outline))
             .frame(width: 32, height: 18)
             .overlay(alignment: configuration.isOn ? .trailing : .leading) {
                 Circle()

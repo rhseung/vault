@@ -49,13 +49,14 @@ public struct GlassWindow<Sidebar: View, Toolbar: View, Content: View>: View {
             HStack(spacing: 0) {
                 titleLead
                     .frame(width: sidebarOpen.wrappedValue ? Tokens.Size.sidebar : nil, alignment: .leading)
-                toolbar
+                toolbar.onGlass()
                 Spacer(minLength: 0)
             }
             .frame(height: Tokens.Size.titleRow)
             HStack(spacing: 0) {
                 if sidebarOpen.wrappedValue {
                     sidebar
+                        .onGlass()
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
                 content
@@ -175,7 +176,7 @@ public struct SidebarCard: View {
         .frame(maxWidth: .infinity, minHeight: 62, maxHeight: 62, alignment: .topLeading)
         .background {
             if selected {
-                shape.fill(color)
+                shape.fill(color.opacity(GlassWash.selectedCard))
             } else {
                 shape.fill(.token(Tokens.Colors.sidebarCard))
                     .overlay(shape.strokeBorder(.token(Tokens.Colors.sidebarCardEdge)))
@@ -197,7 +198,7 @@ public struct SidebarSection: View {
     public var body: some View {
         Text(title)
             .tokenFont(Tokens.Fonts.label)
-            .foregroundStyle(.token(Tokens.Colors.textTertiary))
+            .foregroundStyle(.surface(Tokens.Colors.textTertiary))
             .padding(EdgeInsets(top: 12, leading: Tokens.Space.listItemHorizontal, bottom: Tokens.Space.grid, trailing: 0))
             .accessibilityAddTraits(.isHeader)
     }
@@ -237,7 +238,7 @@ public struct SidebarRow: View {
                 Text(count, format: .number)
                     .tokenFont(Tokens.Fonts.secondary)
                     .monospacedDigit()
-                    .foregroundStyle(.token(selected ? Tokens.Colors.accentText : Tokens.Colors.textTertiary))
+                    .foregroundStyle(.surface(selected ? Tokens.Colors.accentText : Tokens.Colors.textTertiary))
             }
         }
         .lineLimit(1)

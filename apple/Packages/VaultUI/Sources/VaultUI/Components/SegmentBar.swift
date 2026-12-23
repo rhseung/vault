@@ -25,7 +25,7 @@ public struct SegmentBar<Value: Hashable>: View {
                         .foregroundStyle(.token(chosen ? Tokens.Colors.text : Tokens.Colors.textSecondary))
                         .padding(.horizontal, Tokens.Space.grid * 2.5)
                         .frame(height: 22)
-                        .background(chosen ? AnyShapeStyle(.token(Tokens.Colors.card)) : AnyShapeStyle(.clear), in: Capsule())
+                        .background(chosen ? AnyShapeStyle(.surface(Tokens.Colors.card)) : AnyShapeStyle(.clear), in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -33,7 +33,7 @@ public struct SegmentBar<Value: Hashable>: View {
             }
         }
         .padding(2)
-        .background(.token(Tokens.Colors.fill), in: Capsule())
+        .background(.surface(Tokens.Colors.fill), in: Capsule())
         .fixedSize()
     }
 }

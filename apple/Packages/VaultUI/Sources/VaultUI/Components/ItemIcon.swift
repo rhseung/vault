@@ -51,6 +51,7 @@ public struct ItemIcon: View {
     private let size: Size
     private let site: String?
     @Environment(\.siteIcons) private var siteIcons
+    @Environment(\.onGlass) private var onGlass
     @State private var loaded: SiteIconArt?
 
     // icon은 항목에 고른 아이콘(emoji:, app:, image:)이다. 못 그리면 사이트와 타입 아이콘으로 내려간다.
@@ -78,6 +79,10 @@ public struct ItemIcon: View {
         return .sage
     }
 
+    private var faceBackground: SwiftUI.Color {
+        SwiftUI.Color(swatch.background).opacity(onGlass ? GlassWash.itemIcon : 1)
+    }
+
     // 모양은 아이콘이 직접 그린다. 부르는 쪽이 따로 자르면 화면마다 반경이 달라진다.
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
@@ -88,11 +93,11 @@ public struct ItemIcon: View {
                 Text(emoji)
                     .font(.system(size: size.side * 0.62))
                     .frame(width: size.side, height: size.side)
-                    .background(.token(swatch.background), in: shape)
+                    .background(faceBackground, in: shape)
             } else if let art = loaded ?? site.flatMap(siteIcons.cached) {
                 siteFace(art, shape: shape)
             } else {
-                glyphFace.background(.token(swatch.background), in: shape)
+                glyphFace.background(faceBackground, in: shape)
             }
         }
         .frame(width: size.side, height: size.side)
@@ -134,8 +139,8 @@ public struct ItemIcon: View {
             image
                 .frame(width: size.side * 0.7, height: size.side * 0.7)
                 .frame(width: size.side, height: size.side)
-                .background(.token(Tokens.Colors.siteIconBackground), in: shape)
-                .overlay(shape.strokeBorder(.token(Tokens.Colors.separator), lineWidth: 0.5))
+                .background(SwiftUI.Color(Tokens.Colors.siteIconBackground).opacity(onGlass ? GlassWash.siteIcon : 1), in: shape)
+                .overlay(shape.strokeBorder(.surface(Tokens.Colors.separator), lineWidth: 0.5))
         }
     }
 

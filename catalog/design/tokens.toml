@@ -113,6 +113,24 @@ dark = "#2F2D2AF7"
 light = "#FAF9F7B3"
 dark = "#242321CC"
 
+# 유리나 반투명 바탕 위에 놓는 것은 불투명하면 혼자 떠 보이므로 아래 색으로 바꿔 비치게 한다. 카드는 sidebar-card를 쓴다.
+[color.glass-fill]
+light = "#28262214"
+dark = "#FFFFFF17"
+
+[color.glass-separator]
+light = "#2826221F"
+dark = "#FFFFFF17"
+
+[color.glass-selection]
+light = "#FFFFFFA6"
+dark = "#00000059"
+
+# 비쳐도 흰 글자가 4.5:1을 넘게 accent보다 짙은 제이드에서 시작한다.
+[color.glass-accent]
+light = "#0B6650D9"
+dark = "#3FC49AD9"
+
 [color.text]
 light = "#1F1E1C"
 dark = "#F2F0EC"

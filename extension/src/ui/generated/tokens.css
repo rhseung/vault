@@ -15,6 +15,10 @@
   --color-danger-soft: #FBE4DD;
   --color-fill: #EEECE7;
   --color-glass: #FAF9F7B3;
+  --color-glass-accent: #0B6650D9;
+  --color-glass-fill: #28262214;
+  --color-glass-selection: #FFFFFFA6;
+  --color-glass-separator: #2826221F;
   --color-item-blue: #D7EDFD;
   --color-item-blue-glyph: #266186;
   --color-item-green: #DFEFDB;
@@ -140,6 +144,10 @@
     --color-danger-soft: #F28C7024;
     --color-fill: #2F2D2A;
     --color-glass: #242321CC;
+    --color-glass-accent: #3FC49AD9;
+    --color-glass-fill: #FFFFFF17;
+    --color-glass-selection: #00000059;
+    --color-glass-separator: #FFFFFF17;
     --color-item-blue: #1F3340;
     --color-item-blue-glyph: #98CBF0;
     --color-item-green: #273524;

@@ -24,6 +24,7 @@ public struct Toast<Trailing: View>: View {
         .lineLimit(1)
         .padding(.horizontal, Tokens.Space.rowLeading)
         .frame(height: Tokens.Size.toast)
+        .onGlass()
         .glassEffect(.regular, in: Capsule())
         .accessibilityElement(children: .combine)
     }
