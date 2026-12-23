@@ -66,10 +66,10 @@ final class ScreenCodeModel {
         reset()
         do {
             let shots = try await ScreenScanner.capture()
-            var findings = try await ScreenScanner.readCodes(shots)
+            var findings = try await Task.detached { try ScreenScanner.readCodes(shots) }.value
             guard scan == currentScan else { return }
             load(findings, isReadingText: true)
-            findings.merge(try await ScreenScanner.readText(shots))
+            findings.merge(try await Task.detached { try ScreenScanner.readText(shots) }.value)
             guard scan == currentScan else { return }
             load(findings)
         } catch {

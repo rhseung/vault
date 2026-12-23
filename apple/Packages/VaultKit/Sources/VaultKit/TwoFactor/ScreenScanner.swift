@@ -45,7 +45,7 @@ public enum ScreenScanner {
     }
 
     // 글자 인식은 처음 쓸 때 모델을 준비하느라 10초 넘게 걸릴 수 있어 QR과 따로 읽는다.
-    public static func readCodes(_ shots: [ScreenShot]) async throws -> ScreenFindings {
+    public static func readCodes(_ shots: [ScreenShot]) throws -> ScreenFindings {
         var findings = ScreenFindings()
         for shot in shots {
             let request = VNDetectBarcodesRequest()
@@ -59,7 +59,7 @@ public enum ScreenScanner {
         return findings
     }
 
-    public static func readText(_ shots: [ScreenShot]) async throws -> ScreenFindings {
+    public static func readText(_ shots: [ScreenShot]) throws -> ScreenFindings {
         var findings = ScreenFindings()
         for shot in shots {
             findings.merge(try readText(shot))

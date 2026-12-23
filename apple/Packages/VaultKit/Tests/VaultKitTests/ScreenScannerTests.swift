@@ -7,14 +7,14 @@ import Foundation
 import Testing
 @testable import VaultKit
 
-@Test func findsTheOtpQrInAnImage() async throws {
+@Test func findsTheOtpQrInAnImage() throws {
     let link = "otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP&issuer=GitHub"
     let filter = CIFilter.qrCodeGenerator()
     filter.message = Data(link.utf8)
     let output = try #require(filter.outputImage).transformed(by: CGAffineTransform(scaleX: 8, y: 8))
     let padded = output.composited(over: CIImage(color: .white).cropped(to: output.extent.insetBy(dx: -80, dy: -80)))
     let image = try #require(CIContext().createCGImage(padded, from: padded.extent))
-    let findings = try await ScreenScanner.readCodes([ScreenShot(image)])
+    let findings = try ScreenScanner.readCodes([ScreenShot(image)])
     #expect(findings.otpLinks == [link])
 }
 
@@ -38,19 +38,19 @@ import Testing
     #expect(link == "otpauth://totp/Acme?secret=JBSWY3DPEHPK3PXP&issuer=Acme")
 }
 
-@Test func readsRecoveryCodesOnlyFromACodeList() async throws {
+@Test func readsRecoveryCodesOnlyFromACodeList() throws {
     let codes = ["1a2b3-c4d5e", "6f7g8-h9j2k", "3m4n5-p6q7r", "8s9t2-u3v4w", "5x6y7-z8a9b"]
     let words = ["File", "Bookmarks", "Settings", "Documents", "Scan this QR code", "iPhone 17 Pro", "2026-12-23"]
-    let setup = try await ScreenScanner.readText([try textShot(words)])
+    let setup = try ScreenScanner.readText([try textShot(words)])
     #expect(setup.recoveryCodes.isEmpty)
     #expect(setup.setupKeys.isEmpty)
-    let english = try await ScreenScanner.readText([try textShot(["Recovery codes"] + codes + words)])
+    let english = try ScreenScanner.readText([try textShot(["Recovery codes"] + codes + words)])
     #expect(english.recoveryCodes.count == codes.count)
     #expect(english.recoveryCodesTitled)
-    let korean = try await ScreenScanner.readText([try textShot(["복구 코드"] + codes)])
+    let korean = try ScreenScanner.readText([try textShot(["복구 코드"] + codes)])
     #expect(korean.recoveryCodes.count == codes.count)
     #expect(korean.recoveryCodesTitled)
-    let untitled = try await ScreenScanner.readText([try textShot(codes)])
+    let untitled = try ScreenScanner.readText([try textShot(codes)])
     #expect(untitled.recoveryCodes.count == codes.count)
     #expect(!untitled.recoveryCodesTitled)
 }
