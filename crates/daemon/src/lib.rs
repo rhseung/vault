@@ -361,16 +361,16 @@ impl Daemon {
 
     fn status(&self) -> Value {
         json!({
-        "locked": !self.is_unlocked(),
-        "vault": self.state.vault(),
-        "items": self.state.items().count(),
-        "version": env!("CARGO_PKG_VERSION"),
-        "idle_lock_seconds": self.idle_lock_ms / 1000,
-        "idle_locked": self.idle_locked,
-        "unlock_requested": self.unlock_requested,
-        "unlock_declined": self.unlock_declined,
-        "grant_key": self.grant_cache.has_key(),
-        "revision": self.revision,
+            "locked": !self.is_unlocked(),
+            "vault": self.state.vault(),
+            "items": self.state.items().count(),
+            "version": env!("CARGO_PKG_VERSION"),
+            "idle_lock_seconds": self.idle_lock_ms / 1000,
+            "idle_locked": self.idle_locked,
+            "unlock_requested": self.unlock_requested,
+            "unlock_declined": self.unlock_declined,
+            "grant_key": self.grant_cache.has_key(),
+            "revision": self.revision,
         })
     }
 
