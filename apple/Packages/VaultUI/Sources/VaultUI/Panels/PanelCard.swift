@@ -90,7 +90,7 @@ private struct PanelSurface: ViewModifier {
         #if os(macOS)
         // 유리가 테두리와 그림자를 스스로 그리므로 더하지 않는다.
         content
-            .environment(\.cardsOnGlass, true)
+            .onGlass()
             .glassEffect(.regular, in: shape)
         #else
         // 아이폰에서는 떠 있지 않고 시트 안의 불투명한 바탕에 놓여 유리에 비칠 것이 없다.

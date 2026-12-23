@@ -38,10 +38,11 @@ public struct PaletteView: View {
             hints
         }
         .frame(width: Self.width)
+        .onGlass()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Tokens.Radius.window, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Tokens.Radius.window, style: .continuous)
-                .strokeBorder(.token(Tokens.Colors.separator))
+                .strokeBorder(.token(Tokens.Colors.glassSeparator))
         )
         .onAppear { focused = true }
     }
@@ -171,7 +172,7 @@ struct KeyCap: View {
             .foregroundStyle(.token(Tokens.Colors.textSecondary))
             .padding(.horizontal, 5)
             .frame(minWidth: 20, minHeight: 18)
-            .background(.token(Tokens.Colors.fill), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .background(.surface(Tokens.Colors.fill), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 }
 

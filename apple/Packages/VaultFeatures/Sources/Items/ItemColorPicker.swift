@@ -36,6 +36,7 @@ struct ItemColorButton: View {
                     model.setIcon(icon)
                 }
             )
+            .onGlass()
         }
     }
 }

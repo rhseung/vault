@@ -258,6 +258,7 @@ struct AddressEditor: View {
                                 searching = false
                                 value = picked
                             }
+                            .onGlass()
                         }
                 }
             }

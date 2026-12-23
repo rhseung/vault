@@ -37,7 +37,7 @@ extension View {
             .lineLimit(1)
             .padding(.horizontal, Tokens.Space.buttonHorizontal)
             .frame(height: Tokens.Size.button)
-            .background(.token(kind.background), in: Capsule())
+            .background(.surface(kind.background), in: Capsule())
     }
 }
 
@@ -84,7 +84,7 @@ public struct IconButtonStyle: ButtonStyle {
             .labelStyle(.iconOnly)
             .foregroundStyle(.token(Tokens.Colors.textSecondary))
             .frame(width: Tokens.Size.button, height: Tokens.Size.button)
-            .background(filled ? SwiftUI.Color(Tokens.Colors.fill) : .clear, in: Circle())
+            .background(filled ? AnyShapeStyle(.surface(Tokens.Colors.fill)) : AnyShapeStyle(.clear), in: Circle())
             .contentShape(Circle())
             .modifier(ButtonFade(pressed: configuration.isPressed ? 0.6 : 1))
     }

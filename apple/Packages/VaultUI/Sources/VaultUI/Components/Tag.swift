@@ -20,7 +20,7 @@ public struct Tag: View {
             .foregroundStyle(.token(colors.text))
             .padding(.horizontal, Tokens.Space.listItemHorizontal)
             .frame(height: Tokens.Size.tag)
-            .background(.token(colors.background), in: Capsule())
+            .background(.surface(colors.background), in: Capsule())
     }
 
     private var colors: (text: Token.Color, background: Token.Color) {

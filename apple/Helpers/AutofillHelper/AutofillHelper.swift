@@ -238,6 +238,7 @@ enum LargeTypePanel {
             LargeType(value)
         }
         .padding(24)
+        .onGlass()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Tokens.Radius.window, style: .continuous))
         .fixedSize()
         let hosting = NSHostingView(rootView: view)

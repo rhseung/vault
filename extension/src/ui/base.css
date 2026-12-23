@@ -279,6 +279,57 @@
   font-size: var(--font-code-size);
 }
 
+/* 유리 위에서는 안쪽 컴포넌트의 바탕도 비치는 색으로 바꾼다. 불투명하면 혼자 떠 보인다. */
+.panel,
+.toast,
+.inline-menu {
+  --glass-icon: 18%;
+  --color-fill: var(--color-glass-fill);
+  --color-separator: var(--color-glass-separator);
+  --color-list-selection: var(--color-glass-selection);
+  --color-item-icon: color-mix(
+    in srgb,
+    var(--color-item-icon-glyph) var(--glass-icon),
+    transparent
+  );
+  --color-item-red: color-mix(in srgb, var(--color-item-red-glyph) var(--glass-icon), transparent);
+  --color-item-orange: color-mix(
+    in srgb,
+    var(--color-item-orange-glyph) var(--glass-icon),
+    transparent
+  );
+  --color-item-yellow: color-mix(
+    in srgb,
+    var(--color-item-yellow-glyph) var(--glass-icon),
+    transparent
+  );
+  --color-item-green: color-mix(
+    in srgb,
+    var(--color-item-green-glyph) var(--glass-icon),
+    transparent
+  );
+  --color-item-blue: color-mix(
+    in srgb,
+    var(--color-item-blue-glyph) var(--glass-icon),
+    transparent
+  );
+  --color-item-indigo: color-mix(
+    in srgb,
+    var(--color-item-indigo-glyph) var(--glass-icon),
+    transparent
+  );
+  --color-item-purple: color-mix(
+    in srgb,
+    var(--color-item-purple-glyph) var(--glass-icon),
+    transparent
+  );
+}
+
+.panel .button--primary,
+.inline-menu .button--primary {
+  background: var(--color-glass-accent);
+}
+
 /* 페이지 오른쪽 위 패널. 그림자는 패널 바깥 틀에만 두고 안쪽 카드는 평평하게. */
 .panel {
   width: 340px;

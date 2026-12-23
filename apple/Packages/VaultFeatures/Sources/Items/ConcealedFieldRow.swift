@@ -26,6 +26,7 @@ struct ConcealedFieldRow: View {
                 .popover(isPresented: $large) {
                     LargeType(value)
                         .padding(Tokens.Space.sectionGap)
+                        .onGlass()
                         .presentationCompactAdaptation(.sheet)
                 }
             }

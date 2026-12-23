@@ -141,7 +141,7 @@ extension View {
         background {
             if selected {
                 RoundedRectangle(cornerRadius: Tokens.Radius.listItem, style: .continuous)
-                    .fill(.token(Tokens.Colors.listSelection))
+                    .fill(.surface(Tokens.Colors.listSelection))
                     .strokeBorder(.token(Tokens.Colors.listSelectionEdge), lineWidth: 1)
             }
         }

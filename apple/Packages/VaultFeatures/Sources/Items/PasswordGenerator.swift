@@ -198,6 +198,7 @@ struct GeneratePasswordButton: View {
                 value = made
                 open = false
             }
+            .onGlass()
         }
     }
 }
