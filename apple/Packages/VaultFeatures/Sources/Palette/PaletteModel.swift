@@ -173,9 +173,9 @@ public final class PaletteModel {
             return key == .enter
         }
         switch key {
-        case .up, .down, .left, .right: move(key)
-        case .enter: act(on: current)
-        case .commandEnter, .optionEnter, .copy, .large: shortcut(key)
+        case .up, .down, .left, .right: return move(key)
+        case .enter: return act(on: current)
+        case .commandEnter, .optionEnter, .copy, .large: return shortcut(key)
         }
     }
 
