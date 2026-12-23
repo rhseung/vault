@@ -46,7 +46,11 @@ function save(first: ShownOffer) {
   const panel = mountPanel(() => {
     queueMicrotask(() => {
       if (!self.answered) {
-        whenFree(() => save({ ...offer, title: name }));
+        whenFree(() => {
+          if (!self.answered) {
+            save({ ...offer, title: name });
+          }
+        });
       }
     });
   });
@@ -129,6 +133,14 @@ function save(first: ShownOffer) {
   }
 }
 
+// 다시 제출하면 떠 있거나 패스키 패널 뒤에서 기다리는 저장 배너를 답 없이 거둔다.
+function dropSave() {
+  if (shown !== undefined) {
+    shown.answered = true;
+    shown.panel?.close();
+  }
+}
+
 // 저장을 묻고 있거나 패스키 패널이 떠 있어 다른 패널로 덮으면 안 되는지.
 const saving = () => shown?.panel?.isOpen() === true || exclusiveOpen();
 
@@ -198,5 +210,6 @@ export const show = {
   accounts,
   save: (offer: ShownOffer) => whenFree(() => save(offer)),
   saving,
+  dropSave,
   code,
 };

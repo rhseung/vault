@@ -173,10 +173,10 @@ async function background(request: LoginRequest, url: string, tab: number): Prom
       if (!(await readSettings()).saveOffer) {
         return false;
       }
+      // 새로 제출하면 앞 제안은 틀린 비밀번호일 수 있어, 떠 있는 배너의 것까지 지운다.
+      await forget(tab);
       const offer = await decide({ url, ...request });
       if (offer === undefined) {
-        // 앞서 틀린 비밀번호로 남긴 제안이 다음 페이지에 뜨지 않게 지운다.
-        await browser.storage.session.remove(offerKey(tab));
         return false;
       }
       await hold(offerKey(tab), tab, offer);
@@ -320,6 +320,7 @@ function capture() {
   if (field === undefined) {
     return;
   }
+  show.dropSave();
   const username = usernameInput(field)?.value || remembered || "";
   // 칸이 셋이면 현재, 새, 확인 칸이고 새 값과 확인이 같을 때만 새 비밀번호로 본다.
   // 칸이 둘뿐이면 변경 폼이라는 표시(new-password, 이름에 new)가 있을 때만 둘째를 새 비밀번호로 본다.
