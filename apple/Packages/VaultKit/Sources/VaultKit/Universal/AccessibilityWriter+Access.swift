@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import ApplicationServices
 
 extension AccessibilityWriter {
@@ -29,6 +30,12 @@ extension AccessibilityWriter {
     // 비밀번호 칸은 남은 값을 지우고 새로 채워야 맞다.
     nonisolated static func keepsText(secure: Bool, role: String?, length: Int) -> Bool {
         !secure && (length > 0 || role == kAXTextAreaRole)
+    }
+
+    static func isElectron(_ app: NSRunningApplication) -> Bool {
+        guard let bundle = app.bundleURL else { return false }
+        let framework = bundle.appendingPathComponent("Contents/Frameworks/Electron Framework.framework")
+        return FileManager.default.fileExists(atPath: framework.path)
     }
 }
 #endif
