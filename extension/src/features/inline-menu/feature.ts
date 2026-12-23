@@ -177,7 +177,9 @@ async function code(controls: Control[], fields: PageField[], index: number): Pr
   return (await fillValues(controls, await ask({ kind: "code", fields, index }))) > 0;
 }
 
-async function focus(target: Control, asked = false) {
+// asked는 화살표나 잠금 해제로 직접 부른 것, cleared는 칸을 비워 다시 여는 것이다.
+async function focus(target: Control, from: "focus" | "asked" | "cleared" = "focus") {
+  const asked = from === "asked";
   if (!(await readSettings()).inlineMenu) {
     return;
   }
@@ -223,7 +225,9 @@ async function focus(target: Control, asked = false) {
     show(target, controls, fields, plan, { kind: "lookalike", imitates: found.lookalike });
     return;
   }
+  // 넣어 준 코드를 지운 것은 다른 코드를 치려는 것이라 다시 채우지 않는다.
   if (
+    from !== "cleared" &&
     plan.kind === "one-time-code" &&
     target.value === "" &&
     (await code(controls, fields, index))
@@ -347,7 +351,7 @@ async function unlock() {
   const unlocked = await waitForUnlock(Date.now() + UNLOCK_WAIT_MS);
   if (unlocked && current.target.isConnected && current.target.value === before) {
     current.target.focus();
-    await focus(current.target, true);
+    await focus(current.target, "asked");
   } else if (open === current) {
     close();
   }
@@ -384,7 +388,7 @@ function key(event: KeyboardEvent) {
       target.type === "password" &&
       fillable(target)
     ) {
-      void focus(target, true);
+      void focus(target, "asked");
     }
     return;
   }
@@ -434,7 +438,7 @@ function input(event: Event) {
   }
   if (target.value === "") {
     if (open === undefined && fillable(target)) {
-      void focus(target);
+      void focus(target, "cleared");
     }
   } else if (
     open?.target === target &&
