@@ -198,7 +198,7 @@ struct PhoneDetail: View {
             .navigationBarBackButtonHidden(model.isEditing)
             .toolbar(model.isEditing ? .hidden : .automatic, for: .tabBar)
             .onAppear { model.selection = id }
-            .onChange(of: model.selection) { if model.summaries[id] == nil { dismiss() } }
+            .onChange(of: model.selection) { if model.selection != id && model.summaries[id] == nil { dismiss() } }
             .toolbar {
                 if model.detail?.type == "login" {
                     ToolbarItem(placement: .topBarTrailing) {

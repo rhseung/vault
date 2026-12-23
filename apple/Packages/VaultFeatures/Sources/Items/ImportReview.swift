@@ -89,7 +89,7 @@ extension ItemsModel {
         do {
             review(try await CredentialExchange.receive(token: token), from: "다른 앱")
         } catch {
-            failure = "\(error)"
+            failure = "가져오지 못함"
         }
     }
 
