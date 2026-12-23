@@ -198,7 +198,7 @@ public struct SidebarSection: View {
     public var body: some View {
         Text(title)
             .tokenFont(Tokens.Fonts.label)
-            .foregroundStyle(.token(Tokens.Colors.textTertiary))
+            .foregroundStyle(.surface(Tokens.Colors.textTertiary))
             .padding(EdgeInsets(top: 12, leading: Tokens.Space.listItemHorizontal, bottom: Tokens.Space.grid, trailing: 0))
             .accessibilityAddTraits(.isHeader)
     }
@@ -238,7 +238,7 @@ public struct SidebarRow: View {
                 Text(count, format: .number)
                     .tokenFont(Tokens.Fonts.secondary)
                     .monospacedDigit()
-                    .foregroundStyle(.token(selected ? Tokens.Colors.accentText : Tokens.Colors.textTertiary))
+                    .foregroundStyle(.surface(selected ? Tokens.Colors.accentText : Tokens.Colors.textTertiary))
             }
         }
         .lineLimit(1)

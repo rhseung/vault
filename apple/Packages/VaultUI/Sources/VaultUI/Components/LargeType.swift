@@ -24,7 +24,7 @@ public struct LargeType: View {
                             Text("\(index + 1)")
                                 .tokenFont(Tokens.Fonts.label)
                                 .monospacedDigit()
-                                .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                                .foregroundStyle(.surface(Tokens.Colors.textTertiary))
                         }
                         .frame(width: cell, height: cell * 1.5)
                         .background(

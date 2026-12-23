@@ -118,7 +118,7 @@ public struct MenuRow: View {
             if let trailing {
                 Text(trailing)
                     .tokenFont(Tokens.Fonts.secondary)
-                    .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                    .foregroundStyle(.surface(Tokens.Colors.textTertiary))
             }
         }
         .lineLimit(1)

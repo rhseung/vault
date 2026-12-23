@@ -89,7 +89,7 @@ struct ItemIconPicker: View {
             HStack(spacing: Tokens.Space.grid * 2) {
                 if staticRendering {
                     Text("이모지")
-                        .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                        .foregroundStyle(.surface(Tokens.Colors.textTertiary))
                         .frame(width: 64, alignment: .leading)
                 } else {
                     TextField("이모지", text: $emoji)

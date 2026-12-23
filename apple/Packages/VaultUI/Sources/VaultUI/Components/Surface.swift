@@ -18,7 +18,7 @@ extension View {
     }
 }
 
-// 컴포넌트의 바탕과 선에 쓰는 색. 유리 위에서는 같은 역할의 비치는 색이 된다.
+// 컴포넌트의 바탕과 선, 흐린 글자에 쓰는 색. 유리 위에서는 바탕이 비치는 색이 되고, 가장 흐린 글자는 한 단계 진해진다.
 public struct SurfaceStyle: ShapeStyle {
     let token: Token.Color
 
@@ -41,6 +41,7 @@ extension Token.Color {
         case Tokens.Colors.separator: SwiftUI.Color(Tokens.Colors.glassSeparator)
         case Tokens.Colors.listSelection: SwiftUI.Color(Tokens.Colors.glassSelection)
         case Tokens.Colors.accent: SwiftUI.Color(Tokens.Colors.glassAccent)
+        case Tokens.Colors.textTertiary: SwiftUI.Color(Tokens.Colors.textSecondary)
         case Tokens.Colors.outline: SwiftUI.Color(Tokens.Colors.text).opacity(GlassWash.outline)
         case Tokens.Colors.warningSoft: SwiftUI.Color(Tokens.Colors.warning).opacity(GlassWash.tint)
         case Tokens.Colors.dangerSoft: SwiftUI.Color(Tokens.Colors.danger).opacity(GlassWash.tint)
@@ -53,7 +54,7 @@ extension Token.Color {
 enum GlassWash {
     static let tint = 0.14
     static let outline = 0.2
-    static let itemIcon = 0.18
+    static let itemIcon = 0.6
     static let siteIcon = 0.7
     static let selectedCard = 0.85
 }

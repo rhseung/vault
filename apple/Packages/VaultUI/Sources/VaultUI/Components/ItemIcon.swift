@@ -80,7 +80,7 @@ public struct ItemIcon: View {
     }
 
     private var faceBackground: SwiftUI.Color {
-        onGlass ? SwiftUI.Color(swatch.glyph).opacity(GlassWash.itemIcon) : SwiftUI.Color(swatch.background)
+        SwiftUI.Color(swatch.background).opacity(onGlass ? GlassWash.itemIcon : 1)
     }
 
     // 모양은 아이콘이 직접 그린다. 부르는 쪽이 따로 자르면 화면마다 반경이 달라진다.

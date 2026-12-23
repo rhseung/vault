@@ -23,7 +23,7 @@ public struct FieldRow<Value: View, Actions: View>: View {
             VStack(alignment: .leading, spacing: Tokens.Space.rowLabelGap) {
                 Text(label)
                     .tokenFont(Tokens.Fonts.label)
-                    .foregroundStyle(.token(highlighted ? Tokens.Colors.accentText : Tokens.Colors.textTertiary))
+                    .foregroundStyle(.surface(highlighted ? Tokens.Colors.accentText : Tokens.Colors.textTertiary))
                 value
                     .tokenFont(Tokens.Fonts.body)
                     .foregroundStyle(.token(Tokens.Colors.text))
