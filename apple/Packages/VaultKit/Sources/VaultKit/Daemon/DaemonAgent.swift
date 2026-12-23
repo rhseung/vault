@@ -11,7 +11,10 @@ public enum DaemonAgent {
         let service = SMAppService.agent(plistName: plistName)
         switch service.status {
         case .enabled:
-            return
+            // 로그인 항목에는 켜져 있어도 launchctl bootout 등으로 launchd에서 내려가면 다시 뜨지 않는다. 그때는 다시 등록한다.
+            guard !isLoaded() else { return }
+            try? service.unregister()
+            try? service.register()
         case .requiresApproval:
             SMAppService.openSystemSettingsLoginItems()
         default:
@@ -21,6 +24,17 @@ public enum DaemonAgent {
                 if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
             }
         }
+    }
+
+    private static func isLoaded() -> Bool {
+        let launchctl = Process()
+        launchctl.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        launchctl.arguments = ["print", "gui/\(getuid())/\(label)"]
+        launchctl.standardOutput = FileHandle.nullDevice
+        launchctl.standardError = FileHandle.nullDevice
+        guard (try? launchctl.run()) != nil else { return true }
+        launchctl.waitUntilExit()
+        return launchctl.terminationStatus == 0
     }
 
     // 앱이 업데이트돼도 launchd는 메모리에 떠 있는 옛 vaultd를 계속 돌린다.
