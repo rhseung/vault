@@ -16,6 +16,7 @@ import {
 import { show } from "./panels";
 import {
   type Accounts,
+  ask,
   FILL,
   type Filled,
   type Identifier,
@@ -292,9 +293,6 @@ export async function fillLogin(item: string): Promise<boolean> {
   return true;
 }
 
-const ask = (request: LoginRequest): Promise<unknown> =>
-  browser.runtime.sendMessage({ kind: LOGIN, request });
-
 let watching = false;
 let filledWith: { user: string; password?: string } | undefined;
 // 두 화면 로그인에서 앞 화면에 적은 아이디. 비밀번호 화면에는 아이디 칸이 없다.
@@ -492,7 +490,7 @@ async function content() {
   // 저장 제안은 탭에 하나라 맨 위 프레임만 띄운다.
   if (window === window.top) {
     const offer = await ask({ action: "pending" });
-    if (offer !== undefined && offer !== null) {
+    if (offer !== undefined) {
       show.save(offer as ShownOffer);
     }
   }

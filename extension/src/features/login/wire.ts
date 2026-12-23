@@ -46,5 +46,6 @@ export const SHOW_OFFER = "vault-login-offer";
 export type LastFilled = { item: string; title: string; host: string; at: number };
 export type Identifier = { host: string; username: string; at: number };
 
-export const ask = <T>(request: LoginRequest) =>
-  browser.runtime.sendMessage({ kind: LOGIN, request }) as Promise<T | undefined>;
+// 백그라운드가 undefined로 답하면 Chromium은 null로 넘긴다.
+export const ask = async <T>(request: LoginRequest): Promise<T | undefined> =>
+  ((await browser.runtime.sendMessage({ kind: LOGIN, request })) as T | null) ?? undefined;

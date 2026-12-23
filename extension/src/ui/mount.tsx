@@ -13,7 +13,7 @@ export type Mounted = {
 // 페이지 CSS가 섞이지 않게 닫힌 shadow root에 그리고 오른쪽 위에 띄운다. 패널은 한 번에 하나만 둔다.
 let current: Mounted | undefined;
 
-export function mountPanel(): Mounted {
+export function mountPanel(onClose?: () => void): Mounted {
   current?.close();
   const host = document.createElement("vault-panel");
   host.style.cssText = "all:initial;position:fixed;top:12px;right:12px;z-index:2147483647";
@@ -33,6 +33,7 @@ export function mountPanel(): Mounted {
     close: () => {
       root.unmount();
       host.remove();
+      onClose?.();
       if (current === mounted) {
         current = undefined;
       }

@@ -95,7 +95,7 @@ function save(first: ShownOffer) {
       if (!panel.isOpen()) {
         return undefined;
       }
-      if (next === undefined || next === null) {
+      if (next === undefined) {
         panel.close();
         return undefined;
       }
@@ -116,7 +116,11 @@ function save(first: ShownOffer) {
 const saving = () => savePanel?.isOpen() === true;
 
 function code(last: LastFilled, input: HTMLInputElement) {
-  const panel = mountPanel();
+  // 다른 패널이 덮어 닫을 때도 타이머와 키 리스너를 거둔다.
+  const panel = mountPanel(() => {
+    clearInterval(timer);
+    window.removeEventListener("keydown", onKey, true);
+  });
   let value: { value: string; remaining: number; period: number } | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   function onKey(event: KeyboardEvent) {
@@ -125,13 +129,7 @@ function code(last: LastFilled, input: HTMLInputElement) {
       fill();
     }
   }
-  const close = () => {
-    if (timer !== undefined) {
-      clearInterval(timer);
-    }
-    window.removeEventListener("keydown", onKey, true);
-    panel.close();
-  };
+  const close = () => panel.close();
   const fill = () => {
     if (value !== undefined) {
       setValue(input, value.value);
@@ -153,6 +151,9 @@ function code(last: LastFilled, input: HTMLInputElement) {
   void browser.runtime
     .sendMessage({ kind: LOGIN, request: { action: "fill", item: last.item, want: "code" } })
     .then((reply) => {
+      if (!panel.isOpen()) {
+        return undefined;
+      }
       const filled = reply as Filled | undefined;
       if (filled?.code === undefined) {
         close();

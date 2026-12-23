@@ -15,14 +15,20 @@ export function passwordInputs(root: ParentNode = document): HTMLInputElement[] 
   });
 }
 
+function passwordDrawn(): boolean {
+  return [...document.querySelectorAll<HTMLInputElement>("input")].some(
+    (input) => drawn(input) && (input.type === "password" || passwords.has(input)),
+  );
+}
+
 // 비밀번호 칸이 화면에서 모두 없어졌는지. 단일 페이지 앱은 로그인에 성공하면 폼을 치운다.
 // 인증 코드 칸이 남아 있으면 로그인이 아직 끝나지 않은 것이다.
 // 답을 기다리는 동안 칸을 disabled로 두는 폼이 많아, 쓸 수 있는지가 아니라 그려져 있는지만 본다.
 export function formGone(): boolean {
-  return ![...document.querySelectorAll<HTMLInputElement>("input")].some(
-    (input) =>
-      drawn(input) && (input.type === "password" || passwords.has(input) || oneTimeCode(input)),
+  const codes = [...document.querySelectorAll<HTMLInputElement>("input")].some(
+    (input) => drawn(input) && oneTimeCode(input),
   );
+  return !passwordDrawn() && !codes;
 }
 
 export function usernameInput(password: HTMLInputElement): HTMLInputElement | undefined {
@@ -122,7 +128,7 @@ export function submits(target: EventTarget | null): boolean {
   return matches(button, GO) || (creating && matches(button, CREATE));
 }
 
-// 제출한 뒤 로그인을 그만두는 클릭인지. 폼이 남아 있는데 가입, 다른 로그인 방법, 다른 링크, ×를 누르면 그만둔 것이다.
+// 제출한 뒤 로그인을 그만두는 클릭인지. 비밀번호 칸이 남아 있는데 가입, 다른 로그인 방법, 다른 링크, ×를 누르면 그만둔 것이다.
 export function abandons(event: MouseEvent): boolean {
   const target = event.target;
   const button = target instanceof Element ? target.closest<HTMLElement>(`a, ${BUTTONS}`) : null;
@@ -135,7 +141,7 @@ export function abandons(event: MouseEvent): boolean {
     return true;
   }
   const newTab = button instanceof HTMLAnchorElement && button.target === "_blank";
-  return !newTab && !matches(button, REVEAL) && !formGone();
+  return !newTab && !matches(button, REVEAL) && passwordDrawn();
 }
 
 // 사이트가 onclick으로 로그인을 거는 type="button"과 role="button"까지 버튼으로 본다.
