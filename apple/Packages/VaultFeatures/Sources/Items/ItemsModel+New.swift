@@ -9,6 +9,8 @@ extension ItemsModel {
     }()
 
     public func create(type: String, title: String) {
+        // 편집 중에 만들면 쓰던 값이 사라진다.
+        guard !isEditing else { return }
         // 검색어가 남아 있으면 새 항목이 목록에서 걸러져 고른 항목이 바뀌고 편집기가 닫힌다.
         query = ""
         perform {

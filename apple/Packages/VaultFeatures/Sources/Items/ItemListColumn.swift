@@ -180,6 +180,7 @@ struct NewItemMenu: View {
         .buttonStyle(.toolbar)
         .fixedSize()
         .toolbarGroup()
+        .disabled(model.isEditing)
         .sheet(isPresented: $importingWiFi) {
             MacWiFiImport(model: model) { importingWiFi = false }
         }

@@ -203,6 +203,7 @@ struct PadSplitView: View {
                         model.create(type: "login", title: "")
                     }
                     .keyboardShortcut("n")
+                    .disabled(model.isEditing)
                 }
             }
         } detail: {

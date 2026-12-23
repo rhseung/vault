@@ -221,13 +221,15 @@ public final class ItemsModel {
     }
 
     func perform(_ body: () throws -> Void) {
+        var failed: String?
         do {
             try body()
-            failure = nil
         } catch {
-            failure = "\(error)"
+            failed = "\(error)"
         }
+        // reload가 failure를 지우므로 다시 읽은 뒤에 적는다.
         reload()
+        if let failed { failure = failed }
     }
 
     private func run(_ op: String, id: String) throws {

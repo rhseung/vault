@@ -192,6 +192,7 @@ final class AppServices {
         DaemonBridge(
             isOpen: { !session.lock.isLocked },
             unlock: { try await session.unlock(reason: "터미널에서 Vault 열기") },
+            copyRevision: { await box.sync?.daemonRevision() ?? 0 },
             handoff: {
                 let engine = session.engine
                 let records = await box.sync?.daemonRecords() ?? []
@@ -322,6 +323,16 @@ final class VaultAppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
         Task { @MainActor in try? await Self.shared?.accept(metadata) }
+    }
+
+    // 앱이 꺼지면 화면 잠금과 잠자기를 볼 곳이 없으므로 데몬도 잠근다. 답이 없는 데몬 때문에 종료가 멈추지 않게 1초만 기다린다.
+    func applicationWillTerminate(_ notification: Notification) {
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = try? DaemonClient().call("daemon.lock")
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 1)
     }
 }
 

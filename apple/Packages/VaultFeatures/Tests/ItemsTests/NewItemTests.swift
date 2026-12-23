@@ -65,6 +65,27 @@ private func set(_ model: ItemsModel, _ id: String, _ value: String) throws {
     #expect(detail.fields.filter { $0.section == "two-factor" }.map(\.kind) == ["recovery-codes", "text"])
 }
 
+@Test @MainActor func movesAFieldIntoAnUnusedTemplateSection() throws {
+    let model = try seededModel()
+    model.create(type: "login", title: "Example")
+    try set(model, "website", "https://example.com")
+    model.moveField("website", toSection: "two-factor")
+    model.saveEditing()
+    #expect(model.failure == nil)
+    #expect(model.draft == nil)
+    #expect(model.detail?.fields.first { $0.id == "website" }?.section == "two-factor")
+}
+
+@Test @MainActor func creatingWhileEditingKeepsTheDraft() throws {
+    let model = try seededModel()
+    model.create(type: "login", title: "")
+    try set(model, "username", "octo")
+    let count = model.allCount
+    model.create(type: "card", title: "")
+    #expect(model.draft?.fields.first?.value == "octo")
+    #expect(model.allCount == count)
+}
+
 @Test @MainActor func offersMissingFieldsOnAnExistingItem() throws {
     let model = try seededModel()
     model.selection = model.items.first { $0.title == "카카오" }?.id

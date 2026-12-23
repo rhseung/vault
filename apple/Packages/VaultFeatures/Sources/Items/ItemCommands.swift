@@ -48,7 +48,6 @@ public struct ItemCommands: Commands {
         }
     }
 
-    // 편집 중에 만들면 쓰던 값이 사라진다.
     private var canCreate: Bool { !lock.isLocked && !model.isEditing }
 
     private func create(_ type: String) {

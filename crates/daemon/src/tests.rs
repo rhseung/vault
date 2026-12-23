@@ -174,6 +174,50 @@ fn idle_lock_and_explicit_lock() -> TestResult {
 }
 
 #[test]
+fn refresh_brings_new_records_and_keeps_daemon_edits() -> TestResult {
+    let fixture = Fixture::new()?;
+    let sealed = |id: &str, title: &str| {
+        let item = Item::new(ItemId(id.into()), "login", title, 1);
+        ItemRecord::seal("personal", &fixture.key, &item, None, &mut OsRng)
+    };
+    let refresh = |records: &[ItemRecord]| Request {
+        op: "daemon.refresh".into(),
+        ..fixture.unlock(records)
+    };
+    let (old, gone, new) = (
+        sealed("old", "Old")?,
+        sealed("gone", "Gone")?,
+        sealed("new", "New")?,
+    );
+    let mut daemon = Daemon::new("test");
+    let early = daemon.handle(refresh(std::slice::from_ref(&old)), 1, [0; 16]);
+    assert!(matches!(early, Response::Error { .. }));
+    assert!(!daemon.is_unlocked());
+
+    ok(daemon.handle(fixture.unlock(&[old.clone(), gone.clone()]), 2, [0; 16]));
+    ok(daemon.handle(
+        request("item.edit", json!({ "id": "old", "title": "Edited" })),
+        3,
+        [1; 16],
+    ));
+    daemon.track(&Effect::DeleteItem {
+        id: ItemId("gone".into()),
+        deleted_ms: 4,
+    });
+    ok(daemon.handle(refresh(&[old, gone, new]), 5, [0; 16]));
+    let title = |daemon: &mut Daemon, id: &str| {
+        ok(daemon.handle(request("item.get", json!({ "id": id })), 6, [0; 16]))["title"].clone()
+    };
+    assert_eq!(title(&mut daemon, "old"), "Edited");
+    assert_eq!(title(&mut daemon, "new"), "New");
+    assert!(daemon.state.record(&ItemId("gone".into())).is_none());
+    let changes = ok(daemon.handle(request("daemon.changes", json!({})), 7, [0; 16]));
+    assert_eq!(changes["put"].as_array().map(Vec::len), Some(1));
+    assert_eq!(changes["deleted"], json!(["gone"]));
+    Ok(())
+}
+
+#[test]
 fn stays_open_while_the_app_says_so() -> TestResult {
     let fixture = Fixture::new()?;
     let mut daemon = Daemon::new("test").idle_lock_after(1_000);

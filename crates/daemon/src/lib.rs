@@ -273,7 +273,8 @@ impl Daemon {
         if let Some(response) = self.fill_control(op, input.clone(), caller, now_ms, seed) {
             return response;
         }
-        if matches!(caller, Caller::Agent { .. }) && matches!(op, "unlock" | "lock" | "changes" | "keep-open")
+        if matches!(caller, Caller::Agent { .. })
+            && matches!(op, "unlock" | "lock" | "changes" | "keep-open" | "refresh")
         {
             return error(ErrorCode::Denied, "only the Vault app and people can do this");
         }
@@ -333,6 +334,12 @@ impl Daemon {
                 self.lock();
                 Response::Ok(json!({ "locked": true }))
             }
+            // 앱의 사본이 바뀌면 열린 데몬에 다시 넘긴다. 그사이 잠긴 데몬을 이걸로 열지는 않는다.
+            "refresh" if !self.is_unlocked() => locked(),
+            "refresh" => match self.unlock(input, now_ms) {
+                Ok(items) => Response::Ok(json!({ "items": items })),
+                Err(response) => response,
+            },
             "keep-open" => {
                 self.last_used_ms = now_ms;
                 Response::Ok(json!({}))
@@ -413,7 +420,12 @@ impl Daemon {
             .get("vault")
             .and_then(Value::as_str)
             .map_or_else(|| self.state.vault().to_owned(), str::to_owned);
+        // 이미 열려 있으면 아직 넘기지 않은 변경을 먼저 봉인해 아래에서 다시 합친다.
+        self.seal_changes();
         let mut state = State::named(vault);
+        for device in self.state.devices() {
+            state.apply(&Effect::PutDevice(device.clone()));
+        }
         let mut records = BTreeMap::new();
         let incoming = input
             .get_mut("records")
@@ -436,6 +448,9 @@ impl Daemon {
                 key: take_bytes(&mut record, "key").map_or_default(|k| k.to_vec()),
                 content: take_bytes(&mut record, "content").map_or_default(|c| c.to_vec()),
             };
+            if self.deleted.contains(&record.id) {
+                continue;
+            }
             if receive(&mut state, &keys, &record, Some(&mut self.clock))
                 .map_err(|e| error(ErrorCode::Input, &e.to_string()))?
             {

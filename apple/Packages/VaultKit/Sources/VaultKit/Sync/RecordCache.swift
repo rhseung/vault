@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import Synchronization
 import VaultCore
 
 public typealias SealedItem = VaultCore.SealedItem
@@ -25,6 +26,10 @@ public struct RecordCache: Sendable {
     }
 
     public let directory: URL
+    private let changes = ChangeCount()
+
+    // 암호문이 바뀔 때마다 오른다. 데몬에 다시 넘길 때를 안다.
+    public var revision: Int { changes.value.withLock { $0 } }
 
     public init(directory: URL) {
         self.directory = directory
@@ -47,20 +52,23 @@ public struct RecordCache: Sendable {
     public func store(_ entry: Entry, for id: String) throws {
         try FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
         try write(PropertyListEncoder().encode(entry), to: file(id))
+        changes.value.withLock { $0 += 1 }
     }
 
     public func store(systemFieldsOf record: CKRecord) throws {
         guard var entry = entry(record.recordID.recordName) else { return }
         entry.systemFields = Self.systemFields(of: record)
-        try store(entry, for: record.recordID.recordName)
+        try write(PropertyListEncoder().encode(entry), to: file(record.recordID.recordName))
     }
 
     public func remove(_ id: String) {
         try? FileManager.default.removeItem(at: file(id))
+        changes.value.withLock { $0 += 1 }
     }
 
     public func removeAll() {
         try? FileManager.default.removeItem(at: directory)
+        changes.value.withLock { $0 += 1 }
     }
 
     public func record(for id: CKRecord.ID) -> CKRecord? {
@@ -122,4 +130,8 @@ public struct RecordCache: Sendable {
         try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         #endif
     }
+}
+
+private final class ChangeCount: Sendable {
+    let value = Mutex(0)
 }

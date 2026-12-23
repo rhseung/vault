@@ -38,6 +38,7 @@ private final class FakeApp {
     var open = false
     var asked = 0
     var cancels = false
+    var copy = 1
 
     func bridge(_ daemon: FakeDaemon) -> DaemonBridge {
         DaemonBridge(
@@ -48,6 +49,7 @@ private final class FakeApp {
                 if self.cancels { throw VaultSessionError.cancelled }
                 self.open = true
             },
+            copyRevision: { self.copy },
             handoff: { .object([:]) },
             receive: { _ in }
         )
@@ -97,6 +99,25 @@ struct DaemonBridgeTests {
         await bridge.tick()
         #expect(!daemon.locked)
         #expect(app.asked == 0)
+    }
+
+    @Test func changesInTheAppReachAnOpenDaemonOnce() async {
+        let bridge = app.bridge(daemon)
+        app.open = true
+        await bridge.tick()
+        await bridge.tick()
+        #expect(!daemon.ops.contains("daemon.refresh"))
+        app.copy = 2
+        await bridge.tick()
+        await bridge.tick()
+        #expect(daemon.ops.filter { $0 == "daemon.refresh" }.count == 1)
+    }
+
+    @Test func aDaemonLeftOpenIsLockedWhenTheAppStartsLocked() async {
+        let bridge = app.bridge(daemon)
+        daemon.locked = false
+        await bridge.tick()
+        #expect(daemon.locked)
     }
 
     @Test func aRestartedDaemonIsOpenedAgain() async {
