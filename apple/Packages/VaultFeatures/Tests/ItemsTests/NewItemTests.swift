@@ -82,6 +82,32 @@ private func set(_ model: ItemsModel, _ id: String, _ value: String) throws {
     #expect(model.detail?.fields.count == 3)
 }
 
+@Test @MainActor func replacesCodesRemovedAndAddedAgain() throws {
+    let model = try seededModel()
+    model.create(type: "login", title: "Example")
+    try set(model, "recovery-codes", "fake1-aaaa\nfake2-bbbb")
+    model.saveEditing()
+    let before = try model.allConcealedValues()["recovery-codes"]
+
+    func replace(with text: String) throws {
+        model.beginEditing()
+        model.removeField("recovery-codes")
+        model.addField(try #require(model.missingFields.first { $0.id == "recovery-codes" }))
+        try set(model, "recovery-codes", text)
+        model.saveEditing()
+    }
+    try replace(with: "코드: fake-1234")
+    #expect(model.failure == "복구 코드 읽지 못함")
+    model.cancelEditing()
+    #expect(try model.allConcealedValues()["recovery-codes"] == before)
+
+    try replace(with: "fake3-cccc")
+    #expect(model.failure == nil)
+    let after = try model.allConcealedValues()["recovery-codes"]
+    #expect(after?.contains("fake3-cccc") == true)
+    #expect(after?.contains("fake1-aaaa") == false)
+}
+
 @Test func clearedNamesAreEmpty() {
     #expect(JSONFields.encode(["family": "", "given": ""]).isEmpty)
 }

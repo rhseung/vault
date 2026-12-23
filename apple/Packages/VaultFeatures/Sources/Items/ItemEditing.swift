@@ -152,14 +152,11 @@ struct ItemEditing {
     }
 
     func save(_ draft: ItemDraft, over detail: ItemDetail) throws {
-        // 붙여넣은 글은 읽지 못할 수 있다. 먼저 넣어야 실패했을 때 바뀐 것 없이 고쳐서 다시 저장할 수 있다.
-        for field in draft.fields where field.editor == .paste && field.value != field.original && (!field.isNew || field.isTemplate) {
-            try paste(field)
-        }
-        for id in draft.removed {
+        try checkPasted(draft, type: detail.type)
+        for id in draft.removed where detail.fields.contains(where: { $0.id == id }) {
             _ = try run("item.remove-field", RemoveField(item: item, field: id))
         }
-        for id in draft.removedSections {
+        for id in draft.removedSections where detail.sections.contains(where: { $0.id == id }) {
             _ = try run("item.remove-section", RemoveSection(item: item, section: id))
         }
         let sections = try saveSections(draft)
@@ -209,6 +206,7 @@ struct ItemEditing {
             _ = try run("item.edit", Edit(id: item, title: nil, tags: nil, fields: values))
         }
         for field in kept {
+            if field.editor == .paste { record(try paste(field, into: item, of: engine)) }
             try saveSettings(field, label: field.templateLabel ?? "")
         }
         return Dictionary(uniqueKeysWithValues: kept.map { ($0.id, $0.id) })
@@ -232,15 +230,26 @@ struct ItemEditing {
         try saveSettings(field, label: before.label)
         guard field.value != field.original else { return }
         switch field.editor {
-        case .paste, .readOnly: break
+        case .paste: record(try paste(field, into: item, of: engine))
+        case .readOnly: break
         default: values[field.id] = field.value
         }
     }
 
-    private func paste(_ field: FieldDraft) throws {
+    // 붙여넣은 글은 읽지 못할 수 있다. 버릴 엔진에 먼저 넣어 봐야 실패했을 때 이 항목은 바뀐 것 없이 남는다.
+    private func checkPasted(_ draft: ItemDraft, type: String) throws {
+        let pasted = draft.fields.filter { $0.editor == .paste && $0.value != $0.original && (!$0.isNew || $0.isTemplate) }
+        guard !pasted.isEmpty else { return }
+        let scratch = VaultEngine(device: "check")
+        let created = try scratch.run("item.create", input: CreateInput(type: type, title: ""))
+        let id = try JSONDecoder().decode(IdInput.self, from: created.output).id
+        for field in pasted { _ = try paste(field, into: id, of: scratch) }
+    }
+
+    private func paste(_ field: FieldDraft, into id: String, of engine: VaultEngine) throws -> [Data] {
         let op = field.kind == "recovery-codes" ? "item.recovery-codes-set" : "item.env-paste"
         do {
-            _ = try run(op, Paste(id: item, text: field.value))
+            return try engine.run(op, input: Paste(id: id, text: field.value)).effects
         } catch {
             throw SaveProblem(message: "\(field.label) 읽지 못함")
         }

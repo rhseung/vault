@@ -71,7 +71,7 @@ extension ItemDraft {
     }
 }
 
-private struct CreateInput: Encodable {
+struct CreateInput: Encodable {
     let type: String
     let title: String
 }
