@@ -25,6 +25,8 @@ pub struct ScreenRecoveryCodes {
     pub codes: Vec<String>,
     /// A title such as "Recovery codes" stands right above the codes.
     pub titled: bool,
+    /// No title was found, and one would change the answer.
+    pub wants_title: bool,
 }
 
 impl std::fmt::Debug for ScreenLine {
@@ -61,6 +63,7 @@ pub fn find_recovery_codes(lines: Vec<ScreenLine>, titles: Vec<ScreenLine>) -> S
     ScreenRecoveryCodes {
         codes: found.codes,
         titled: found.titled,
+        wants_title: found.wants_title,
     }
 }
 

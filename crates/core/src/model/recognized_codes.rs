@@ -17,6 +17,8 @@ pub struct RecognizedCodes {
     pub codes: Vec<String>,
     /// A title such as "Recovery codes" stands right above the codes.
     pub titled: bool,
+    /// No title was found, and one would change the answer.
+    pub wants_title: bool,
 }
 
 // 화면 글자와 코드가 로그에 남지 않게 값은 찍지 않는다.
@@ -34,6 +36,7 @@ impl fmt::Debug for RecognizedCodes {
         f.debug_struct("RecognizedCodes")
             .field("count", &self.codes.len())
             .field("titled", &self.titled)
+            .field("wants_title", &self.wants_title)
             .finish()
     }
 }
@@ -159,6 +162,7 @@ pub fn find_recovery_codes(lines: &[RecognizedLine], titles: &[RecognizedLine]) 
         .collect();
 
     let mut unsure: Vec<&Token> = Vec::new();
+    let mut has_candidate = false;
     let mut sure: Vec<&Token> = Vec::new();
     for run in runs(&tokens) {
         let area = Area::of(&run);
@@ -167,7 +171,11 @@ pub fn find_recovery_codes(lines: &[RecognizedLine], titles: &[RecognizedLine]) 
         let is_lone_code = run
             .iter()
             .all(|t| t.len() >= LONE_MIN && t.has_digit() && t.has_letter());
-        if has_title && (is_list || is_lone_code) {
+        if !is_list && !is_lone_code {
+            continue;
+        }
+        has_candidate = true;
+        if has_title {
             sure.extend(with_letter_only(run, &area, &tokens));
         } else if is_list && run.len() > unsure.len() {
             unsure = with_letter_only(run, &area, &tokens);
@@ -185,6 +193,7 @@ pub fn find_recovery_codes(lines: &[RecognizedLine], titles: &[RecognizedLine]) 
     RecognizedCodes {
         codes,
         titled: is_titled,
+        wants_title: has_candidate && !is_titled,
     }
 }
 
@@ -352,7 +361,8 @@ mod tests {
     #[test]
     fn a_lone_code_needs_a_title() {
         let code = at("ABCD1-EFGH2-JKLM3-NPQR4-STUV5", 0.3, 4.0);
-        assert_eq!(found(std::slice::from_ref(&code)), (vec![], false));
+        let alone = find_recovery_codes(std::slice::from_ref(&code), &[]);
+        assert!(alone.codes.is_empty() && alone.wants_title);
         let lines = [at("Your recovery code", 0.3, 2.0), code];
         assert_eq!(
             found(&lines),

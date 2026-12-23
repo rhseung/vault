@@ -24,6 +24,7 @@ import Testing
     #expect(ScreenScanner.setupKey(in: "2345 6789 2345 6789") == nil)
     #expect(ScreenScanner.setupKey(in: "Keep this screen open") == nil)
     #expect(ScreenScanner.setupKey(in: "abcd efgh ijkl mnop") == "ABCDEFGHIJKLMNOP")
+    #expect(ScreenScanner.setupKey(in: "JBSWYDPEHPKPXPAB") == "JBSWYDPEHPKPXPAB")
 }
 
 @Test func readsTheSiteFromTheAddressBar() {
@@ -53,6 +54,9 @@ import Testing
     let untitled = try ScreenScanner.readText([try textShot(codes)])
     #expect(untitled.recoveryCodes.count == codes.count)
     #expect(!untitled.recoveryCodesTitled)
+    let lone = try ScreenScanner.readText([try textShot(["복구 코드", "ab12c-de34f-gh56j"])])
+    #expect(lone.recoveryCodes.count == 1)
+    #expect(lone.recoveryCodesTitled)
 }
 
 private func textShot(_ lines: [String]) throws -> ScreenShot {

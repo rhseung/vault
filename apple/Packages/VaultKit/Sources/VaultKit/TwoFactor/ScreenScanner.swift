@@ -77,7 +77,7 @@ public enum ScreenScanner {
             }
         }
         var found = findRecoveryCodes(lines: lines, titles: lines)
-        if !found.codes.isEmpty, !found.titled {
+        if found.wantsTitle {
             found = findRecoveryCodes(lines: lines, titles: try recognize(shot, language: "ko-KR"))
         }
         findings.recoveryCodes = found.codes
@@ -121,8 +121,11 @@ public enum ScreenScanner {
             compact.contains(where: \.isLetter)
         else { return nil }
         // "Keep this screen open" 같은 말도 Base32 글자로만 되어 있다.
-        let groups = Set(line.split(whereSeparator: \.isWhitespace).dropLast().map(\.count))
-        guard compact.contains(where: \.isNumber) || groups == [4] else { return nil }
+        // 숫자가 없으면 4자씩 띄어 썼거나 대문자 한 덩어리일 때만 키로 본다.
+        let groups = line.split(whereSeparator: \.isWhitespace)
+        let isEvenlySpaced = Set(groups.dropLast().map(\.count)) == [4]
+        let isOneUppercaseBlock = groups.count == 1 && !line.contains(where: \.isLowercase)
+        guard compact.contains(where: \.isNumber) || isEvenlySpaced || isOneUppercaseBlock else { return nil }
         return compact.trimmingCharacters(in: CharacterSet(charactersIn: "="))
     }
 }

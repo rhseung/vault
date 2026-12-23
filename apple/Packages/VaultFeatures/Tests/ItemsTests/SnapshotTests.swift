@@ -107,6 +107,7 @@ import VaultUI
     qr.otpLinks = [findings.otpLinks[0]]
     late.load(qr, isReadingText: true)
     try writeLivePanel("mac-screen-code-reading", late, to: folder)
+    _ = try late.items.engine.createAccount(rootKey: Data(repeating: 7, count: 32), account: "acct")
     late.save()
     findings.otpLinks = qr.otpLinks
     late.load(findings)

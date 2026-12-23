@@ -180,7 +180,9 @@ extension ItemsModel {
     }
 
     // 붙인 뒤 지금 코드를 숨김 표시로 복사해 사이트의 확인 칸에 바로 붙여 넣게 한다.
+    // 패널은 잠겨도 남아 있다. 공유 금고 엔진은 잠겨도 상태를 들고 있어서 저장 전에 직접 확인한다.
     func attachCode(uri: String, to id: String?, title: String?, website: String?, recoveryCodes: [String]) -> String? {
+        guard engine.isUnlocked else { return nil }
         var saved: String?
         perform {
             let result = try engine.run("item.otp-set", input: AttachInput(id: id, uri: uri, title: title, website: website))
@@ -200,12 +202,13 @@ extension ItemsModel {
     // 저장한 뒤 뒤에서 하는 일이라 그사이 잠겼거나 지워졌으면 오류를 띄우지 않고 그만둔다.
     func addWebsite(_ website: String, uri: String, to id: String) {
         let input = AttachInput(id: id, uri: uri, title: nil, website: website)
-        guard let result = try? engine.run("item.otp-set", input: input), !result.effects.isEmpty else { return }
+        guard engine.isUnlocked, let result = try? engine.run("item.otp-set", input: input), !result.effects.isEmpty else { return }
         record(result.effects)
         reload()
     }
 
     func addRecoveryCodes(_ codes: [String], to id: String) -> Bool {
+        guard engine.isUnlocked else { return false }
         perform { try appendRecoveryCodes(codes, to: id) }
         return failure == nil
     }

@@ -47,6 +47,7 @@ import VaultKit
 @Test func attachesAScreenQrToTheMatchingLoginAndCopiesTheCode() throws {
     var copied: [(String, Bool)] = []
     let model = try seededModel { copied.append(($0, $1)) }
+    try unlock(model)
     let screen = ScreenCodeModel(items: model)
     var findings = ScreenFindings()
     findings.otpLinks = ["otpauth://totp/AWS:root?secret=JBSWY3DPEHPK3PXP&issuer=AWS"]
@@ -96,6 +97,7 @@ import VaultKit
 @MainActor
 @Test func screenTextArrivingAfterSavingFillsTheWebsiteAndOffersCodes() throws {
     let model = try seededModel()
+    try unlock(model)
     let screen = ScreenCodeModel(items: model)
     var findings = ScreenFindings()
     findings.otpLinks = ["otpauth://totp/Example:me?secret=JBSWY3DPEHPK3PXP&issuer=Example"]
@@ -113,6 +115,32 @@ import VaultKit
     screen.addRecoveryCodes()
     #expect(!screen.offersRecoveryCodes)
     #expect(savedRecoveryCodes(model) == 2)
+}
+
+@MainActor
+@Test func screenTextArrivingAfterLockingChangesNothing() throws {
+    let model = try seededModel()
+    try unlock(model)
+    let screen = ScreenCodeModel(items: model)
+    var findings = ScreenFindings()
+    findings.otpLinks = ["otpauth://totp/Example:me?secret=JBSWY3DPEHPK3PXP&issuer=Example"]
+    screen.load(findings, isReadingText: true)
+    screen.save()
+    try model.engine.lock()
+    model.lockDown()
+    findings.website = "example.com"
+    findings.recoveryCodes = ["fake1-aaaa", "fake2-bbbb"]
+    findings.recoveryCodesTitled = true
+    screen.load(findings)
+    screen.addRecoveryCodes()
+    #expect(screen.offersRecoveryCodes)
+    #expect(model.items.isEmpty)
+    #expect(model.detail == nil)
+}
+
+@MainActor
+private func unlock(_ model: ItemsModel) throws {
+    _ = try model.engine.createAccount(rootKey: Data(repeating: 7, count: 32), account: "acct")
 }
 
 @MainActor
