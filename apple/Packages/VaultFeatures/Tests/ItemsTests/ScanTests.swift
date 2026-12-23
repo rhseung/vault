@@ -78,7 +78,7 @@ import VaultKit
     let model = try seededModel()
     let screen = ScreenCodeModel(items: model)
     var findings = ScreenFindings()
-    findings.otpLinks = ["otpauth://totp/root?secret=JBSWY3DPEHPK3PXP"]
+    findings.otpLinks = ["otpauth://totp/nobody?secret=JBSWY3DPEHPK3PXP"]
     screen.load(findings, isReadingText: true)
     #expect(screen.phase == .choosing)
     #expect(screen.target == nil)
