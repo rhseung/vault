@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import AuthenticationServices
 import SwiftUI
 import UniformTypeIdentifiers
 import VaultKit
@@ -40,8 +41,10 @@ extension ItemsModel {
             if !skipped.isEmpty {
                 Self.alert("\(skipped.count)개는 옮기지 못함", detail: skipped.map(\.title).joined(separator: ", "))
             }
+        } catch ASAuthorizationError.canceled {
+            return
         } catch {
-            failure = "\(error)"
+            failure = "내보내지 못함"
         }
     }
 
@@ -60,7 +63,7 @@ extension ItemsModel {
             let output = try decoder.decode(CSVOutput.self, from: result.output)
             try Data(output.csv.utf8).write(to: url, options: [.atomic])
         } catch {
-            failure = "\(error)"
+            failure = "내보내지 못함"
         }
     }
 

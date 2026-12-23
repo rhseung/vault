@@ -134,11 +134,12 @@ struct PhoneTabs: View {
     let model: ItemsModel
     let session: VaultSession
     @State private var tab = PhoneTab.items
+    @State private var path: [String] = []
 
     var body: some View {
         TabView(selection: $tab) {
             Tab("항목", systemImage: "square.grid.2x2", value: PhoneTab.items) {
-                NavigationStack { PhoneItemList(model: model) }
+                NavigationStack(path: $path) { PhoneItemList(model: model, path: $path) }
             }
             Tab("코드", systemImage: "timer", value: PhoneTab.codes) {
                 NavigationStack { PhoneCodes(model: model) }
@@ -151,6 +152,7 @@ struct PhoneTabs: View {
             }
         }
         .tint(.token(Tokens.Colors.accent))
+        .failureAlert(model)
     }
 }
 
@@ -193,7 +195,7 @@ struct PadSplitView: View {
                     Menu {
                         ForEach(ItemCategory.allCases, id: \.self) { category in
                             Button(category.title, systemImage: category.systemImage) {
-                                model.create(type: category.types.min() ?? "login", title: "")
+                                model.create(type: category.types.first ?? "login", title: "")
                             }
                         }
                     } label: {
@@ -203,6 +205,7 @@ struct PadSplitView: View {
                         model.create(type: "login", title: "")
                     }
                     .keyboardShortcut("n")
+                    .disabled(model.isEditing)
                 }
             }
         } detail: {
@@ -210,6 +213,7 @@ struct PadSplitView: View {
                 .background(.token(Tokens.Colors.background))
         }
         .tint(.token(Tokens.Colors.accent))
+        .failureAlert(model)
         .sheet(item: $sheet) { sheet in
             NavigationStack {
                 Group {

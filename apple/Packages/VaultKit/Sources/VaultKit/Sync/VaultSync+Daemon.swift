@@ -2,6 +2,8 @@
 import Foundation
 
 extension VaultSync {
+    public func daemonRevision() -> Int { cache.revision }
+
     // 데몬은 CloudKit에 올린 것과 같은 암호문을 받아 자기 키로 연다. 앱의 로컬 사본을 그대로 넘긴다.
     public func daemonRecords() -> [JSONValue] {
         cache.ids().compactMap { id in

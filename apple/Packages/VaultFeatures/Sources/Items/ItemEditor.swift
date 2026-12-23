@@ -1,4 +1,5 @@
 import SwiftUI
+import VaultKit
 import VaultUI
 
 struct ItemEditor: View {
@@ -18,13 +19,15 @@ struct ItemEditor: View {
                             section: draft.sections.element(id: section.id, fallback: section),
                             move: { model.moveSection(section.id, by: $0) },
                             remove: { model.removeSection(section.id) },
+                            missing: model.missingFields.filter { $0.section == section.id },
+                            fill: { model.addField($0) },
                             add: { model.addField($0, section: section.id) }
                         )
                         fields(draft, section: section.id)
                     }
                 }
                 HStack(spacing: Tokens.Space.grid * 2) {
-                    AddFieldMenu { model.addField($0) }
+                    AddFieldMenu(missing: model.missingFields, fill: { model.addField($0) }, add: { model.addField($0) })
                     Button("섹션 추가") { model.addSection() }
                         .buttonStyle(.capsule())
                 }
@@ -81,6 +84,8 @@ private struct SectionHeader: View {
     @Binding var section: SectionDraft
     let move: (Int) -> Void
     let remove: () -> Void
+    let missing: [FieldInfo]
+    let fill: (FieldInfo) -> Void
     let add: (NewFieldKind) -> Void
 
     var body: some View {
@@ -89,7 +94,7 @@ private struct SectionHeader: View {
                 .textFieldStyle(.plain)
                 .tokenFont(Tokens.Fonts.group)
                 .foregroundStyle(.token(Tokens.Colors.textSecondary))
-            AddFieldMenu(add: add)
+            AddFieldMenu(missing: missing, fill: fill, add: add)
             Menu {
                 Button("위로") { move(-1) }
                 Button("아래로") { move(1) }
@@ -109,10 +114,16 @@ private struct SectionHeader: View {
 }
 
 private struct AddFieldMenu: View {
+    let missing: [FieldInfo]
+    let fill: (FieldInfo) -> Void
     let add: (NewFieldKind) -> Void
 
     var body: some View {
         Menu {
+            ForEach(missing, id: \.id) { field in
+                Button(field.label.ko) { fill(field) }
+            }
+            if !missing.isEmpty { Divider() }
             ForEach(NewFieldKind.allCases) { kind in
                 Button(kind.title) { add(kind) }
             }

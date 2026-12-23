@@ -162,7 +162,7 @@ struct NewItemMenu: View {
 
     var body: some View {
         Menu {
-            ForEach(VaultEngine.itemTypes, id: \.id) { type in
+            ForEach(ItemsModel.newItemTypes, id: \.id) { type in
                 Button(type.name.ko) {
                     model.create(type: type.id, title: "")
                 }
@@ -180,6 +180,7 @@ struct NewItemMenu: View {
         .buttonStyle(.toolbar)
         .fixedSize()
         .toolbarGroup()
+        .disabled(model.isEditing)
         .sheet(isPresented: $importingWiFi) {
             MacWiFiImport(model: model) { importingWiFi = false }
         }

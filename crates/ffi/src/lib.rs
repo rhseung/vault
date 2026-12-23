@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::Value;
 use vault_core::crypto::KeyBundle;
 use vault_core::model::{Clock, Effect, Item, State};
-use vault_core::registry::{self, Caller, Env, FieldSpec, ItemTypeSpec, OpError, OpKind};
+use vault_core::registry::{self, Caller, Env, FieldSpec, ItemTypeSpec, OpError, OpKind, Text};
 use vault_core::sync::record::RecordType;
 
 mod attachment;
@@ -66,6 +66,14 @@ pub struct FieldInfo {
     pub kind: String,
     pub fill: Option<String>,
     pub label: LocalizedText,
+    pub section: Option<String>,
+    pub concealed: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SectionInfo {
+    pub id: String,
+    pub label: LocalizedText,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -73,6 +81,7 @@ pub struct ItemTypeInfo {
     pub id: String,
     pub icon: String,
     pub name: LocalizedText,
+    pub sections: Vec<SectionInfo>,
     pub fields: Vec<FieldInfo>,
 }
 
@@ -262,10 +271,15 @@ fn item_type_info(spec: &ItemTypeSpec) -> ItemTypeInfo {
     ItemTypeInfo {
         id: spec.id.to_owned(),
         icon: spec.icon.to_owned(),
-        name: LocalizedText {
-            ko: spec.name.ko.to_owned(),
-            en: spec.name.en.to_owned(),
-        },
+        name: localized(&spec.name),
+        sections: spec
+            .sections
+            .iter()
+            .map(|s| SectionInfo {
+                id: s.id.to_owned(),
+                label: localized(&s.label),
+            })
+            .collect(),
         fields: spec.fields.iter().map(field_info).collect(),
     }
 }
@@ -278,10 +292,16 @@ fn field_info(field: &FieldSpec) -> FieldInfo {
             .and_then(|v| v.as_str().map(str::to_owned))
             .unwrap_or_default(),
         fill: field.fill.map(str::to_owned),
-        label: LocalizedText {
-            ko: field.label.ko.to_owned(),
-            en: field.label.en.to_owned(),
-        },
+        label: localized(&field.label),
+        section: field.section.map(str::to_owned),
+        concealed: field.kind.concealed(),
+    }
+}
+
+fn localized(text: &Text) -> LocalizedText {
+    LocalizedText {
+        ko: text.ko.to_owned(),
+        en: text.en.to_owned(),
     }
 }
 

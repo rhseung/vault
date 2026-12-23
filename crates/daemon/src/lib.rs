@@ -35,7 +35,7 @@ mod ssh;
 
 use rng::OsRng;
 
-// 터미널에서 마지막으로 쓴 뒤 이만큼 지나면 다시 잠근다(developer-secrets.md 4절).
+// 앱이 열려 있다고 알리지 않고 아무도 쓰지 않은 채 이만큼 지나면 다시 잠근다. 앱이 꺼졌을 때를 위한 것이다.
 pub const IDLE_LOCK_MS: u64 = 10 * 60 * 1000;
 
 #[derive(Debug)]
@@ -60,6 +60,7 @@ pub struct Daemon {
     audit: audit::Audit,
     last_used_ms: u64,
     idle_lock_ms: u64,
+    idle_locked: bool,
     proxy: Option<proxy::Server>,
     // 사람이 "한동안 묻지 않기"로 허락한 SSH 키 항목과 그 끝 시각.
     ssh_allowed: BTreeMap<String, u64>,
@@ -91,6 +92,7 @@ impl Daemon {
             audit: audit::Audit::default(),
             last_used_ms: 0,
             idle_lock_ms: IDLE_LOCK_MS,
+            idle_locked: false,
             proxy: None,
             ssh_allowed: BTreeMap::new(),
             helper: None,
@@ -112,6 +114,7 @@ impl Daemon {
 
     // 잠그면 키와 평문을 버린다. 아직 앱이 가져가지 않은 변경은 봉인해서 들고 있다가 다음 `daemon.changes`로 넘긴다.
     pub fn lock(&mut self) {
+        self.idle_locked = false;
         self.seal_changes();
         if let Some(proxy) = &self.proxy {
             proxy.clear();
@@ -122,6 +125,13 @@ impl Daemon {
             self.revision += 1;
         }
         self.state = State::named(self.state.vault());
+    }
+
+    pub(crate) fn lock_if_idle(&mut self, now_ms: u64) {
+        if self.is_unlocked() && now_ms.saturating_sub(self.last_used_ms) > self.idle_lock_ms {
+            self.lock();
+            self.idle_locked = true;
+        }
     }
 
     pub fn handle(&mut self, request: Request, now_ms: u64, seed: [u8; 16]) -> Response {
@@ -164,9 +174,7 @@ impl Daemon {
                 message: format!("no op `{}`", request.op),
             };
         };
-        if self.is_unlocked() && now_ms.saturating_sub(self.last_used_ms) > self.idle_lock_ms {
-            self.lock();
-        }
+        self.lock_if_idle(now_ms);
         if !self.is_unlocked() {
             return locked();
         }
@@ -265,7 +273,9 @@ impl Daemon {
         if let Some(response) = self.fill_control(op, input.clone(), caller, now_ms, seed) {
             return response;
         }
-        if matches!(caller, Caller::Agent { .. }) && matches!(op, "unlock" | "lock" | "changes") {
+        if matches!(caller, Caller::Agent { .. })
+            && matches!(op, "unlock" | "lock" | "changes" | "keep-open" | "refresh")
+        {
             return error(ErrorCode::Denied, "only the Vault app and people can do this");
         }
         match op {
@@ -315,6 +325,7 @@ impl Daemon {
                 "items": self.state.items().count(),
                 "version": env!("CARGO_PKG_VERSION"),
                 "idle_lock_seconds": self.idle_lock_ms / 1000,
+                "idle_locked": self.idle_locked,
                 "unlock_requested": self.unlock_requested,
                 "grant_key": self.grant_cache.has_key(),
                 "revision": self.revision,
@@ -322,6 +333,16 @@ impl Daemon {
             "lock" => {
                 self.lock();
                 Response::Ok(json!({ "locked": true }))
+            }
+            // 앱의 사본이 바뀌면 열린 데몬에 다시 넘긴다. 그사이 잠긴 데몬을 이걸로 열지는 않는다.
+            "refresh" if !self.is_unlocked() => locked(),
+            "refresh" => match self.unlock(input, now_ms) {
+                Ok(items) => Response::Ok(json!({ "items": items })),
+                Err(response) => response,
+            },
+            "keep-open" => {
+                self.last_used_ms = now_ms;
+                Response::Ok(json!({}))
             }
             "changes" => Response::Ok(self.changes()),
             "grant-key" => {
@@ -399,7 +420,12 @@ impl Daemon {
             .get("vault")
             .and_then(Value::as_str)
             .map_or_else(|| self.state.vault().to_owned(), str::to_owned);
+        // 이미 열려 있으면 아직 넘기지 않은 변경을 먼저 봉인해 아래에서 다시 합친다.
+        self.seal_changes();
         let mut state = State::named(vault);
+        for device in self.state.devices() {
+            state.apply(&Effect::PutDevice(device.clone()));
+        }
         let mut records = BTreeMap::new();
         let incoming = input
             .get_mut("records")
@@ -422,6 +448,9 @@ impl Daemon {
                 key: take_bytes(&mut record, "key").map_or_default(|k| k.to_vec()),
                 content: take_bytes(&mut record, "content").map_or_default(|c| c.to_vec()),
             };
+            if self.deleted.contains(&record.id) {
+                continue;
+            }
             if receive(&mut state, &keys, &record, Some(&mut self.clock))
                 .map_err(|e| error(ErrorCode::Input, &e.to_string()))?
             {
@@ -443,6 +472,7 @@ impl Daemon {
         self.records = records;
         self.keys = Some(keys);
         self.unlock_requested = false;
+        self.idle_locked = false;
         self.revision += 1;
         self.last_used_ms = now_ms;
         self.refresh_grant_cache(now_ms);
