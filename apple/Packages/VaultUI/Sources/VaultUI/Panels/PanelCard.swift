@@ -67,17 +67,7 @@ public struct PanelCard<Content: View>: View {
         }
         .padding(Tokens.Space.rowLeading)
         .frame(width: Tokens.Size.panel, alignment: .leading)
-        .background {
-            // 그림자를 뷰 전체에 걸면 안쪽 카드와 글자마다 그림자가 생기므로 바탕 도형에만 건다.
-            RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
-                .fill(.token(Tokens.Colors.toast))
-                .shadow(color: .black.opacity(0.16), radius: 18, y: 10)
-                .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
-                .strokeBorder(.token(Tokens.Colors.sidebarEdge))
-        )
+        .modifier(PanelSurface())
     }
 
     private func button(_ action: PanelAction) -> some View {
@@ -90,6 +80,30 @@ public struct PanelCard<Content: View>: View {
                 Text(action.title)
             }
         }
+    }
+}
+
+private struct PanelSurface: ViewModifier {
+    private let shape = RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        // 유리가 테두리와 그림자를 스스로 그리므로 더하지 않는다.
+        content
+            .environment(\.cardsOnGlass, true)
+            .glassEffect(.regular, in: shape)
+        #else
+        // 아이폰에서는 떠 있지 않고 시트 안의 불투명한 바탕에 놓여 유리에 비칠 것이 없다.
+        content
+            .background {
+                // 그림자를 뷰 전체에 걸면 안쪽 카드와 글자마다 그림자가 생기므로 바탕 도형에만 건다.
+                shape
+                    .fill(.token(Tokens.Colors.toast))
+                    .shadow(color: .black.opacity(0.16), radius: 18, y: 10)
+                    .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
+            }
+            .overlay(shape.strokeBorder(.token(Tokens.Colors.sidebarEdge)))
+        #endif
     }
 }
 

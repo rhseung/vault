@@ -108,6 +108,11 @@ dark = "#FFFFFF14"
 light = "#FAF9F7F7"
 dark = "#2F2D2AF7"
 
+# 웹에는 Liquid Glass가 없어 흐린 바탕 위에 이 색을 얹는다.
+[color.glass]
+light = "#FAF9F7B3"
+dark = "#242321CC"
+
 [color.text]
 light = "#1F1E1C"
 dark = "#F2F0EC"

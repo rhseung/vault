@@ -289,10 +289,9 @@ enum LargeTypePanel {
 @MainActor
 enum Toast {
     static func show(_ text: String) {
-        let label = NSTextField(labelWithString: text)
-        label.font = .systemFont(ofSize: 13, weight: .medium)
-        label.sizeToFit()
-        let size = NSSize(width: label.frame.width + 32, height: 36)
+        let room = PanelStack.shadowRoom
+        let host = NSHostingView(rootView: VaultUI.Toast(text).fixedSize().padding(room))
+        let size = host.fittingSize
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.nonactivatingPanel, .borderless],
@@ -302,17 +301,12 @@ enum Toast {
         panel.level = .statusBar
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
-        let background = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        background.material = .hudWindow
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = size.height / 2
-        label.frame.origin = NSPoint(x: 16, y: (size.height - label.frame.height) / 2)
-        background.addSubview(label)
-        panel.contentView = background
+        panel.hasShadow = false
+        // 그림자 여백이 커서에 닿아 그 아래 앱의 클릭을 가로채지 않게 한다.
+        panel.ignoresMouseEvents = true
+        panel.contentView = host
         let mouse = NSEvent.mouseLocation
-        panel.setFrameOrigin(NSPoint(x: mouse.x - size.width / 2, y: mouse.y + 24))
+        panel.setFrameOrigin(NSPoint(x: mouse.x - size.width / 2, y: mouse.y + 24 - room))
         panel.orderFrontRegardless()
         Task {
             try? await Task.sleep(for: .seconds(2))

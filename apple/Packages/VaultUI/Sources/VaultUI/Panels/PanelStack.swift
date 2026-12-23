@@ -32,7 +32,8 @@ final class FloatingPanel: NSPanel {
 public final class PanelStack {
     public static let shared = PanelStack()
 
-    static let shadowRoom: CGFloat = 24
+    // 패널 창은 유리 그림자가 잘리지 않게 이만큼 더 크다.
+    public static let shadowRoom: CGFloat = 40
     static let gap: CGFloat = 10
     static let margin: CGFloat = 12
 
