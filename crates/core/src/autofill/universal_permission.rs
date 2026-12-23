@@ -33,7 +33,7 @@ pub fn run(_state: &State, input: Input, _env: &Env) -> Result<Output, OpError> 
     let name = match (major, minor) {
         (..=26, _) => "손쉬운 사용",
         (27, ..=2) => "Device Control and Data Access",
-        _ => "System and App Protection Override",
+        _ => "System & App Protection Override",
     };
     Ok(Output {
         name: name.into(),

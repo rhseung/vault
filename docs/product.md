@@ -317,11 +317,11 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
 
 이미 떠 있는 터미널 프롬프트(sudo, ssh)는 네 번째 방법 `terminal`로 채운다. 맨 앞 앱이 터미널이나 iTerm이면 비밀번호를 채우는 것으로 보고, Apple Events로 탭에 직접 쓴다(`do script`, `write text`). 보안 키보드 입력이 켜져 있어도 들어가고, 자동화 권한이 필요하다. 값은 스크립트 원문이 아니라 처리기 인자로 넘긴다.
 
-권한 상태는 헬퍼만 알 수 있어 헬퍼가 `daemon.helper.report`로 데몬에 남기고, 맥 앱 설정의 "자동완성" 탭이 `daemon.helper`로 읽는다: 손쉬운 사용 권한(macOS 판에 맞는 이름, 켜기, 다시 켜기), 임시 서명 경고, 보안 입력을 켠 앱, 터미널별 자동화 권한. 앱은 분산 알림으로 헬퍼에게 권한을 묻게 하거나 `tccutil reset`으로 항목을 지우고 다시 묻게 한다. 헬퍼는 늘 같은 팀의 Apple Development 인증서로 서명해 다시 빌드해도 허용이 풀리지 않게 한다.
+권한 상태는 헬퍼만 알 수 있어 헬퍼가 `daemon.helper.report`로 데몬에 남기고, 맥 앱 설정의 "자동완성" 탭이 `daemon.helper`로 읽는다: 손쉬운 사용 권한(macOS 판에 맞는 이름, 꺼짐·고른 앱만 허용됨·허용됨, 켜기, 초기화), 다른 앱이나 시스템과 겹치는 단축키, 임시 서명 경고, 보안 입력을 켠 앱, 터미널별 자동화 권한. 앱은 분산 알림으로 헬퍼에게 권한을 묻게 하거나 `tccutil reset`으로 항목을 지우고 다시 묻게 한다. macOS 27.3은 물어도 알림이 뜨지 않고 목록에 헬퍼가 생기지 않을 때가 있어, 설정을 함께 열고 직접 추가할 AutofillHelper를 Finder에서 보여 준다. 헬퍼는 늘 같은 팀의 Apple Development 인증서로 서명해 다시 빌드해도 허용이 풀리지 않게 한다.
 
 1Password가 자주 실패하는 이유: 2026년 커뮤니티에 업데이트 후 빠른 검색창은 뜨는데 채워지지 않는다는 보고([스레드](https://www.1password.community/1password-at-home-31/universal-autofill-not-working-on-mac-apps-after-update-to-version-8-12-21-24622))와 Chromium 브라우저에서 못 채우는 버그([스레드](https://www.1password.community/discussions/1password/universal-autofill-and-quick-access-arent-working-in-chromium-browsers-like-chro/154560))가 있다. 근본 원인은 공개되지 않았다. (추측) 한 가지 방법에 의존하고 실패를 감지해 넘어가지 않는 것이 체감 실패의 큰 부분이다. 위 "확인 → 다음 방법 → 기억" 구조가 그 대책이다.
 
-권한(macOS 버전별 이름이 바뀜): 26 이하 '손쉬운 사용', 27.0~27.2 'Device Control and Data Access', 27.3 이상 'System and App Protection Override'. 터미널 채우기는 Automation 권한도 필요. 사용자가 제어 앱을 제한할 수 있으므로 권한이 일부만 있어도 동작하고 모자라는 앱을 안내한다. 샌드박스 밖 헬퍼로 만든다. FileVault·잠금 화면 자체는 범위 밖이다.
+권한(macOS 버전별 이름이 바뀜): 26 이하 '손쉬운 사용', 27.0~27.2 'Device Control and Data Access', 27.3 이상 'System & App Protection Override'. 터미널 채우기는 Automation 권한도 필요. 사용자가 제어 앱을 제한할 수 있으므로 권한이 일부만 있어도 동작하고 모자라는 앱을 안내한다. 27.3부터는 앱을 골라 허용할 수 있고 `AXIsProcessTrusted`는 하나만 허용돼도 참이라, 헬퍼가 대상 앱을 지정해 확인한다. 고른 앱만 허용됐으면 키 입력을 그 앱 프로세스에 직접 보낸다. 샌드박스 밖 헬퍼로 만든다. FileVault·잠금 화면 자체는 범위 밖이다.
 
 ### 4.3 브라우저 확장 (Safari, Chrome·Arc 등 Chromium 계열, Firefox)
 

@@ -974,6 +974,25 @@ fn the_helper_reports_its_permissions_to_the_app() {
 }
 
 #[test]
+fn a_locked_daemon_still_names_the_permission() {
+    let mut daemon = Daemon::new("test");
+    let named = ok(daemon.handle(
+        request("autofill.universal-permission", json!({ "os": "27.3" })),
+        1,
+        [0; 16],
+    ));
+    assert_eq!(named["name"], "System & App Protection Override");
+    let refused = daemon.handle(request("item.list", json!({})), 2, [0; 16]);
+    assert!(matches!(
+        refused,
+        Response::Error {
+            code: ErrorCode::Locked,
+            ..
+        }
+    ));
+}
+
+#[test]
 fn the_app_hands_the_helper_its_shortcuts() {
     let mut daemon = Daemon::new("test");
     let empty = ok(daemon.handle(request("daemon.shortcuts", json!({})), 1, [0; 16]));

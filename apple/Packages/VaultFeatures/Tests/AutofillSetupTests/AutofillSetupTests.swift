@@ -22,7 +22,7 @@ private func model(_ report: JSONValue, recorder: Recorder = Recorder()) -> Auto
             switch op {
             case "autofill.universal-permission":
                 return .object([
-                    "name": .string("System and App Protection Override"),
+                    "name": .string("System & App Protection Override"),
                     "settings_url": .string("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
                 ])
             case "daemon.helper":
@@ -35,7 +35,7 @@ private func model(_ report: JSONValue, recorder: Recorder = Recorder()) -> Auto
 }
 
 private let workingHelper = HelperStatus(
-    accessibility: true,
+    access: .all,
     team: "TEAMID1234",
     terminals: ["com.apple.Terminal": "allowed", "com.googlecode.iterm2": "not-asked"],
     secureInputApp: "터미널"
@@ -46,8 +46,8 @@ private let workingHelper = HelperStatus(
     let setup = model(workingHelper)
     setup.refresh()
     let status = try #require(setup.status)
-    #expect(status.accessibility)
-    #expect(setup.permissionName == "System and App Protection Override")
+    #expect(status.access == .all)
+    #expect(setup.permissionName == "System & App Protection Override")
     #expect(setup.terminals.map(\.permission) == [.allowed, .notAsked])
     #expect(setup.terminals.map(\.name) == ["터미널", "iTerm"])
 }
@@ -97,7 +97,7 @@ private let workingHelper = HelperStatus(
 @Test func buttonsAskTheHelperOrOpenSettings() throws {
     let recorder = Recorder()
     let setup = model(
-        HelperStatus(accessibility: false, team: nil, terminals: ["com.apple.Terminal": "denied"]).json,
+        HelperStatus(access: .none, team: nil, terminals: ["com.apple.Terminal": "denied"]).json,
         recorder: recorder
     )
     setup.refresh()
@@ -108,14 +108,33 @@ private let workingHelper = HelperStatus(
 }
 
 @MainActor
+@Test func resettingAlsoOpensSettings() {
+    let recorder = Recorder()
+    let setup = model(HelperStatus(access: .none, team: "TEAMID1234").json, recorder: recorder)
+    setup.refresh()
+    setup.resetAccessibility()
+    #expect(recorder.sent == [.resetAccessibility])
+    #expect(recorder.opened.map(\.absoluteString).last?.hasSuffix("Privacy_Accessibility") == true)
+}
+
+@MainActor
 @Test func writesAutofillSetupSnapshots() throws {
     guard let directory = ProcessInfo.processInfo.environment["VAULTUI_SNAPSHOTS"] else { return }
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let working = model(workingHelper)
     working.refresh()
-    let broken = model(HelperStatus(accessibility: false, team: nil, terminals: ["com.apple.Terminal": "denied"]).json)
+    let broken = model(
+        HelperStatus(
+            access: .none,
+            team: nil,
+            terminals: ["com.apple.Terminal": "denied"],
+            shortcutProblems: [.palette: .taken]
+        ).json
+    )
     broken.refresh()
+    let partial = model(HelperStatus(access: .chosen, team: "TEAMID1234", shortcutProblems: [.fill: .failed]).json)
+    partial.refresh()
     for scheme in [ColorScheme.light, .dark] {
         let name = scheme == .dark ? "dark" : "light"
         let appearance: NSAppearance.Name = scheme == .dark ? .darkAqua : .aqua
@@ -125,6 +144,7 @@ private let workingHelper = HelperStatus(
                 let view = HStack(alignment: .top, spacing: 0) {
                     AutofillSetupView(model: working, staticRendering: true)
                     AutofillSetupView(model: broken, staticRendering: true)
+                    AutofillSetupView(model: partial, staticRendering: true)
                 }
                 .environment(\.colorScheme, scheme)
                 let renderer = ImageRenderer(content: view)

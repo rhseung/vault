@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import Foundation
 import Observation
 import VaultKit
@@ -22,6 +23,7 @@ public final class AutofillSetupModel {
     private let call: @MainActor (String, JSONValue) throws -> JSONValue
     private let send: @MainActor (HelperRequest) -> Void
     private let open: @MainActor (URL) -> Void
+    private let reveal: @MainActor () -> Void
     private let os: String
 
     public convenience init(client: DaemonClient = DaemonClient(), open: @escaping @MainActor (URL) -> Void) {
@@ -32,6 +34,7 @@ public final class AutofillSetupModel {
                 DistributedNotificationCenter.default().postNotificationName(request.name, object: nil, deliverImmediately: true)
             },
             open: open,
+            reveal: { NSWorkspace.shared.activateFileViewerSelecting([AutofillHelperItem.url]) },
             call: { op, input in try client.call(op, input: input) }
         )
     }
@@ -40,11 +43,13 @@ public final class AutofillSetupModel {
         os: String,
         send: @escaping @MainActor (HelperRequest) -> Void,
         open: @escaping @MainActor (URL) -> Void,
+        reveal: @escaping @MainActor () -> Void = {},
         call: @escaping @MainActor (String, JSONValue) throws -> JSONValue
     ) {
         self.os = os
         self.send = send
         self.open = open
+        self.reveal = reveal
         self.call = call
     }
 
@@ -66,6 +71,11 @@ public final class AutofillSetupModel {
         }
         let status = HelperStatus(report)
         self.status = status.running ? status : nil
+    }
+
+    // 헬퍼를 켠 뒤에 다른 앱이 같은 단축키를 걸었을 수 있어 화면을 열 때 다시 걸어 본다.
+    func checkShortcuts() {
+        send(.shortcuts)
     }
 
     // 헬퍼가 상태를 다시 보내도록 부탁하고, 잠시 뒤 데몬에서 읽는다.
@@ -99,8 +109,14 @@ public final class AutofillSetupModel {
     }
 
     // 다시 빌드한 헬퍼는 목록에 켜져 있어도 권한이 듣지 않는다. 항목을 지우고 다시 묻는다.
+    // macOS 27.3은 물어도 알림을 띄우지 않을 때가 있어 직접 추가할 수 있게 설정도 연다.
     func resetAccessibility() {
         send(.resetAccessibility)
+        if let settingsURL { open(settingsURL) }
+    }
+
+    func revealHelper() {
+        reveal()
     }
 
     func askTerminal(_ row: TerminalRow) {

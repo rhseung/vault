@@ -12,6 +12,15 @@ public enum AutofillHelperItem {
         try? service.register()
     }
 
+    // 켜 둔 헬퍼가 다른 자리의 복사본이면 그쪽에 권한을 줘야 한다.
+    public static var url: URL {
+        NSRunningApplication.runningApplications(withBundleIdentifier: identifier).first?.bundleURL ?? bundledURL
+    }
+
+    private static var bundledURL: URL {
+        Bundle.main.bundleURL.appending(path: "Contents/Library/LoginItems/AutofillHelper.app")
+    }
+
     @MainActor
     public static func restart() async {
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
@@ -23,8 +32,7 @@ public enum AutofillHelperItem {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
         configuration.createsNewApplicationInstance = true
-        let url = Bundle.main.bundleURL.appending(path: "Contents/Library/LoginItems/AutofillHelper.app")
-        _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+        _ = try? await NSWorkspace.shared.openApplication(at: bundledURL, configuration: configuration)
     }
 }
 #endif

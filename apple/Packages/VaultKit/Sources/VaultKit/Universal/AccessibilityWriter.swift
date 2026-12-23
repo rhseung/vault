@@ -14,6 +14,7 @@ public final class AccessibilityWriter: FieldWriter {
 
     private var focused: AXUIElement?
     private var app: String?
+    private var process: pid_t?
     // 아이디 → Tab → 비밀번호로 채울 두 칸
     private var pair: (username: AXUIElement, password: AXUIElement)?
     private let pasteboard: NSPasteboard
@@ -22,10 +23,27 @@ public final class AccessibilityWriter: FieldWriter {
         self.pasteboard = pasteboard
     }
 
-    public static var isTrusted: Bool { AXIsProcessTrusted() }
+    private static let everyApp = "*"
 
-    public static func askForTrust() {
-        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+    public static var access: AutofillAccess {
+        guard AXIsProcessTrusted() else { return .none }
+        return isTrusted(for: everyApp) ? .all : .chosen
+    }
+
+    // AXIsProcessTrusted는 앱 하나만 허용돼도 참이다. macOS 27.3부터는 대상 앱을 지정해 물어야 한다.
+    public static func isTrusted(for bundle: String) -> Bool {
+        check(bundle, prompt: false)
+    }
+
+    public static func askForTrust(for bundle: String? = nil) {
+        _ = check(bundle ?? everyApp, prompt: true)
+    }
+
+    private static func check(_ target: String, prompt: Bool) -> Bool {
+        var options: [String: Any] = ["AXTrustedCheckOptionPrompt": prompt]
+        // SDK 27.3의 kAXTrustedCheckOptionTargetBundleIdentifier. 그 전 SDK로도 빌드되게 값을 그대로 쓴다.
+        if #available(macOS 27.3, *) { options["AXTrustedCheckOptionTargetBundleIdentifier"] = target }
+        return AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
     public func read() -> FocusContext? {
@@ -40,6 +58,7 @@ public final class AccessibilityWriter: FieldWriter {
         guard let element else { return nil }
         focused = element
         self.app = bundle
+        process = running.processIdentifier
         pair = nil
         let window: AXUIElement? = attribute(app, kAXFocusedWindowAttribute)
         let secure = Self.isSecure(element)
@@ -144,6 +163,15 @@ public final class AccessibilityWriter: FieldWriter {
         AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
     }
 
+    // 고른 앱만 허용됐으면 시스템 전체로 보낸 키는 버려지고, 허용된 앱에 직접 보낸 키만 들어간다.
+    private func post(_ event: CGEvent?) {
+        if Self.access == .chosen, let process {
+            event?.postToPid(process)
+        } else {
+            event?.post(tap: .cghidEventTap)
+        }
+    }
+
     private func type(_ text: String) {
         let source = CGEventSource(stateID: .hidSystemState)
         for unit in text.utf16 {
@@ -151,7 +179,7 @@ public final class AccessibilityWriter: FieldWriter {
             for down in [true, false] {
                 let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
                 event?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
-                event?.post(tap: .cghidEventTap)
+                post(event)
             }
         }
     }
@@ -161,7 +189,7 @@ public final class AccessibilityWriter: FieldWriter {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
             event?.flags = flags
-            event?.post(tap: .cghidEventTap)
+            post(event)
         }
     }
 

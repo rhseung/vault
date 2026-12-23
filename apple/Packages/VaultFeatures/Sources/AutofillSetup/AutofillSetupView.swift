@@ -50,6 +50,7 @@ public struct AutofillSetupView: View {
         .background(.token(Tokens.Colors.background))
         .task {
             guard !staticRendering else { return }
+            model.checkShortcuts()
             while !Task.isCancelled {
                 await model.poll()
                 try? await Task.sleep(for: .seconds(2))
@@ -58,7 +59,15 @@ public struct AutofillSetupView: View {
     }
 
     private func shortcutRow(_ label: String, _ name: HelperShortcut.Name) -> some View {
-        FieldRow(label, text: model.shortcuts[name]?.title ?? "없음") {
+        FieldRow(label) {
+            HStack(spacing: Tokens.Space.rowActionGap) {
+                Text(model.shortcuts[name]?.title ?? "없음")
+                if let problem = model.status?.shortcutProblems[name] {
+                    Text(Self.text(problem))
+                        .foregroundStyle(.token(Tokens.Colors.warning))
+                }
+            }
+        } actions: {
             if !staticRendering {
                 ShortcutRecorder { model.setShortcut(name, to: $0) }
             }
@@ -67,13 +76,18 @@ public struct AutofillSetupView: View {
 
     @ViewBuilder
     private func accessibility(_ status: HelperStatus) -> some View {
-        FieldRow(model.permissionName, text: status.accessibility ? "허용됨" : "꺼짐") {
-            if status.accessibility {
-                Button("다시 켜기") { model.resetAccessibility() }
-                    .buttonStyle(.capsule())
-            } else {
-                Button("켜기") { model.turnOnAccessibility() }
+        FieldRow(model.permissionName, text: Self.text(status.access)) {
+            Button("초기화") { model.resetAccessibility() }
+                .buttonStyle(.capsule())
+            if status.access != .all {
+                Button(status.access == .none ? "켜기" : "모두 허용") { model.turnOnAccessibility() }
                     .buttonStyle(.capsule(.primary))
+            }
+        }
+        if status.access != .all {
+            FieldRow("허용할 앱", text: "AutofillHelper") {
+                Button("Finder에서 보기") { model.revealHelper() }
+                    .buttonStyle(.capsule())
             }
         }
     }
@@ -89,6 +103,21 @@ public struct AutofillSetupView: View {
                 .buttonStyle(.capsule())
         case .allowed, .notRunning:
             EmptyView()
+        }
+    }
+
+    static func text(_ access: AutofillAccess) -> String {
+        switch access {
+        case .all: "허용됨"
+        case .chosen: "고른 앱만 허용됨"
+        case .none: "꺼짐"
+        }
+    }
+
+    static func text(_ problem: ShortcutProblem) -> String {
+        switch problem {
+        case .taken: "다른 곳에서 사용 중"
+        case .failed: "등록 안 됨"
         }
     }
 

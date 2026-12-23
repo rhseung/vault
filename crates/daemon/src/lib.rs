@@ -167,7 +167,7 @@ impl Daemon {
         if self.is_unlocked() && now_ms.saturating_sub(self.last_used_ms) > self.idle_lock_ms {
             self.lock();
         }
-        if !self.is_unlocked() {
+        if !self.is_unlocked() && !WHEN_LOCKED.contains(&request.op.as_str()) {
             return locked();
         }
         self.last_used_ms = now_ms;
@@ -583,6 +583,9 @@ impl Daemon {
         Ok(())
     }
 }
+
+// 금고 값을 읽지 않는 op. 권한을 켜는 화면은 잠긴 채로도 열린다.
+const WHEN_LOCKED: [&str; 1] = ["autofill.universal-permission"];
 
 fn locked() -> Response {
     error(ErrorCode::Locked, "Vault is locked; unlock it in the app")
