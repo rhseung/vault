@@ -101,7 +101,7 @@ final class ScreenCodeModel {
         keepsRecoveryCodes = findings.recoveryCodesTitled
         if let savedItem {
             if let website { items.addWebsite(website, uri: savedItem.uri, to: savedItem.id) }
-            offersRecoveryCodes = findings.recoveryCodesTitled && !recoveryCodes.isEmpty
+            offersRecoveryCodes = !recoveryCodes.isEmpty
             return
         }
         // 설정 키는 QR과 같은 값을 글자로 적은 것이라 QR이 있으면 보지 않는다.
@@ -209,8 +209,12 @@ extension ItemsModel {
 
     func addRecoveryCodes(_ codes: [String], to id: String) -> Bool {
         guard engine.isUnlocked else { return false }
-        perform { try appendRecoveryCodes(codes, to: id) }
-        return failure == nil
+        var added = false
+        perform {
+            try appendRecoveryCodes(codes, to: id)
+            added = true
+        }
+        return added
     }
 
     private func appendRecoveryCodes(_ codes: [String], to id: String) throws {
