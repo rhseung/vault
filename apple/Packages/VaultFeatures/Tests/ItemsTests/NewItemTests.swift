@@ -65,6 +65,27 @@ private func set(_ model: ItemsModel, _ id: String, _ value: String) throws {
     #expect(detail.fields.filter { $0.section == "two-factor" }.map(\.kind) == ["recovery-codes", "text"])
 }
 
+@Test @MainActor func unreadableCodesKeepTheDraftAndCanBeFixed() throws {
+    let model = try seededModel()
+    model.create(type: "login", title: "Example")
+    try set(model, "username", "octo")
+    try set(model, "recovery-codes", "코드: fake-1234")
+    model.addField(.text, section: nil)
+    let custom = try #require(model.draft?.fields.last)
+    try set(model, custom.id, "가짜 값")
+    model.saveEditing()
+    #expect(model.failure == "복구 코드 읽지 못함")
+    #expect(model.draft?.fields.first?.value == "octo")
+    try set(model, "recovery-codes", "fake1-aaaa\nfake2-bbbb")
+    model.saveEditing()
+    #expect(model.failure == nil)
+    #expect(model.detail?.fields.count == 3)
+}
+
+@Test func clearedNamesAreEmpty() {
+    #expect(JSONFields.encode(["family": "", "given": ""]).isEmpty)
+}
+
 @Test @MainActor func movesAFieldIntoAnUnusedTemplateSection() throws {
     let model = try seededModel()
     model.create(type: "login", title: "Example")

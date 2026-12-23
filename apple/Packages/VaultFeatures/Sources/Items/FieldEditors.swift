@@ -199,6 +199,7 @@ enum JSONFields {
 
     static func encode(_ fields: [String: String]) -> String {
         let kept = fields.filter { !$0.value.isEmpty }
+        guard !kept.isEmpty else { return "" }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(kept)).flatMap { String(bytes: $0, encoding: .utf8) } ?? ""

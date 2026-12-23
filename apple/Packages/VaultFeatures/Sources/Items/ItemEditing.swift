@@ -135,6 +135,10 @@ extension ItemsModel {
     }
 }
 
+struct SaveProblem: Error {
+    let message: String
+}
+
 @MainActor
 struct ItemEditing {
     let item: String
@@ -148,6 +152,10 @@ struct ItemEditing {
     }
 
     func save(_ draft: ItemDraft, over detail: ItemDetail) throws {
+        // 붙여넣은 글은 읽지 못할 수 있다. 먼저 넣어야 실패했을 때 바뀐 것 없이 고쳐서 다시 저장할 수 있다.
+        for field in draft.fields where field.editor == .paste && field.value != field.original && (!field.isNew || field.isTemplate) {
+            try paste(field)
+        }
         for id in draft.removed {
             _ = try run("item.remove-field", RemoveField(item: item, field: id))
         }
@@ -201,7 +209,6 @@ struct ItemEditing {
             _ = try run("item.edit", Edit(id: item, title: nil, tags: nil, fields: values))
         }
         for field in kept {
-            if field.editor == .paste { try paste(field) }
             try saveSettings(field, label: field.templateLabel ?? "")
         }
         return Dictionary(uniqueKeysWithValues: kept.map { ($0.id, $0.id) })
@@ -225,15 +232,18 @@ struct ItemEditing {
         try saveSettings(field, label: before.label)
         guard field.value != field.original else { return }
         switch field.editor {
-        case .paste: try paste(field)
-        case .readOnly: break
+        case .paste, .readOnly: break
         default: values[field.id] = field.value
         }
     }
 
     private func paste(_ field: FieldDraft) throws {
         let op = field.kind == "recovery-codes" ? "item.recovery-codes-set" : "item.env-paste"
-        _ = try run(op, Paste(id: item, text: field.value))
+        do {
+            _ = try run(op, Paste(id: item, text: field.value))
+        } catch {
+            throw SaveProblem(message: "\(field.label) 읽지 못함")
+        }
     }
 
     private func saveSettings(_ field: FieldDraft, label: String) throws {

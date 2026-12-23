@@ -125,7 +125,7 @@ public final class ItemsModel {
             }
             failure = nil
         } catch {
-            failure = "\(error)"
+            failure = "항목 읽지 못함"
         }
         picked.formIntersection(items.map(\.id))
         defer { for window in windows.allObjects { window.reload() } }
@@ -225,7 +225,7 @@ public final class ItemsModel {
         do {
             try body()
         } catch {
-            failed = "\(error)"
+            failed = (error as? SaveProblem)?.message ?? "변경하지 못함"
         }
         // reload가 failure를 지우므로 다시 읽은 뒤에 적는다.
         reload()
