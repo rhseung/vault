@@ -86,7 +86,7 @@ public enum ScreenScanner {
         return findings
     }
 
-    private static func recognize(_ shot: ScreenShot, language: String = "en-US") throws -> [ScreenLine] {
+    static func recognize(_ shot: ScreenShot, language: String = "en-US") throws -> [ScreenLine] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = [language]
