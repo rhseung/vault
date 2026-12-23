@@ -174,6 +174,34 @@ fn idle_lock_and_explicit_lock() -> TestResult {
 }
 
 #[test]
+fn stays_open_while_the_app_says_so() -> TestResult {
+    let fixture = Fixture::new()?;
+    let mut daemon = Daemon::new("test").idle_lock_after(1_000);
+    let get = || request("item.list", json!({}));
+    let idle = |daemon: &mut Daemon, at| {
+        ok(daemon.handle(request("daemon.status", json!({})), at, [0; 16]))["idle_locked"].clone()
+    };
+    ok(daemon.handle(fixture.unlock(&[]), 0, [0; 16]));
+    ok(daemon.handle(request("daemon.keep-open", json!({})), 900, [0; 16]));
+    ok(daemon.handle(get(), 1_800, [0; 16]));
+    assert_eq!(idle(&mut daemon, 1_800), false);
+
+    let denied = daemon.handle(as_agent("daemon.keep-open", json!({})), 1_900, [0; 16]);
+    assert!(matches!(denied, Response::Error { .. }));
+    assert!(matches!(
+        daemon.handle(get(), 2_801, [0; 16]),
+        Response::Error { .. }
+    ));
+    assert_eq!(idle(&mut daemon, 2_801), true);
+
+    ok(daemon.handle(fixture.unlock(&[]), 3_000, [0; 16]));
+    assert_eq!(idle(&mut daemon, 3_000), false);
+    ok(daemon.handle(request("daemon.lock", json!({})), 3_001, [0; 16]));
+    assert_eq!(idle(&mut daemon, 3_001), false);
+    Ok(())
+}
+
+#[test]
 fn hands_sealed_changes_to_the_app_even_across_a_lock() -> TestResult {
     let fixture = Fixture::new()?;
     let mut daemon = Daemon::new("test");

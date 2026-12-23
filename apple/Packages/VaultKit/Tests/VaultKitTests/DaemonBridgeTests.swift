@@ -7,6 +7,7 @@ import Testing
 private final class FakeDaemon: DaemonCalling, @unchecked Sendable {
     var locked = true
     var requested = false
+    var idleLocked = false
     var running = true
     var ops: [String] = []
 
@@ -16,12 +17,14 @@ private final class FakeDaemon: DaemonCalling, @unchecked Sendable {
         switch op {
         case "daemon.unlock":
             locked = false
+            idleLocked = false
             requested = false
         case "daemon.lock": locked = true
         default: break
         }
         return .object([
-            "locked": .bool(locked), "unlock_requested": .bool(requested), "grant_key": .bool(true), "revision": .number(1),
+            "locked": .bool(locked), "idle_locked": .bool(idleLocked), "unlock_requested": .bool(requested),
+            "grant_key": .bool(true), "revision": .number(1),
         ])
     }
 
@@ -77,6 +80,20 @@ struct DaemonBridgeTests {
         await bridge.tick()
         #expect(daemon.locked)
         daemon.requested = true
+        await bridge.tick()
+        #expect(!daemon.locked)
+        #expect(app.asked == 0)
+    }
+
+    @Test func anOpenAppKeepsTheDaemonOpen() async {
+        let bridge = app.bridge(daemon)
+        app.open = true
+        await bridge.tick()
+        await bridge.tick()
+        await bridge.tick()
+        #expect(daemon.ops.filter { $0 == "daemon.keep-open" }.count == 1)
+        daemon.locked = true
+        daemon.idleLocked = true
         await bridge.tick()
         #expect(!daemon.locked)
         #expect(app.asked == 0)

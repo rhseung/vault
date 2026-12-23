@@ -198,9 +198,7 @@ impl Daemon {
         if matches!(caller, Caller::Agent { .. }) {
             return Some(error(ErrorCode::Denied, "only people fill forms"));
         }
-        if self.is_unlocked() && now_ms.saturating_sub(self.last_used_ms) > self.idle_lock_ms {
-            self.lock();
-        }
+        self.lock_if_idle(now_ms);
         if !self.is_unlocked() {
             return Some(locked());
         }

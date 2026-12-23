@@ -122,9 +122,9 @@ DATABASE_URL = { ref = "vault://dev/supabase-prod/connection_string" }
 | `vault doctor`                                                            | 데몬, 앱 연결, 셸 훅, vault.toml, 남은 `.env`, 에이전트 MCP, 플러그인 점검. 값은 읽지 않음  | 1        |
 | `vault cli search`, `vault schema`, `vault commands --json`, `vault docs` | 에이전트용 자기 설명(4.1)                                                                   | 1        |
 
-세션: 맥에서는 데스크톱 앱과 연결해 Touch ID로 승인하고, 사람의 터미널 세션은 10분 무활동이나 앱 잠금 때 끝난다. 에이전트는 세션 대신 grant로 동작한다.
+세션: 맥에서는 데스크톱 앱과 연결해 Touch ID로 승인하고, 사람의 터미널 세션은 앱이 잠길 때 끝난다. 앱이 꺼져 있으면 10분 무활동 때 끝난다. 에이전트는 세션 대신 grant로 동작한다.
 
-잠금 해제 흐름: `vaultd`는 처음에 잠겨 있고 Touch ID를 직접 묻지 않는다. `vault unlock`은 데몬에 `daemon.unlock`을 빈 입력으로 보내고, 데몬은 `daemon.status`의 `unlock_requested`를 켠다. 앱이 이를 보고 Touch ID를 확인한 뒤 루트 키, 봉인된 키 묶음, 로컬 사본의 봉인된 레코드를 같은 소켓으로 넘긴다. CLI는 `--timeout`(기본 60초)까지 상태를 보며 기다린다. 데몬이 받은 값으로 바꾼 항목은 잠그기 전에 봉인해 두었다가 앱이 `daemon.changes`로 가져가 CloudKit에 올린다. 소켓은 0600이고, 연결한 프로세스의 uid가 데몬과 다르면 끊는다. 앱은 1초마다 상태를 보다가 요청이 켜져 있으면 Touch ID로 금고를 열고, Secure Enclave 사본으로 연 키 묶음(`device_copy`)과 로컬 사본 레코드를 넘긴다. Touch ID를 취소하면 30초 동안 다시 묻지 않는다. 앱이 이미 열려 있으면 요청이 없어도 데몬에 한 번 넘기고(데몬이 다시 뜨면 또 넘긴다), 앱이 잠기면 `daemon.lock`으로 데몬도 잠근다. 데몬만 따로 잠긴 경우(확장의 잠그기, 10분 무활동)에는 요청이 올 때 다시 넘기며, 앱이 열려 있으면 Touch ID를 묻지 않는다. 데몬의 `revision`이 바뀌면 앱이 열려 있을 때 `daemon.changes`를 가져와 코어와 로컬 사본에 넣고 CloudKit으로 올린다.
+잠금 해제 흐름: `vaultd`는 처음에 잠겨 있고 Touch ID를 직접 묻지 않는다. `vault unlock`은 데몬에 `daemon.unlock`을 빈 입력으로 보내고, 데몬은 `daemon.status`의 `unlock_requested`를 켠다. 앱이 이를 보고 Touch ID를 확인한 뒤 루트 키, 봉인된 키 묶음, 로컬 사본의 봉인된 레코드를 같은 소켓으로 넘긴다. CLI는 `--timeout`(기본 60초)까지 상태를 보며 기다린다. 데몬이 받은 값으로 바꾼 항목은 잠그기 전에 봉인해 두었다가 앱이 `daemon.changes`로 가져가 CloudKit에 올린다. 소켓은 0600이고, 연결한 프로세스의 uid가 데몬과 다르면 끊는다. 앱은 1초마다 상태를 보다가 요청이 켜져 있으면 Touch ID로 금고를 열고, Secure Enclave 사본으로 연 키 묶음(`device_copy`)과 로컬 사본 레코드를 넘긴다. Touch ID를 취소하면 30초 동안 다시 묻지 않는다. 앱이 이미 열려 있으면 요청이 없어도 데몬에 한 번 넘기고(데몬이 다시 뜨면 또 넘긴다), 앱이 잠기면 `daemon.lock`으로 데몬도 잠근다. 앱이 열려 있는 동안에는 1분마다 `daemon.keep-open`을 보내 10분 무활동 잠금을 미룬다. 맥이 잠든 사이 무활동으로 잠겼으면(`daemon.status`의 `idle_locked`) 다시 넘긴다. 확장이나 `vault lock`으로 데몬만 잠갔을 때는 요청이 올 때 다시 넘기며, 앱이 열려 있으면 Touch ID를 묻지 않는다. 데몬의 `revision`이 바뀌면 앱이 열려 있을 때 `daemon.changes`를 가져와 코어와 로컬 사본에 넣고 CloudKit으로 올린다.
 
 SDK: Swift, TypeScript, Python에 `resolve("vault://...")` 하나를 먼저 제공한다(2순위).
 

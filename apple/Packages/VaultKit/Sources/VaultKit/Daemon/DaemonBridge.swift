@@ -19,10 +19,11 @@ public final class DaemonBridge {
     private let receive: Receive
     private var revision: Double?
     private var appWasOpen = false
-    // 앱을 한 번 열 때 한 번만 넘긴다. 그 뒤 데몬만 따로 잠그면(확장의 잠그기, 10분 무활동) 다시 열지 않는다.
+    // 앱을 한 번 열 때 한 번만 넘긴다. 그 뒤 확장에서 데몬만 잠그면 다시 열지 않는다.
     private var shared = false
     // 넘기기가 실패할 때 금고 전체를 매초 다시 보내지 않는다.
     private var retryAt = ContinuousClock.now
+    private var keepOpenAt = ContinuousClock.now
     // Touch ID를 취소하면 데몬은 계속 요청을 켜 두므로, 잠깐 묻지 않아야 창이 끝없이 다시 뜨지 않는다.
     private var quietUntil = ContinuousClock.now
 
@@ -78,14 +79,23 @@ public final class DaemonBridge {
             return
         }
         appWasOpen = true
+        // 맥이 잠들어 알림이 끊긴 사이에 무활동으로 잠긴 것은 다시 연다.
+        if status["idle_locked"]?.bool == true { shared = false }
         if !locked {
             shared = true
+            await keepOpen()
         } else if shared {
             await answerRequest(status)
         } else if ContinuousClock.now >= retryAt {
             shared = await handOver()
             if !shared { retryAt = ContinuousClock.now + .seconds(5) }
         }
+    }
+
+    // 데몬은 10분 동안 쓰이지 않으면 스스로 잠근다. 앱이 꺼지면 이 알림이 끊겨 그 시계가 다시 돈다.
+    private func keepOpen() async {
+        guard ContinuousClock.now >= keepOpenAt else { return }
+        if (try? await call("daemon.keep-open")) != nil { keepOpenAt = ContinuousClock.now + .seconds(60) }
     }
 
     private func answerRequest(_ status: JSONValue) async {
