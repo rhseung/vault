@@ -23,29 +23,6 @@ public final class AccessibilityWriter: FieldWriter {
         self.pasteboard = pasteboard
     }
 
-    private static let everyApp = "*"
-
-    public static var access: AutofillAccess {
-        guard AXIsProcessTrusted() else { return .none }
-        return isTrusted(for: everyApp) ? .all : .chosen
-    }
-
-    // AXIsProcessTrusted는 앱 하나만 허용돼도 참이다. macOS 27.3부터는 대상 앱을 지정해 물어야 한다.
-    public static func isTrusted(for bundle: String) -> Bool {
-        check(bundle, prompt: false)
-    }
-
-    public static func askForTrust(for bundle: String? = nil) {
-        _ = check(bundle ?? everyApp, prompt: true)
-    }
-
-    private static func check(_ target: String, prompt: Bool) -> Bool {
-        var options: [String: Any] = ["AXTrustedCheckOptionPrompt": prompt]
-        // SDK 27.3의 kAXTrustedCheckOptionTargetBundleIdentifier. 그 전 SDK로도 빌드되게 값을 그대로 쓴다.
-        if #available(macOS 27.3, *) { options["AXTrustedCheckOptionTargetBundleIdentifier"] = target }
-        return AXIsProcessTrustedWithOptions(options as CFDictionary)
-    }
-
     public func read() -> FocusContext? {
         guard let running = NSWorkspace.shared.frontmostApplication, let bundle = running.bundleIdentifier else { return nil }
         let app = AXUIElementCreateApplication(running.processIdentifier)
@@ -109,12 +86,41 @@ public final class AccessibilityWriter: FieldWriter {
         guard let focused else { return false }
         let targets = targets(for: steps, focused: focused)
         guard targets.count == steps.count else { return false }
+        if steps.count == 1,
+            Self.keepsText(secure: Self.isSecure(focused), role: attribute(focused, kAXRoleAttribute), length: length(focused))
+        {
+            return insert(steps[0].value, into: focused, with: method)
+        }
         let before = targets.map(length)
         guard write(steps, into: targets, with: method) else { return false }
         // 키 입력은 비동기로 들어가므로 잠깐 기다렸다 읽는다.
         if method != .ax { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
         let after = targets.map(length)
         return zip(before, after).allSatisfy { $0 != $1 } || zip(steps, after).allSatisfy { $0.value.count == $1 }
+    }
+
+    // 고른 글과 넣는 값의 길이가 같으면 길이로는 들어갔는지 알 수 없다. 실패로 잘못 보면 다음 방법이 한 번 더 넣으므로 글을 비교한다.
+    private func insert(_ value: String, into element: AXUIElement, with method: FillMethod) -> Bool {
+        let selected: String? = attribute(element, kAXSelectedTextAttribute)
+        if selected == value { return true }
+        let text: String? = attribute(element, kAXValueAttribute)
+        let count = length(element)
+        switch method {
+        case .ax:
+            guard AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, value as CFString) == .success else {
+                return false
+            }
+        case .keys:
+            if IsSecureEventInputEnabled() { return false }
+            type(value)
+        case .paste:
+            paste(value)
+        case .terminal:
+            return false
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        let after: String? = attribute(element, kAXValueAttribute)
+        return after != text || length(element) != count
     }
 
     private func write(_ steps: [FillStep], into targets: [AXUIElement], with method: FillMethod) -> Bool {

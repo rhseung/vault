@@ -107,16 +107,20 @@ private func settle() async {
 
 private final class LockedDaemon: DaemonCalling, @unchecked Sendable {
     var locked = true
+    var declines = false
     var asked: [String] = []
 
     func call(_ op: String, input: JSONValue) throws -> JSONValue {
         asked.append(op)
         switch op {
         case "daemon.status":
-            return .object(["locked": .bool(locked), "unlock_requested": .bool(false)])
+            return .object(["locked": .bool(locked), "unlock_declined": .bool(declines)])
         case "daemon.unlock":
-            locked = false
-            return .null
+            guard declines else {
+                locked = false
+                return .null
+            }
+            throw DaemonError.failed(code: "locked", message: "")
         default:
             if locked { throw DaemonError.failed(code: "locked", message: "") }
             return try FakeDaemon().call(op, input: input)
@@ -131,12 +135,12 @@ private final class LockedDaemon: DaemonCalling, @unchecked Sendable {
 @Test @MainActor func aLockedVaultUnlocksFromThePalette() async {
     let daemon = LockedDaemon()
     var opened = 0
-    await withCheckedContinuation { continuation in
+    let unlocked = await withCheckedContinuation { continuation in
         let model = PaletteModel(
             daemon: daemon,
             unlockStep: .milliseconds(1),
             openApp: { opened += 1 },
-            settled: { continuation.resume() },
+            settled: { continuation.resume(returning: $0) },
             choose: { _ in }
         )
         Task { @MainActor in
@@ -149,8 +153,24 @@ private final class LockedDaemon: DaemonCalling, @unchecked Sendable {
             #expect(model.gate == .unlocking)
         }
     }
+    #expect(unlocked)
     #expect(opened == 1)
     #expect(daemon.asked.contains("daemon.unlock"))
+}
+
+@Test @MainActor func aDeclinedTouchIDStopsWaiting() async {
+    let daemon = LockedDaemon()
+    daemon.declines = true
+    let unlocked = await withCheckedContinuation { continuation in
+        let model = PaletteModel(daemon: daemon, settled: { continuation.resume(returning: $0) }, choose: { _ in })
+        Task { @MainActor in
+            model.reset()
+            await settle()
+            model.unlock()
+        }
+    }
+    #expect(!unlocked)
+    #expect(daemon.asked.filter { $0 == "daemon.unlock" }.count == 1)
 }
 
 @Test @MainActor func closingThePaletteStopsWaitingForUnlock() async {

@@ -53,6 +53,7 @@ public final class DaemonBridge {
                 _ = try? await call("daemon.unlock", payload)
             } else {
                 quietUntil = ContinuousClock.now + .seconds(30)
+                _ = try? await call("daemon.unlock-declined")
             }
         }
         guard status["locked"]?.bool == false, let current = status["revision"]?.number, current != revision else { return }

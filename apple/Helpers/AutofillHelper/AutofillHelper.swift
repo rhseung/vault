@@ -138,11 +138,11 @@ final class PalettePanel {
             defer: false
         )
         var forward: (@MainActor (PaletteChoice) -> Void)?
-        var refocus: (@MainActor () -> Void)?
+        var settled: (@MainActor (Bool) -> Void)?
         model = PaletteModel(
             daemon: DaemonClient(),
             openApp: Self.openVault,
-            settled: { refocus?() },
+            settled: { settled?($0) },
             choose: { forward?($0) }
         )
         panel.level = .floating
@@ -157,11 +157,7 @@ final class PalettePanel {
             self.hide()
             choose(choice, target)
         }
-        refocus = { [weak self] in
-            guard let self, self.panel.isVisible else { return }
-            self.panel.makeKeyAndOrderFront(nil)
-            NSApp.activate()
-        }
+        settled = { [weak self] in self?.unlockSettled(opened: $0) }
         let root = PaletteView(model: model) { [weak self] in self?.hide() }
             .frame(width: PaletteView.width)
             .fixedSize()
@@ -196,11 +192,25 @@ final class PalettePanel {
         NSApp.activate()
     }
 
-    private func hide() {
+    // Touch ID를 기다리는 동안 다른 앱으로 옮겼으면 거기서 치던 글자를 빼앗지 않는다.
+    private func unlockSettled(opened: Bool) {
+        guard panel.isVisible else { return }
+        let front = NSWorkspace.shared.frontmostApplication
+        let own = [Bundle.main.bundleIdentifier, "me.rhseung.vault"]
+        let stayed = front == nil || front == previous || own.contains(front?.bundleIdentifier)
+        if opened, stayed {
+            panel.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        } else {
+            hide(returning: stayed)
+        }
+    }
+
+    private func hide(returning: Bool = true) {
         guard panel.isVisible else { return }
         model.cancelUnlock()
         panel.orderOut(nil)
-        previous?.activate()
+        if returning { previous?.activate() }
     }
 }
 

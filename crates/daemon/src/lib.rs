@@ -50,6 +50,7 @@ pub struct Daemon {
     changed_devices: BTreeSet<String>,
     removed_devices: BTreeSet<String>,
     unlock_requested: bool,
+    unlock_declined: bool,
     revision: u64,
     grants: Vec<Grant>,
     grants_file: Option<PathBuf>,
@@ -82,6 +83,7 @@ impl Daemon {
             changed_devices: BTreeSet::new(),
             removed_devices: BTreeSet::new(),
             unlock_requested: false,
+            unlock_declined: false,
             revision: 0,
             grants: Vec::new(),
             grants_file: None,
@@ -316,12 +318,20 @@ impl Daemon {
                 "version": env!("CARGO_PKG_VERSION"),
                 "idle_lock_seconds": self.idle_lock_ms / 1000,
                 "unlock_requested": self.unlock_requested,
+                "unlock_declined": self.unlock_declined,
                 "grant_key": self.grant_cache.has_key(),
                 "revision": self.revision,
             })),
             "lock" => {
                 self.lock();
                 Response::Ok(json!({ "locked": true }))
+            }
+            "unlock-declined" if matches!(caller, Caller::Agent { .. }) => {
+                error(ErrorCode::Denied, "only the Vault app answers unlock requests")
+            }
+            "unlock-declined" => {
+                self.unlock_declined = self.unlock_requested;
+                Response::Ok(json!({}))
             }
             "changes" => Response::Ok(self.changes()),
             "grant-key" => {
@@ -393,6 +403,7 @@ impl Daemon {
             }
             // 앱이 `unlock_requested`를 보고 Touch ID를 띄운다.
             self.unlock_requested = true;
+            self.unlock_declined = false;
             return Err(locked());
         };
         let vault = input
@@ -443,6 +454,7 @@ impl Daemon {
         self.records = records;
         self.keys = Some(keys);
         self.unlock_requested = false;
+        self.unlock_declined = false;
         self.revision += 1;
         self.last_used_ms = now_ms;
         self.refresh_grant_cache(now_ms);

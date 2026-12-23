@@ -115,6 +115,22 @@ fn unlock_without_a_key_points_to_the_app() {
 }
 
 #[test]
+fn a_declined_unlock_shows_until_the_next_request() {
+    let mut daemon = Daemon::new("test");
+    let declined = |daemon: &mut Daemon| {
+        ok(daemon.handle(request("daemon.status", json!({})), 1, [0; 16]))["unlock_declined"].clone()
+    };
+    daemon.handle(request("daemon.unlock", json!({})), 1, [0; 16]);
+    assert_eq!(declined(&mut daemon), false);
+    let agent = daemon.handle(as_agent("daemon.unlock-declined", json!({})), 1, [0; 16]);
+    assert!(matches!(agent, Response::Error { .. }));
+    ok(daemon.handle(request("daemon.unlock-declined", json!({})), 1, [0; 16]));
+    assert_eq!(declined(&mut daemon), true);
+    daemon.handle(request("daemon.unlock", json!({})), 1, [0; 16]);
+    assert_eq!(declined(&mut daemon), false);
+}
+
+#[test]
 fn unlock_rejects_a_wrong_root_key() -> TestResult {
     let fixture = Fixture::new()?;
     let mut daemon = Daemon::new("test");

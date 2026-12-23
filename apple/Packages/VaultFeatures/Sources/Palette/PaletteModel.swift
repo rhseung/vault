@@ -66,17 +66,17 @@ public final class PaletteModel {
     private var preset: [PaletteRow]?
     @ObservationIgnored private var unlocking: Task<Void, Never>?
     private let openApp: @MainActor () -> Void
-    private let settled: @MainActor () -> Void
+    private let settled: @MainActor (Bool) -> Void
     private let unlockSteps: Int
     private let unlockStep: Duration
 
-    // openApp은 Touch ID를 띄울 맥 앱을 켜고, settled는 Touch ID 창에 빼앗긴 키 입력을 팔레트로 되돌린다.
+    // openApp은 Touch ID를 띄울 맥 앱을 켜고, settled는 풀렸는지를 받아 팔레트로 키 입력을 되돌리거나 닫는다.
     public init(
         daemon: DaemonCalling,
         unlockSteps: Int = 120,
         unlockStep: Duration = .milliseconds(500),
         openApp: @escaping @MainActor () -> Void = {},
-        settled: @escaping @MainActor () -> Void = {},
+        settled: @escaping @MainActor (Bool) -> Void = { _ in },
         choose: @escaping @MainActor (PaletteChoice) -> Void
     ) {
         self.daemon = daemon
@@ -96,7 +96,7 @@ public final class PaletteModel {
             guard !Task.isCancelled else { return }
             gate = opened ? .open : .locked
             if opened { refresh() }
-            settled()
+            settled(opened)
         }
     }
 
@@ -108,17 +108,29 @@ public final class PaletteModel {
 
     // 앱을 새로 켠 참이면 데몬이 아직 답하지 않을 수 있어, 답할 때 부탁한다.
     private func waitForUnlock() async -> Bool {
+        var asked = false
         for _ in 0..<unlockSteps {
             if Task.isCancelled { return false }
-            if let status = try? await daemon.call("daemon.status", input: .object([:])) {
+            if !asked { asked = await requestUnlock() }
+            if asked, let status = try? await daemon.call("daemon.status", input: .object([:])) {
                 if status["locked"]?.bool == false { return true }
-                if status["unlock_requested"]?.bool != true {
-                    _ = try? await daemon.call("daemon.unlock", input: .object([:]))
-                }
+                if status["unlock_declined"]?.bool == true { return false }
             }
             try? await Task.sleep(for: unlockStep)
         }
         return false
+    }
+
+    // 데몬은 부탁을 받아 두고도 아직 잠겨 있다는 오류로 답한다.
+    private func requestUnlock() async -> Bool {
+        do {
+            _ = try await daemon.call("daemon.unlock", input: .object([:]))
+            return true
+        } catch DaemonError.failed {
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func failed(_ error: any Error) {
