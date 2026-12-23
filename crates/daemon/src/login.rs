@@ -10,7 +10,7 @@ impl Daemon {
     pub(crate) fn login(&mut self, input: Value, caller: &Caller, now_ms: u64, seed: [u8; 16]) -> Response {
         self.lock_if_idle(now_ms);
         if !self.is_unlocked() {
-            self.unlock_requested = true;
+            self.want_unlock(now_ms);
             return locked();
         }
         self.last_used_ms = now_ms;

@@ -115,6 +115,41 @@ fn unlock_without_a_key_points_to_the_app() {
 }
 
 #[test]
+fn a_declined_unlock_shows_until_the_next_request() {
+    let mut daemon = Daemon::new("test");
+    let declined = |daemon: &mut Daemon| {
+        ok(daemon.handle(request("daemon.status", json!({})), 1, [0; 16]))["unlock_declined"].clone()
+    };
+    daemon.handle(request("daemon.unlock", json!({})), 1, [0; 16]);
+    assert_eq!(declined(&mut daemon), false);
+    let agent = daemon.handle(as_agent("daemon.unlock-declined", json!({})), 1, [0; 16]);
+    assert!(matches!(agent, Response::Error { .. }));
+    ok(daemon.handle(request("daemon.unlock-declined", json!({})), 1, [0; 16]));
+    assert_eq!(declined(&mut daemon), true);
+    daemon.handle(request("daemon.unlock", json!({})), 1, [0; 16]);
+    assert_eq!(declined(&mut daemon), false);
+}
+
+#[test]
+fn a_declined_unlock_quiets_only_automatic_requests() {
+    let mut daemon = Daemon::new("test");
+    let requested = |daemon: &mut Daemon| {
+        ok(daemon.handle(request("daemon.status", json!({})), 1, [0; 16]))["unlock_requested"].clone()
+    };
+    daemon.handle(request("daemon.ssh.keys", json!({})), 1_000, [0; 16]);
+    assert_eq!(requested(&mut daemon), true);
+    ok(daemon.handle(request("daemon.unlock-declined", json!({})), 2_000, [0; 16]));
+    assert_eq!(requested(&mut daemon), false);
+    daemon.handle(request("daemon.ssh.keys", json!({})), 3_000, [0; 16]);
+    assert_eq!(requested(&mut daemon), false);
+    daemon.handle(request("daemon.unlock", json!({})), 4_000, [0; 16]);
+    assert_eq!(requested(&mut daemon), true);
+    ok(daemon.handle(request("daemon.unlock-declined", json!({})), 5_000, [0; 16]));
+    daemon.handle(request("daemon.ssh.keys", json!({})), 35_000, [0; 16]);
+    assert_eq!(requested(&mut daemon), true);
+}
+
+#[test]
 fn unlock_rejects_a_wrong_root_key() -> TestResult {
     let fixture = Fixture::new()?;
     let mut daemon = Daemon::new("test");
@@ -1040,6 +1075,25 @@ fn the_helper_reports_its_permissions_to_the_app() {
         denied,
         Response::Error {
             code: ErrorCode::Denied,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_locked_daemon_still_names_the_permission() {
+    let mut daemon = Daemon::new("test");
+    let named = ok(daemon.handle(
+        request("autofill.universal-permission", json!({ "os": "27.3" })),
+        1,
+        [0; 16],
+    ));
+    assert_eq!(named["name"], "System & App Protection Override");
+    let refused = daemon.handle(request("item.list", json!({})), 2, [0; 16]);
+    assert!(matches!(
+        refused,
+        Response::Error {
+            code: ErrorCode::Locked,
             ..
         }
     ));

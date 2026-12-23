@@ -27,7 +27,7 @@ public final class DaemonBridge {
     // 넘기기가 실패할 때 금고 전체를 매초 다시 보내지 않는다.
     private var retryAt = ContinuousClock.now
     private var keepOpenAt = ContinuousClock.now
-    // Touch ID를 취소하면 데몬은 계속 요청을 켜 두므로, 잠깐 묻지 않아야 창이 끝없이 다시 뜨지 않는다.
+    // 취소를 데몬에 알리지 못하면 요청이 켜진 채 남는다. 그때 창이 끝없이 다시 뜨지 않게 잠깐 묻지 않는다.
     private var quietUntil = ContinuousClock.now
 
     public init(
@@ -107,7 +107,7 @@ public final class DaemonBridge {
             if !isOpen() { try await unlock() }
             shared = await handOver("daemon.unlock")
         } catch {
-            quietUntil = ContinuousClock.now + .seconds(30)
+            if (try? await call("daemon.unlock-declined")) == nil { quietUntil = ContinuousClock.now + .seconds(30) }
         }
     }
 

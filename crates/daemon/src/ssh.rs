@@ -30,7 +30,7 @@ impl Daemon {
         self.lock_if_idle(now_ms);
         if !self.is_unlocked() {
             // 에이전트 요청이 오면 앱이 Touch ID를 띄우게 한다.
-            self.unlock_requested = true;
+            self.want_unlock(now_ms);
             return Err(locked());
         }
         self.last_used_ms = now_ms;

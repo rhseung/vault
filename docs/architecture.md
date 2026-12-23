@@ -464,7 +464,7 @@ Apple 플랫폼 동작([Export](https://developer.apple.com/documentation/authen
 | 시스템 자동완성   | Safari, content type을 지정한 네이티브 앱, 패스키 창 | 7.1 확장 + 사용자 설정          |
 | 유니버설 자동완성 | 모든 앱, 관리자 암호 창, 터미널 `sudo`               | 전역 단축키 + 다른 앱 제어 권한 |
 
-macOS 27.3([9to5Mac](https://9to5mac.com/2026/11/16/macos-27-3-includes-new-privacy-controls-for-full-disk-access-and-more/))은 통합 권한을 '손쉬운 사용'(보조 기술 전용, 엔타이틀먼트 심사)과 'System and App Protection Override'(다른 앱 제어)로 나눈다. 사용자는 제어할 앱을 골라 허용하고, 제어 중일 때 메뉴 막대에 표시가 뜬다. 2026-12-17 기준 RC 단계다. 다른 앱의 필드를 읽고 쓰는 헬퍼는 App Sandbox를 끈다. 필드 탐지는 AX 트리의 역할·속성으로, 입력은 값 설정·키 입력·붙여넣기로 한다([product.md 4.2](product.md#42-맥-유니버설-자동완성-단축키)). 1Password의 동작은 [지원 문서](https://support.1password.com/mac-universal-autofill/) 참고.
+macOS 27.3([9to5Mac](https://9to5mac.com/2026/11/16/macos-27-3-includes-new-privacy-controls-for-full-disk-access-and-more/))은 통합 권한을 '손쉬운 사용'(보조 기술 전용, 엔타이틀먼트 심사)과 'System & App Protection Override'(다른 앱 제어)로 나눈다. 사용자는 제어할 앱을 골라 허용하고, 제어 중일 때 메뉴 막대에 표시가 뜬다. 2026-12-17 기준 RC 단계다. 다른 앱의 필드를 읽고 쓰는 헬퍼는 App Sandbox를 끈다. 필드 탐지는 AX 트리의 역할·속성으로, 입력은 값 설정·키 입력·붙여넣기로 한다([product.md 4.2](product.md#42-맥-유니버설-자동완성-단축키)). 1Password의 동작은 [지원 문서](https://support.1password.com/mac-universal-autofill/) 참고.
 
 ### 7.8 watchOS
 

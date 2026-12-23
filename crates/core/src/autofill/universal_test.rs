@@ -220,7 +220,7 @@ fn permission_names_follow_the_macos_version() -> Result<(), OpError> {
     };
     assert_eq!(name("26.4")?, "손쉬운 사용");
     assert_eq!(name("27.1")?, "Device Control and Data Access");
-    assert_eq!(name("27.3")?, "System and App Protection Override");
+    assert_eq!(name("27.3")?, "System & App Protection Override");
     assert!(name("soon").is_err());
     Ok(())
 }

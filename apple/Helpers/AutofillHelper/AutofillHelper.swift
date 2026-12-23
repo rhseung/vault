@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import Palette
 import SwiftUI
 import VaultKit
@@ -18,77 +17,6 @@ enum AutofillHelper {
     }
 }
 
-// 기본 단축키 ⌘\. Carbon 단축키는 이벤트를 삼켜 맨 앞 앱에 \가 들어가지 않는다.
-@MainActor
-final class Shortcut {
-    static let shared = Shortcut()
-    private var hotKey: EventHotKeyRef?
-    private var paletteKey: EventHotKeyRef?
-    private let runner = Runner()
-
-    func install() {
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(
-            GetApplicationEventTarget(),
-            { _, event, _ in
-                var id = EventHotKeyID()
-                GetEventParameter(
-                    event,
-                    EventParamName(kEventParamDirectObject),
-                    EventParamType(typeEventHotKeyID),
-                    nil,
-                    MemoryLayout<EventHotKeyID>.size,
-                    nil,
-                    &id
-                )
-                let palette = id.id == 2
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated { Shortcut.shared.pressed(palette: palette) }
-                }
-                return noErr
-            },
-            1,
-            &spec,
-            nil,
-            nil
-        )
-        register()
-    }
-
-    // 맥 앱이 설정에서 바꾼 단축키는 데몬에 있다. 데몬이 아직 뜨지 않았으면 기본값으로 걸어 두고,
-    // 데몬이 답할 때까지 다시 읽어 사용자가 고른 단축키로 바꾼다.
-    func register(attempt: Int = 0) {
-        if let hotKey { UnregisterEventHotKey(hotKey) }
-        if let paletteKey { UnregisterEventHotKey(paletteKey) }
-        hotKey = nil
-        paletteKey = nil
-        let result = Result { try DaemonClient().call("daemon.shortcuts") }
-        if case .failure = result, attempt < 30 {
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2))
-                self.register(attempt: attempt + 1)
-            }
-        }
-        let saved = try? result.get()
-        if let fill = HelperShortcut.read(saved, .fill) {
-            let id = EventHotKeyID(signature: OSType(0x5641_4C54), id: 1)
-            RegisterEventHotKey(fill.key, fill.modifiers, id, GetApplicationEventTarget(), 0, &hotKey)
-        }
-        if let palette = HelperShortcut.read(saved, .palette) {
-            let id = EventHotKeyID(signature: OSType(0x5641_4C54), id: 2)
-            RegisterEventHotKey(palette.key, palette.modifiers, id, GetApplicationEventTarget(), 0, &paletteKey)
-        }
-    }
-
-    func pressed(palette: Bool) {
-        if palette {
-            runner.palette()
-        } else {
-            Task { await runner.run() }
-        }
-    }
-}
-
 @MainActor
 final class Runner {
     private let writer = AccessibilityWriter()
@@ -103,8 +31,16 @@ final class Runner {
         running = true
         defer { running = false }
         defer { StatusReporter.shared.report() }
-        guard AccessibilityWriter.isTrusted else {
+        guard AccessibilityWriter.access != .none else {
             AccessibilityWriter.askForTrust()
+            Toast.show("Vault 설정에서 자동완성 권한을 켜세요")
+            return
+        }
+        if let app = NSWorkspace.shared.frontmostApplication, let bundle = app.bundleIdentifier,
+            !AccessibilityWriter.isTrusted(for: bundle)
+        {
+            AccessibilityWriter.askForTrust(for: bundle)
+            Toast.show("\(app.localizedName ?? bundle) 자동완성이 허용되지 않음")
             return
         }
         guard let context = writer.read() else {
@@ -115,7 +51,11 @@ final class Runner {
         do {
             plan = try await autofill.plan(context)
         } catch {
-            NSSound.beep()
+            if DaemonError.needsUnlock(error) {
+                palettePanel.show(context: context, plan: nil)
+            } else {
+                NSSound.beep()
+            }
             return
         }
         if plan.direct, let first = plan.candidates.first {
@@ -127,7 +67,7 @@ final class Runner {
 
     // 팔레트는 칸을 못 읽어도 연다. 그때는 고른 값을 복사만 한다.
     func palette() {
-        let context = AccessibilityWriter.isTrusted ? writer.read() : nil
+        let context = AccessibilityWriter.access != .none ? writer.read() : nil
         palettePanel.show(context: context, plan: nil)
     }
 
@@ -198,7 +138,13 @@ final class PalettePanel {
             defer: false
         )
         var forward: (@MainActor (PaletteChoice) -> Void)?
-        model = PaletteModel(daemon: DaemonClient()) { forward?($0) }
+        var settled: (@MainActor (Bool) -> Void)?
+        model = PaletteModel(
+            daemon: DaemonClient(),
+            openApp: Self.openVault,
+            settled: { settled?($0) },
+            choose: { forward?($0) }
+        )
         panel.level = .floating
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -211,11 +157,25 @@ final class PalettePanel {
             self.hide()
             choose(choice, target)
         }
+        settled = { [weak self] in self?.unlockSettled(opened: $0) }
         let root = PaletteView(model: model) { [weak self] in self?.hide() }
             .frame(width: PaletteView.width)
             .fixedSize()
         panel.contentView = NSHostingView(rootView: root)
-        panel.onResignKey = { [weak self] in self?.hide() }
+        // Touch ID 창이 키 입력을 가져가는 동안에는 닫지 않는다.
+        panel.onResignKey = { [weak self] in
+            guard let self, self.model.gate != .unlocking else { return }
+            self.hide()
+        }
+    }
+
+    // 헬퍼는 Vault.app/Contents/Library/LoginItems 안에 있다. Touch ID는 맥 앱만 물을 수 있어 꺼져 있으면 켠다.
+    private static func openVault() {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: "me.rhseung.vault").isEmpty else { return }
+        let app = (0..<4).reduce(Bundle.main.bundleURL) { url, _ in url.deletingLastPathComponent() }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        NSWorkspace.shared.openApplication(at: app, configuration: configuration)
     }
 
     func show(context: FocusContext?, plan: FillPlan?) {
@@ -232,10 +192,25 @@ final class PalettePanel {
         NSApp.activate()
     }
 
-    private func hide() {
+    // Touch ID를 기다리는 동안 다른 앱으로 옮겼으면 거기서 치던 글자를 빼앗지 않는다.
+    private func unlockSettled(opened: Bool) {
         guard panel.isVisible else { return }
+        let front = NSWorkspace.shared.frontmostApplication
+        let own = [Bundle.main.bundleIdentifier, "me.rhseung.vault"]
+        let stayed = front == nil || front == previous || own.contains(front?.bundleIdentifier)
+        if opened, stayed {
+            panel.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        } else {
+            hide(returning: stayed)
+        }
+    }
+
+    private func hide(returning: Bool = true) {
+        guard panel.isVisible else { return }
+        model.cancelUnlock()
         panel.orderOut(nil)
-        previous?.activate()
+        if returning { previous?.activate() }
     }
 }
 
@@ -350,17 +325,20 @@ final class StatusReporter {
     }
 
     func report() {
-        _ = try? daemon.call("daemon.helper.report", input: HelperStatus.current().json)
+        _ = try? daemon.call("daemon.helper.report", input: HelperStatus.current(shortcutProblems: Shortcut.shared.problems).json)
     }
 
     // 서명이 바뀐 헬퍼는 목록에 켜져 있어도 거부된다. 우리 항목만 지우고 다시 묻는다.
     private func resetAccessibility() {
         guard let bundle = Bundle.main.bundleIdentifier else { return }
-        let reset = Process()
-        reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
-        reset.arguments = ["reset", "Accessibility", bundle]
-        try? reset.run()
-        reset.waitUntilExit()
+        // 앱을 골라 허용한 기록은 macOS 27.3부터 따로 있다. 그 전 판은 이 이름을 몰라 오류로 끝나고 만다.
+        for service in ["Accessibility", "AccessibilityPerTarget"] {
+            let reset = Process()
+            reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            reset.arguments = ["reset", service, bundle]
+            guard (try? reset.run()) != nil else { continue }
+            reset.waitUntilExit()
+        }
         AccessibilityWriter.askForTrust()
     }
 }

@@ -20,6 +20,7 @@ private final class FakeDaemon: DaemonCalling, @unchecked Sendable {
             idleLocked = false
             requested = false
         case "daemon.lock": locked = true
+        case "daemon.unlock-declined": requested = false
         default: break
         }
         return .object([
@@ -140,6 +141,9 @@ struct DaemonBridgeTests {
         await bridge.tick()
         #expect(app.asked == 1)
         #expect(daemon.locked)
+        daemon.requested = true
+        await bridge.tick()
+        #expect(app.asked == 2)
     }
 
     @Test func aRequestHandsTheKeysOverAfterTheAppOpens() async {

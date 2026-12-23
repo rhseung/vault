@@ -7,32 +7,47 @@ import Carbon
 import Security
 #endif
 
+// macOS 27.3부터 앱을 골라 허용할 수 있다. 그때는 고르지 않은 앱을 읽지 못하고, 시스템 전체로 보내는 키 입력도 버려진다.
+public enum AutofillAccess: String, Sendable {
+    case none
+    case chosen
+    case all
+}
+
+public enum ShortcutProblem: String, Sendable {
+    case taken
+    case failed
+}
+
 // 헬퍼가 데몬에 남기는 권한 상태. 맥 앱(샌드박스)은 헬퍼의 권한을 직접 볼 수 없어 데몬에서 읽는다.
 public struct HelperStatus: Sendable, Equatable {
     public var running: Bool
-    public var accessibility: Bool
+    public var access: AutofillAccess
     // 헬퍼를 서명한 팀. 없으면 임시 서명이라 다시 빌드할 때마다 권한이 풀린다.
     public var team: String?
     public var terminals: [String: String]
     public var secureInputApp: String?
+    public var shortcutProblems: [HelperShortcut.Name: ShortcutProblem]
 
     public init(
         running: Bool = true,
-        accessibility: Bool,
+        access: AutofillAccess,
         team: String?,
         terminals: [String: String] = [:],
-        secureInputApp: String? = nil
+        secureInputApp: String? = nil,
+        shortcutProblems: [HelperShortcut.Name: ShortcutProblem] = [:]
     ) {
         self.running = running
-        self.accessibility = accessibility
+        self.access = access
         self.team = team
         self.terminals = terminals
         self.secureInputApp = secureInputApp
+        self.shortcutProblems = shortcutProblems
     }
 
     public init(_ json: JSONValue) {
         running = json["running"] == .bool(true)
-        accessibility = json["accessibility"] == .bool(true)
+        access = json["access"]?.string.flatMap(AutofillAccess.init(rawValue:)) ?? AutofillAccess.none
         team = json["team"]?.string
         var terminals: [String: String] = [:]
         if case .object(let values)? = json["terminals"] {
@@ -42,13 +57,19 @@ public struct HelperStatus: Sendable, Equatable {
         }
         self.terminals = terminals
         secureInputApp = json["secure_input_app"]?.string
+        shortcutProblems = HelperShortcut.Name.allCases.reduce(into: [:]) { problems, name in
+            problems[name] = json["shortcut_problems"]?[name.rawValue]?.string.flatMap(ShortcutProblem.init(rawValue:))
+        }
     }
 
     public var json: JSONValue {
         var object: [String: JSONValue] = [
             "running": .bool(running),
-            "accessibility": .bool(accessibility),
+            "access": .string(access.rawValue),
             "terminals": .object(terminals.mapValues(JSONValue.string)),
+            "shortcut_problems": .object(
+                shortcutProblems.reduce(into: [:]) { $0[$1.key.rawValue] = .string($1.value.rawValue) }
+            ),
         ]
         if let team { object["team"] = .string(team) }
         if let secureInputApp { object["secure_input_app"] = .string(secureInputApp) }
@@ -70,16 +91,17 @@ public enum HelperRequest: String, CaseIterable, Sendable {
 #if os(macOS)
 extension HelperStatus {
     @MainActor
-    public static func current() -> HelperStatus {
+    public static func current(shortcutProblems: [HelperShortcut.Name: ShortcutProblem] = [:]) -> HelperStatus {
         var terminals: [String: String] = [:]
         for bundle in TerminalInput.bundles {
             terminals[bundle] = TerminalInput(bundle: bundle)?.permission().rawValue
         }
         return HelperStatus(
-            accessibility: AccessibilityWriter.isTrusted,
+            access: AccessibilityWriter.access,
             team: signingTeam(),
             terminals: terminals,
-            secureInputApp: IsSecureEventInputEnabled() ? secureInputOwner() : nil
+            secureInputApp: IsSecureEventInputEnabled() ? secureInputOwner() : nil,
+            shortcutProblems: shortcutProblems
         )
     }
 

@@ -50,6 +50,7 @@ pub struct Daemon {
     changed_devices: BTreeSet<String>,
     removed_devices: BTreeSet<String>,
     unlock_requested: bool,
+    unlock_declined_ms: Option<u64>,
     revision: u64,
     grants: Vec<Grant>,
     grants_file: Option<PathBuf>,
@@ -83,6 +84,7 @@ impl Daemon {
             changed_devices: BTreeSet::new(),
             removed_devices: BTreeSet::new(),
             unlock_requested: false,
+            unlock_declined_ms: None,
             revision: 0,
             grants: Vec::new(),
             grants_file: None,
@@ -125,6 +127,18 @@ impl Daemon {
             self.revision += 1;
         }
         self.state = State::named(self.state.vault());
+    }
+
+    // SSH와 확장은 잠겨 있으면 스스로 되풀이해 부른다. 사람이 방금 취소했으면 Touch ID를 바로 다시 띄우지 않는다.
+    pub(crate) fn want_unlock(&mut self, now_ms: u64) {
+        if self
+            .unlock_declined_ms
+            .is_some_and(|at| now_ms.saturating_sub(at) < DECLINE_QUIET_MS)
+        {
+            return;
+        }
+        self.unlock_declined_ms = None;
+        self.unlock_requested = true;
     }
 
     pub(crate) fn lock_if_idle(&mut self, now_ms: u64) {
@@ -175,7 +189,7 @@ impl Daemon {
             };
         };
         self.lock_if_idle(now_ms);
-        if !self.is_unlocked() {
+        if !self.is_unlocked() && !WHEN_LOCKED.contains(&request.op.as_str()) {
             return locked();
         }
         self.last_used_ms = now_ms;
@@ -274,7 +288,10 @@ impl Daemon {
             return response;
         }
         if matches!(caller, Caller::Agent { .. })
-            && matches!(op, "unlock" | "lock" | "changes" | "keep-open" | "refresh")
+            && matches!(
+                op,
+                "unlock" | "unlock-declined" | "lock" | "changes" | "keep-open" | "refresh"
+            )
         {
             return error(ErrorCode::Denied, "only the Vault app and people can do this");
         }
@@ -319,20 +336,16 @@ impl Daemon {
                 Caller::Human => Response::Ok(json!({ "agents": self.agents.list() })),
                 Caller::Agent { .. } => error(ErrorCode::Denied, "only the Vault app lists agents"),
             },
-            "status" => Response::Ok(json!({
-                "locked": !self.is_unlocked(),
-                "vault": self.state.vault(),
-                "items": self.state.items().count(),
-                "version": env!("CARGO_PKG_VERSION"),
-                "idle_lock_seconds": self.idle_lock_ms / 1000,
-                "idle_locked": self.idle_locked,
-                "unlock_requested": self.unlock_requested,
-                "grant_key": self.grant_cache.has_key(),
-                "revision": self.revision,
-            })),
+            "status" => Response::Ok(self.status()),
             "lock" => {
                 self.lock();
                 Response::Ok(json!({ "locked": true }))
+            }
+            "unlock-declined" => {
+                if std::mem::take(&mut self.unlock_requested) {
+                    self.unlock_declined_ms = Some(now_ms);
+                }
+                Response::Ok(json!({}))
             }
             // 앱의 사본이 바뀌면 열린 데몬에 다시 넘긴다. 그사이 잠긴 데몬을 이걸로 열지는 않는다.
             "refresh" if !self.is_unlocked() => locked(),
@@ -358,6 +371,21 @@ impl Daemon {
                 message: format!("no op `daemon.{op}`"),
             },
         }
+    }
+
+    fn status(&self) -> Value {
+        json!({
+            "locked": !self.is_unlocked(),
+            "vault": self.state.vault(),
+            "items": self.state.items().count(),
+            "version": env!("CARGO_PKG_VERSION"),
+            "idle_lock_seconds": self.idle_lock_ms / 1000,
+            "idle_locked": self.idle_locked,
+            "unlock_requested": self.unlock_requested,
+            "unlock_declined": self.unlock_declined_ms.is_some(),
+            "grant_key": self.grant_cache.has_key(),
+            "revision": self.revision,
+        })
     }
 
     fn helper_op(&mut self, op: &str, input: Value, caller: &Caller, now_ms: u64) -> Response {
@@ -414,6 +442,7 @@ impl Daemon {
             }
             // 앱이 `unlock_requested`를 보고 Touch ID를 띄운다.
             self.unlock_requested = true;
+            self.unlock_declined_ms = None;
             return Err(locked());
         };
         let vault = input
@@ -472,6 +501,7 @@ impl Daemon {
         self.records = records;
         self.keys = Some(keys);
         self.unlock_requested = false;
+        self.unlock_declined_ms = None;
         self.idle_locked = false;
         self.revision += 1;
         self.last_used_ms = now_ms;
@@ -613,6 +643,11 @@ impl Daemon {
         Ok(())
     }
 }
+
+const DECLINE_QUIET_MS: u64 = 30_000;
+
+// 금고 값을 읽지 않는 op. 권한을 켜는 화면은 잠긴 채로도 열린다.
+const WHEN_LOCKED: [&str; 1] = ["autofill.universal-permission"];
 
 fn locked() -> Response {
     error(ErrorCode::Locked, "Vault is locked; unlock it in the app")

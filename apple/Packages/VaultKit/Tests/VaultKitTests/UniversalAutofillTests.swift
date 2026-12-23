@@ -129,4 +129,12 @@ struct UniversalAutofillTests {
         #expect(json["recent"] == nil)
     }
 }
+
+@Test func documentsKeepTheirText() {
+    #expect(AccessibilityWriter.keepsText(secure: false, role: "AXTextArea", length: 12))
+    #expect(AccessibilityWriter.keepsText(secure: false, role: "AXTextArea", length: 0))
+    #expect(AccessibilityWriter.keepsText(secure: false, role: "AXTextField", length: 3))
+    #expect(!AccessibilityWriter.keepsText(secure: false, role: "AXTextField", length: 0))
+    #expect(!AccessibilityWriter.keepsText(secure: true, role: "AXTextField", length: 8))
+}
 #endif

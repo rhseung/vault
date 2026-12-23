@@ -14,18 +14,13 @@ public final class AccessibilityWriter: FieldWriter {
 
     private var focused: AXUIElement?
     private var app: String?
+    private var process: pid_t?
     // 아이디 → Tab → 비밀번호로 채울 두 칸
     private var pair: (username: AXUIElement, password: AXUIElement)?
     private let pasteboard: NSPasteboard
 
     public init(pasteboard: NSPasteboard = .general) {
         self.pasteboard = pasteboard
-    }
-
-    public static var isTrusted: Bool { AXIsProcessTrusted() }
-
-    public static func askForTrust() {
-        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
     public func read() -> FocusContext? {
@@ -40,6 +35,7 @@ public final class AccessibilityWriter: FieldWriter {
         guard let element else { return nil }
         focused = element
         self.app = bundle
+        process = running.processIdentifier
         pair = nil
         let window: AXUIElement? = attribute(app, kAXFocusedWindowAttribute)
         let secure = Self.isSecure(element)
@@ -90,12 +86,41 @@ public final class AccessibilityWriter: FieldWriter {
         guard let focused else { return false }
         let targets = targets(for: steps, focused: focused)
         guard targets.count == steps.count else { return false }
+        if steps.count == 1,
+            Self.keepsText(secure: Self.isSecure(focused), role: attribute(focused, kAXRoleAttribute), length: length(focused))
+        {
+            return insert(steps[0].value, into: focused, with: method)
+        }
         let before = targets.map(length)
         guard write(steps, into: targets, with: method) else { return false }
         // 키 입력은 비동기로 들어가므로 잠깐 기다렸다 읽는다.
         if method != .ax { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
         let after = targets.map(length)
         return zip(before, after).allSatisfy { $0 != $1 } || zip(steps, after).allSatisfy { $0.value.count == $1 }
+    }
+
+    // 고른 글과 넣는 값의 길이가 같으면 길이로는 들어갔는지 알 수 없다. 실패로 잘못 보면 다음 방법이 한 번 더 넣으므로 글을 비교한다.
+    private func insert(_ value: String, into element: AXUIElement, with method: FillMethod) -> Bool {
+        let selected: String? = attribute(element, kAXSelectedTextAttribute)
+        if selected == value { return true }
+        let text: String? = attribute(element, kAXValueAttribute)
+        let count = length(element)
+        switch method {
+        case .ax:
+            guard AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, value as CFString) == .success else {
+                return false
+            }
+        case .keys:
+            if IsSecureEventInputEnabled() { return false }
+            type(value)
+        case .paste:
+            paste(value)
+        case .terminal:
+            return false
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        let after: String? = attribute(element, kAXValueAttribute)
+        return after != text || length(element) != count
     }
 
     private func write(_ steps: [FillStep], into targets: [AXUIElement], with method: FillMethod) -> Bool {
@@ -144,6 +169,15 @@ public final class AccessibilityWriter: FieldWriter {
         AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
     }
 
+    // 고른 앱만 허용됐으면 시스템 전체로 보낸 키는 버려지고, 허용된 앱에 직접 보낸 키만 들어간다.
+    private func post(_ event: CGEvent?) {
+        if Self.access == .chosen, let process {
+            event?.postToPid(process)
+        } else {
+            event?.post(tap: .cghidEventTap)
+        }
+    }
+
     private func type(_ text: String) {
         let source = CGEventSource(stateID: .hidSystemState)
         for unit in text.utf16 {
@@ -151,7 +185,7 @@ public final class AccessibilityWriter: FieldWriter {
             for down in [true, false] {
                 let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
                 event?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
-                event?.post(tap: .cghidEventTap)
+                post(event)
             }
         }
     }
@@ -161,7 +195,7 @@ public final class AccessibilityWriter: FieldWriter {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
             event?.flags = flags
-            event?.post(tap: .cghidEventTap)
+            post(event)
         }
     }
 
@@ -238,12 +272,6 @@ public final class AccessibilityWriter: FieldWriter {
         var value: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &value)
         return (value as? String) == kAXSecureTextFieldSubrole
-    }
-
-    private static func isElectron(_ app: NSRunningApplication) -> Bool {
-        guard let bundle = app.bundleURL else { return false }
-        let framework = bundle.appendingPathComponent("Contents/Frameworks/Electron Framework.framework")
-        return FileManager.default.fileExists(atPath: framework.path)
     }
 
     private func attribute<T>(_ element: AXUIElement, _ name: String) -> T? {
