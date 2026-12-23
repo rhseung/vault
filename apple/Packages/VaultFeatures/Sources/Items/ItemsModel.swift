@@ -190,18 +190,6 @@ public final class ItemsModel {
         }
     }
 
-    public func create(type: String, title: String) {
-        perform {
-            let result = try engine.run("item.create", input: CreateInput(type: type, title: title))
-            record(result.effects)
-            let id = try decoder.decode(IdInput.self, from: result.output).id
-            filter = .all
-            selection = id
-            beginEditing()
-            draft?.isNew = true
-        }
-    }
-
     func trash() {
         guard let id = selection else { return }
         perform { try run("item.trash", id: id) }
@@ -331,11 +319,6 @@ private struct FavoriteInput: Encodable {
 private struct ColorInput: Encodable {
     let id: String
     let color: String
-}
-
-private struct CreateInput: Encodable {
-    let type: String
-    let title: String
 }
 
 private struct ListInput: Encodable {

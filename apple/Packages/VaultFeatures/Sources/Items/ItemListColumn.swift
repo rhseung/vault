@@ -162,7 +162,7 @@ struct NewItemMenu: View {
 
     var body: some View {
         Menu {
-            ForEach(VaultEngine.itemTypes, id: \.id) { type in
+            ForEach(ItemsModel.newItemTypes, id: \.id) { type in
                 Button(type.name.ko) {
                     model.create(type: type.id, title: "")
                 }

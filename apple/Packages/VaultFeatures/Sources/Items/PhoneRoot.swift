@@ -193,7 +193,7 @@ struct PadSplitView: View {
                     Menu {
                         ForEach(ItemCategory.allCases, id: \.self) { category in
                             Button(category.title, systemImage: category.systemImage) {
-                                model.create(type: category.types.min() ?? "login", title: "")
+                                model.create(type: category.types.first ?? "login", title: "")
                             }
                         }
                     } label: {

@@ -192,6 +192,19 @@ pub fn slot(
     position::between(lo, hi).ok_or(OpError::Input)
 }
 
+// 타입 템플릿의 섹션은 그 안에 필드가 생기기 전까지 아이템에 없다. 처음 쓰일 때 만든다.
+pub fn ensure_section(item: &mut Item, spec: &ItemTypeSpec, id: &str) -> Result<(), OpError> {
+    if item.sections.contains_key(id) {
+        return Ok(());
+    }
+    if !spec.sections.iter().any(|s| s.id == id) {
+        return Err(OpError::Input);
+    }
+    let position = section_slot(item, None, None)?;
+    item.sections.insert(id.to_owned(), Section::new(position));
+    Ok(())
+}
+
 pub fn section_slot(
     item: &Item,
     moving: Option<&str>,

@@ -25,7 +25,7 @@ struct VaultApp: App {
         .commands {
             VaultCopyCommands()
             ExchangeCommands(model: services.model)
-            ItemCommands(model: services.model)
+            ItemCommands(model: services.model, lock: services.session.lock)
             ScreenCodeCommands(model: services.model)
             LockCommands(lock: services.session.lock)
             ActivityCommands()
@@ -190,9 +190,10 @@ final class AppServices {
     // 터미널과 에이전트의 잠금 해제 요청은 앱이 Touch ID로 받아 데몬에 키를 넘긴다(developer-secrets.md 3절).
     private static func makeBridge(session: VaultSession, box: SyncBox, items: ItemsModel) -> DaemonBridge {
         DaemonBridge(
+            isOpen: { !session.lock.isLocked },
+            unlock: { try await session.unlock(reason: "터미널에서 Vault 열기") },
             handoff: {
                 let engine = session.engine
-                if !engine.isUnlocked { try await session.unlock(reason: "터미널에서 Vault 열기") }
                 let records = await box.sync?.daemonRecords() ?? []
                 let copy = try engine.deviceCopy()
                 let vault = try engine.vaultName()

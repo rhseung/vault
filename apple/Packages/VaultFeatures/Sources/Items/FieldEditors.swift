@@ -118,7 +118,7 @@ struct FieldValueEditor: View {
             TextField(placeholder, text: $field.value)
         case .concealed:
             HStack(spacing: Tokens.Space.grid) {
-                SecureField("값", text: $field.value)
+                SecureField(placeholder, text: $field.value)
                 if field.kind == "password" || field.kind == "concealed" {
                     GeneratePasswordButton(value: $field.value)
                 }
@@ -138,6 +138,16 @@ struct FieldValueEditor: View {
         case .paste:
             TextField(field.kind == "recovery-codes" ? "새 복구 코드 붙여넣기" : "KEY=값 붙여넣기", text: $field.value, axis: .vertical)
                 .lineLimit(2...10)
+        case .toggle:
+            Toggle(field.label, isOn: Binding(get: { field.value == "true" }, set: { field.value = $0 ? "true" : "false" }))
+                .labelsHidden()
+        case .wifiSecurity:
+            Picker(field.label, selection: $field.value) {
+                if WiFiSecurity(rawValue: field.value) == nil { Text(field.value).tag(field.value) }
+                ForEach(WiFiSecurity.allCases) { Text($0.title).tag($0.rawValue) }
+            }
+            .labelsHidden()
+            .fixedSize()
         case .readOnly:
             Text(field.value)
                 .foregroundStyle(.token(Tokens.Colors.textSecondary))

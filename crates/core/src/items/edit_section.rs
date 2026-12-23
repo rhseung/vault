@@ -24,6 +24,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
         .ok_or_else(|| OpError::NotFound(input.item.clone()))?;
     let spec = layout::spec(&item)?;
     layout::materialize(&mut item, spec);
+    layout::ensure_section(&mut item, spec, &input.section)?;
     let section = item.sections.get_mut(&input.section).ok_or(OpError::Input)?;
     section.label = Some(input.label);
     item.updated_ms = env.now_ms;

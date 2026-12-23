@@ -66,10 +66,8 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
     if let Some(mode) = &input.url_match {
         layout::check_url_match(mode)?;
     }
-    if let Some(section) = &input.section
-        && !item.sections.contains_key(section)
-    {
-        return Err(OpError::Input);
+    if let Some(section) = &input.section {
+        layout::ensure_section(&mut item, spec, section)?;
     }
 
     let anchor = input
@@ -100,7 +98,7 @@ pub fn run(state: &State, input: Input, env: &Env) -> Result<Change<Output>, OpE
 mod tests {
     use serde_json::json;
 
-    use crate::items::test_support::{fields_in_order, login};
+    use crate::items::test_support::{apply, fields_in_order, login};
     use crate::registry::{Caller, Env, OpError};
 
     #[test]
@@ -135,6 +133,21 @@ mod tests {
             json!({ "item": id, "template": "otp", "value": "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP" });
         let outcome = super::SPEC.run(&state, input, &Env::fixed(Caller::Human));
         assert!(outcome.is_ok());
+    }
+
+    #[test]
+    fn opens_an_unused_template_section() {
+        let (mut state, id) = login();
+        let input = json!({ "item": id, "kind": "text", "label": "Backup phone", "section": "two-factor" });
+        assert!(apply(&mut state, &super::SPEC, input).is_some());
+        assert!(
+            state
+                .item(&id)
+                .is_some_and(|i| i.sections.contains_key("two-factor"))
+        );
+        let unknown = json!({ "item": id, "kind": "text", "label": "x", "section": "nope" });
+        let outcome = super::SPEC.run(&state, unknown, &Env::fixed(Caller::Human));
+        assert!(matches!(outcome, Err(OpError::Input)));
     }
 
     #[test]
