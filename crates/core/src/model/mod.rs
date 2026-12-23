@@ -7,6 +7,7 @@ mod item;
 mod person_name;
 pub mod position;
 mod postal_address;
+mod recognized_codes;
 mod recovery_codes;
 mod secret;
 pub mod stamp;
@@ -23,6 +24,7 @@ pub use item::{
 };
 pub use person_name::{PersonName, Script};
 pub use postal_address::{Labels as AddressLabels, PostalAddress};
+pub use recognized_codes::{RecognizedCodes, RecognizedLine, find_recovery_codes, fold_lookalikes};
 pub use recovery_codes::{RecoveryCode, RecoveryCodes};
 pub use secret::Secret;
 pub use state::{DEFAULT_VAULT, State, TOMBSTONE_KEEP_MS};

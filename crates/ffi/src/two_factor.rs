@@ -1,5 +1,5 @@
 use vault_core::crypto::Totp;
-use vault_core::model::RecoveryCodes;
+use vault_core::model::{self, RecoveryCodes};
 
 use crate::CoreError;
 
@@ -8,6 +8,70 @@ use crate::CoreError;
 #[must_use]
 pub fn parse_recovery_codes(text: &str) -> Vec<String> {
     RecoveryCodes::parse(text)
+}
+
+/// A line of recognized text. The origin is the top left corner and both axes run from 0 to 1.
+#[derive(uniffi::Record)]
+pub struct ScreenLine {
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(uniffi::Record)]
+pub struct ScreenRecoveryCodes {
+    pub codes: Vec<String>,
+    /// A title such as "Recovery codes" stands right above the codes.
+    pub titled: bool,
+    /// No title was found, and one would change the answer.
+    pub wants_title: bool,
+}
+
+impl std::fmt::Debug for ScreenLine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScreenLine").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for ScreenRecoveryCodes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScreenRecoveryCodes")
+            .field("titled", &self.titled)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Finds recovery codes among all the text on a screen, looking for a title in `titles`.
+#[uniffi::export]
+#[must_use]
+pub fn find_recovery_codes(lines: Vec<ScreenLine>, titles: Vec<ScreenLine>) -> ScreenRecoveryCodes {
+    let convert = |lines: Vec<ScreenLine>| -> Vec<model::RecognizedLine> {
+        lines
+            .into_iter()
+            .map(|l| model::RecognizedLine {
+                text: l.text,
+                x: l.x,
+                y: l.y,
+                width: l.width,
+                height: l.height,
+            })
+            .collect()
+    };
+    let found = model::find_recovery_codes(&convert(lines), &convert(titles));
+    ScreenRecoveryCodes {
+        codes: found.codes,
+        titled: found.titled,
+        wants_title: found.wants_title,
+    }
+}
+
+/// Turns Cyrillic letters that text recognition mistook for Latin ones back into Latin.
+#[uniffi::export]
+#[must_use]
+pub fn fold_lookalikes(text: &str) -> String {
+    model::fold_lookalikes(text)
 }
 
 /// Builds an `otpauth://totp/` link from a setup key a site shows next to its QR code.
