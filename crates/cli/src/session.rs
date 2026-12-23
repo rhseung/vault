@@ -53,6 +53,9 @@ pub fn unlock(timeout: Duration) -> ExitCode {
             Ok(Response::Ok(status)) if status.get("locked") == Some(&Value::Bool(false)) => {
                 return output::print(&status);
             }
+            Ok(Response::Ok(status)) if status.get("unlock_declined") == Some(&Value::Bool(true)) => {
+                return output::fail("locked", "Touch ID was canceled", 3);
+            }
             Ok(_) => {}
         }
     }
