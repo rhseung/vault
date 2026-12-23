@@ -1,10 +1,26 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    // 유리 위의 카드는 불투명하면 유리를 가리므로 비치는 색으로 바꾼다.
+    @Entry var cardsOnGlass = false
+}
+
 extension View {
     public func cardSurface(radius: Double = Tokens.Radius.card) -> some View {
-        background(.token(Tokens.Colors.card), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(.token(Tokens.Colors.separator)))
+        modifier(CardSurface(radius: radius))
+    }
+}
+
+private struct CardSurface: ViewModifier {
+    let radius: Double
+    @Environment(\.cardsOnGlass) private var onGlass
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background(.token(onGlass ? Tokens.Colors.sidebarCard : Tokens.Colors.card), in: shape)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.token(onGlass ? Tokens.Colors.sidebarCardEdge : Tokens.Colors.separator)))
     }
 }
 

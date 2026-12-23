@@ -67,17 +67,8 @@ public struct PanelCard<Content: View>: View {
         }
         .padding(Tokens.Space.rowLeading)
         .frame(width: Tokens.Size.panel, alignment: .leading)
-        .background {
-            // 그림자를 뷰 전체에 걸면 안쪽 카드와 글자마다 그림자가 생기므로 바탕 도형에만 건다.
-            RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
-                .fill(.token(Tokens.Colors.toast))
-                .shadow(color: .black.opacity(0.16), radius: 18, y: 10)
-                .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
-                .strokeBorder(.token(Tokens.Colors.sidebarEdge))
-        )
+        .environment(\.cardsOnGlass, true)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous))
     }
 
     private func button(_ action: PanelAction) -> some View {
