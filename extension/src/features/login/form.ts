@@ -81,43 +81,61 @@ export function codeInput(root: ParentNode = document): HTMLInputElement | undef
     .find((input) => oneTimeCode(input));
 }
 
-// 누르면 로그인으로 이어질 만한 버튼. 취소나 비밀번호 보기는 제출이 아니다.
 const ASIDE = /cancel|close|dismiss|\bback\b|forgot|취소|닫기|뒤로|이전|찾기|잊|지우기/i;
+const GO =
+  /^((log ?in|sign ?in)( to .+)?|continue|next|submit|confirm|ok|enter|로그인(하기)?|계속(하기)?|다음|확인|완료|제출(하기)?)$/i;
+const CREATE =
+  /sign ?up|register|create|join|get started|change|update|save|reset|가입|만들기|변경|저장|재설정/i;
 
-// ×처럼 글자 없이 기호만 있는 버튼은 이름이 없는 것과 같다.
-function readable(button: HTMLElement): string {
-  const name = label(button);
-  return /[\p{L}\p{N}]/u.test(name) ? name : "";
+// 버튼에 붙은 이름들. 그림 버튼은 alt가 이름이고, ×처럼 기호만 있는 것은 이름이 없는 것과 같다.
+function names(button: HTMLElement): string[] {
+  const text = button instanceof HTMLInputElement ? button.value : button.textContent;
+  const images = [...button.querySelectorAll("img")].map((image) => image.alt);
+  return [text, button.getAttribute("aria-label"), button.getAttribute("alt"), ...images]
+    .map((name) => (name ?? "").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
+    .filter((name) => name !== "");
 }
 
+const matches = (button: HTMLElement, pattern: RegExp) =>
+  names(button).some((name) => pattern.test(name));
+
+// 눌러서 비밀번호를 보내는 버튼인지. 폼을 실제로 제출하는 버튼이 아니면 이름으로만 안다.
+// "회원가입"은 새 비밀번호를 받는 화면에서는 제출이고 로그인 화면에서는 다른 화면으로 가는 것이다.
 export function submits(target: EventTarget | null): boolean {
   const button = target instanceof Element ? target.closest<HTMLElement>(BUTTONS) : null;
   if (button === null) {
     return false;
   }
-  if (button.matches('button[type="submit"], input[type="submit"]')) {
+  if (button.matches('button[type="submit"], input[type="submit"], input[type="image"]')) {
     return true;
   }
-  const name = readable(button);
-  if (ASIDE.test(name) || REVEAL.test(name)) {
+  if (matches(button, ASIDE) || matches(button, REVEAL)) {
     return false;
   }
-  if (name !== "") {
+  const fields = passwordInputs();
+  const form = button.matches("button:not([type])") ? (button as HTMLButtonElement).form : null;
+  if (form !== null && fields.some((input) => input.form === form)) {
     return true;
   }
-  // 이름 없는 버튼은 비밀번호 칸과 같은 폼을 실제로 제출하는 것만 친다.
-  const form = button.matches("button:not([type])") ? (button as HTMLButtonElement).form : null;
-  return form !== null && passwordInputs().some((input) => input.form === form);
+  const creating =
+    fields.length > 1 || fields.some((input) => /new-password/i.test(input.autocomplete));
+  return matches(button, GO) || (creating && matches(button, CREATE));
 }
 
-// 제출한 뒤 로그인을 그만두는 클릭인지. 폼이 남아 있을 때 누른 이름 없는 버튼은 창을 닫는 ×로 본다.
-export function abandons(target: EventTarget | null): boolean {
+// 제출한 뒤 로그인을 그만두는 클릭인지. 폼이 남아 있는데 가입, 다른 로그인 방법, 다른 링크, ×를 누르면 그만둔 것이다.
+export function abandons(event: MouseEvent): boolean {
+  const target = event.target;
   const button = target instanceof Element ? target.closest<HTMLElement>(`a, ${BUTTONS}`) : null;
-  if (button === null || submits(button)) {
+  // 칸에서 Enter를 치면 브라우저가, 스크립트로 버튼을 누르면 사이트가 click을 보낸다. 사람이 누른 것만 본다.
+  const implicit = event.detail === 0 && document.activeElement instanceof HTMLInputElement;
+  if (button === null || !event.isTrusted || implicit || submits(button)) {
     return false;
   }
-  const name = readable(button);
-  return ASIDE.test(name) || (name === "" && passwordInputs().length > 0);
+  if (matches(button, ASIDE)) {
+    return true;
+  }
+  const newTab = button instanceof HTMLAnchorElement && button.target === "_blank";
+  return !newTab && !matches(button, REVEAL) && !formGone();
 }
 
 // 사이트가 onclick으로 로그인을 거는 type="button"과 role="button"까지 버튼으로 본다.

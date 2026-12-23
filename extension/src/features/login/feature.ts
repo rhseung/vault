@@ -413,7 +413,7 @@ function watchSubmit(user?: string, password?: string) {
     (event) => {
       if (submits(event.target)) {
         capture();
-      } else if (abandons(event.target)) {
+      } else if (abandons(event)) {
         abandon();
       }
     },
