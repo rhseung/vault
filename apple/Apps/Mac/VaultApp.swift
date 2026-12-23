@@ -137,9 +137,12 @@ final class AppServices {
                 await started?.start()
                 await started?.loadCache()
                 items.sweepTrash(syncing: started)
-                await CredentialIdentities.refresh(from: engine)
                 box.startRelay(engine: engine)
-                await sharedBox.shared?.discover()
+                // 이 클로저가 끝나야 잠금 화면이 걷힌다. 네트워크와 시스템을 기다리는 일은 화면을 연 뒤에 한다.
+                Task {
+                    await CredentialIdentities.refresh(from: engine)
+                    await sharedBox.shared?.discover()
+                }
             },
             onRestore: { ids in await box.sync?.upload(ids: ids) }
         )
@@ -163,7 +166,7 @@ final class AppServices {
         await sync?.loadCache()
         items.sweepTrash(syncing: sync)
         // 잠금 해제는 여기서 끝나야 잠금 화면이 걷힌다. 공유 금고 동기화는 기다리지 않는다.
-        Task { await shared?.sweepTrash() }
+        Task { await shared?.resume() }
     }
 
     func rotateVaultKey() async throws {
