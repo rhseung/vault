@@ -43,7 +43,7 @@ struct ItemListToolbar: View {
             }
             Text(verbatim: "⌘F")
                 .tokenFont(Tokens.Fonts.secondary)
-                .foregroundStyle(.token(Tokens.Colors.textTertiary))
+                .foregroundStyle(.surface(Tokens.Colors.textTertiary))
                 .accessibilityHidden(true)
         }
         .tokenFont(Tokens.Fonts.body)
@@ -183,6 +183,7 @@ struct NewItemMenu: View {
         .disabled(model.isEditing)
         .sheet(isPresented: $importingWiFi) {
             MacWiFiImport(model: model) { importingWiFi = false }
+                .onGlass(false)
         }
     }
 }
