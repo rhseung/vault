@@ -190,7 +190,8 @@ final class AppServices {
     // 터미널과 에이전트의 잠금 해제 요청은 앱이 Touch ID로 받아 데몬에 키를 넘긴다(developer-secrets.md 3절).
     private static func makeBridge(session: VaultSession, box: SyncBox, items: ItemsModel) -> DaemonBridge {
         DaemonBridge(
-            isOpen: { !session.lock.isLocked },
+            // iCloud 계정이 바뀌면 화면은 열린 채 엔진만 잠긴다. 그때도 데몬은 옛 계정의 키를 버려야 한다.
+            isOpen: { !session.lock.isLocked && session.engine.isUnlocked },
             unlock: { try await session.unlock(reason: "터미널에서 Vault 열기") },
             copyRevision: { await box.sync?.daemonRevision() ?? 0 },
             handoff: {
