@@ -7,6 +7,15 @@ public enum DaemonError: Error, Equatable {
     case failed(code: String, message: String)
     case needsApproval(message: String, id: String?)
     case malformed
+
+    // 데몬이 꺼져 있어도 앱을 열어 금고를 풀면 다시 뜨므로 잠긴 것과 같이 다룬다.
+    public static func needsUnlock(_ error: any Error) -> Bool {
+        switch error as? DaemonError {
+        case .unavailable: true
+        case .failed(let code, _): code == "locked"
+        default: false
+        }
+    }
 }
 
 // vaultd 소켓에 JSON 한 줄을 보내고 한 줄을 받는다. 앱은 사람으로 부른다.

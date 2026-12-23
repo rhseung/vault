@@ -22,7 +22,9 @@ public struct PaletteView: View {
         VStack(spacing: 0) {
             searchRow
             Hairline()
-            if !model.rows.isEmpty {
+            if model.gate != .open {
+                lockedRow
+            } else if !model.rows.isEmpty {
                 VStack(spacing: Tokens.Space.listGap) {
                     ForEach(Self.visible(model.rows, selected: model.selected)) { row in
                         PaletteRowView(row: row, selected: row.id == model.current?.id)
@@ -102,9 +104,27 @@ public struct PaletteView: View {
         .frame(height: 52)
     }
 
+    private var lockedRow: some View {
+        HStack(spacing: Tokens.Space.listItemHorizontal + 2) {
+            ItemIcon(symbol: "lock", color: nil)
+            Text(model.gate == .unlocking ? "잠금 해제 중" : "Vault 잠김")
+                .tokenFont(Tokens.Fonts.bodyStrong)
+                .foregroundStyle(.token(Tokens.Colors.text))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if model.gate == .locked {
+                Button("잠금 해제") { model.unlock() }
+                    .buttonStyle(.capsule(.primary))
+            }
+        }
+        .padding(Tokens.Space.listItemVertical)
+        .padding(Tokens.Space.listPadding)
+    }
+
     private var hints: some View {
         HStack(spacing: Tokens.Space.grid * 4) {
-            if model.opened == nil {
+            if model.gate != .open {
+                if model.gate == .locked { hint("↩", "잠금 해제") }
+            } else if model.opened == nil {
                 hint("↩", primaryHint)
                 hint("⌘C", "복사")
                 if model.linking {

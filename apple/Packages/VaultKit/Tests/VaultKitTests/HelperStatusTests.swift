@@ -1,6 +1,10 @@
 import Testing
 import VaultKit
 
+#if os(macOS)
+import Carbon.HIToolbox
+#endif
+
 @Test func helperStatusSurvivesTheDaemon() {
     let status = HelperStatus(
         access: .chosen,
@@ -21,12 +25,24 @@ import VaultKit
         modifiers: HelperShortcut.command | HelperShortcut.control | HelperShortcut.option | HelperShortcut.shift,
         label: "F13"
     )
-    let first = ShortcutRegistration(shortcut, id: 1)
-    #expect(first.problem == nil)
-    let second = ShortcutRegistration(shortcut, id: 2)
-    #expect(second.problem == .taken)
-    first.remove()
-    second.remove()
+    let free = ShortcutRegistration(shortcut, id: 1)
+    #expect(free.problem == nil)
+    free.remove()
+    var held: EventHotKeyRef?
+    let id = EventHotKeyID(signature: 0x5445_5354, id: 9)
+    let status = RegisterEventHotKey(
+        shortcut.key,
+        shortcut.modifiers,
+        id,
+        GetApplicationEventTarget(),
+        OptionBits(kEventHotKeyExclusive),
+        &held
+    )
+    #expect(status == noErr)
+    let taken = ShortcutRegistration(shortcut, id: 2)
+    #expect(taken.problem == .taken)
+    taken.remove()
+    if let held { UnregisterEventHotKey(held) }
 }
 
 @Test func onlyTerminalsTakeAppleEventInput() {

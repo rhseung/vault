@@ -105,6 +105,66 @@ private func settle() async {
     #expect(model.rows.count == 3)
 }
 
+private final class LockedDaemon: DaemonCalling, @unchecked Sendable {
+    var locked = true
+    var asked: [String] = []
+
+    func call(_ op: String, input: JSONValue) throws -> JSONValue {
+        asked.append(op)
+        switch op {
+        case "daemon.status":
+            return .object(["locked": .bool(locked), "unlock_requested": .bool(false)])
+        case "daemon.unlock":
+            locked = false
+            return .null
+        default:
+            if locked { throw DaemonError.failed(code: "locked", message: "") }
+            return try FakeDaemon().call(op, input: input)
+        }
+    }
+
+    func callApproved(_ op: String, input: JSONValue, timeout: Duration) throws -> JSONValue {
+        try call(op, input: input)
+    }
+}
+
+@Test @MainActor func aLockedVaultUnlocksFromThePalette() async {
+    let daemon = LockedDaemon()
+    var opened = 0
+    await withCheckedContinuation { continuation in
+        let model = PaletteModel(
+            daemon: daemon,
+            unlockStep: .milliseconds(1),
+            openApp: { opened += 1 },
+            settled: { continuation.resume() },
+            choose: { _ in }
+        )
+        Task { @MainActor in
+            model.reset()
+            await settle()
+            #expect(model.gate == .locked)
+            #expect(model.rows.isEmpty)
+            #expect(!model.press(.down))
+            model.press(.enter)
+            #expect(model.gate == .unlocking)
+        }
+    }
+    #expect(opened == 1)
+    #expect(daemon.asked.contains("daemon.unlock"))
+}
+
+@Test @MainActor func closingThePaletteStopsWaitingForUnlock() async {
+    let daemon = LockedDaemon()
+    let model = PaletteModel(daemon: daemon) { _ in }
+    model.reset()
+    await settle()
+    model.unlock()
+    model.cancelUnlock()
+    await settle()
+    #expect(model.gate == .locked)
+    #expect(!daemon.asked.contains("daemon.unlock"))
+}
+
 @Test @MainActor func startsFromUniversalAutofillCandidates() {
     let model = PaletteModel(daemon: FakeDaemon()) { _ in }
     model.present(candidates: [FillCandidate(id: "a", title: "GitHub", subtitle: "octo", reason: "website")])

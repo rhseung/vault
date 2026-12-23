@@ -277,6 +277,7 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
   - 헬퍼(AutofillHelper)가 띄우는 떠 있는 패널이다. 검색 결과에서 로그인은 ↩로 아이디, 비밀번호를 넣고, 2FA가 있으면 바로 아래 "인증 코드" 줄이 따로 붙는다(⌥↩로도 코드). ⌘C는 비밀번호 복사.
   - 로그인이 아닌 항목은 ↩(또는 →)로 열어 필드를 고른다. 필드 줄에서 ↩는 그 필드 하나만 넣고(`autofill.universal-values`의 `fill: "field"`), ⌘L은 가상 키패드용으로 값을 크게 띄운다. ←로 돌아간다.
   - 넣는 방법은 유니버설 자동완성과 같다(AX, 키 입력, 붙여넣기 순서로 시도하고 확인). 입력란을 못 읽으면 복사만 한다.
+  - 데몬이 잠겨 있으면 목록 대신 잠금 해제 줄이 나온다. ↩를 누르면 맥 앱이 Touch ID를 묻고(꺼져 있으면 켠다), 풀리면 그 자리에서 목록이 뜬다. ⌘\도 잠겨 있으면 이 팔레트를 연다.
 - **이 Mac을 Vault로**: 지금 어느 관리자를 쓰든(Apple 암호, 1Password, Bitwarden, Chrome·Arc·Brave·Edge·Vivaldi, Firefox) 이 Mac의 비밀번호 관리를 Vault로 옮기는 창. 첫 실행 때와 앱 설정 메뉴에서 연다.
   - 옮겨 오기: 깔린 앱만 보여 준다. 줄마다 가져오기(Apple 암호는 CXP, 나머지는 그 앱의 내보내기 파일을 고르면 형식을 알아서 읽는다), 가져온 뒤에는 그 관리자의 자동 채우기 끄기(시스템 제공자는 시스템 설정의 자동완성 제공자 목록, 브라우저는 자기 비밀번호 설정 페이지).
   - Vault로 채우기: 시스템 자동완성 제공자 켜기(`ASSettingsHelper`), Safari 확장, 깔린 Chromium·Firefox 브라우저마다 네이티브 메시징 호스트 연결(`vault browser install`과 같은 매니페스트), 인증 코드 기본 앱.
@@ -317,7 +318,7 @@ macOS 앱과 브라우저 확장이 중심이고, iOS·iPadOS는 같은 SwiftUI 
 
 이미 떠 있는 터미널 프롬프트(sudo, ssh)는 네 번째 방법 `terminal`로 채운다. 맨 앞 앱이 터미널이나 iTerm이면 비밀번호를 채우는 것으로 보고, Apple Events로 탭에 직접 쓴다(`do script`, `write text`). 보안 키보드 입력이 켜져 있어도 들어가고, 자동화 권한이 필요하다. 값은 스크립트 원문이 아니라 처리기 인자로 넘긴다.
 
-권한 상태는 헬퍼만 알 수 있어 헬퍼가 `daemon.helper.report`로 데몬에 남기고, 맥 앱 설정의 "자동완성" 탭이 `daemon.helper`로 읽는다: 손쉬운 사용 권한(macOS 판에 맞는 이름, 꺼짐·고른 앱만 허용됨·허용됨, 켜기, 초기화), 다른 앱이나 시스템과 겹치는 단축키, 임시 서명 경고, 보안 입력을 켠 앱, 터미널별 자동화 권한. 앱은 분산 알림으로 헬퍼에게 권한을 묻게 하거나 `tccutil reset`으로 항목을 지우고 다시 묻게 한다. macOS 27.3은 물어도 알림이 뜨지 않고 목록에 헬퍼가 생기지 않을 때가 있어, 설정을 함께 열고 직접 추가할 AutofillHelper를 Finder에서 보여 준다. 헬퍼는 늘 같은 팀의 Apple Development 인증서로 서명해 다시 빌드해도 허용이 풀리지 않게 한다.
+권한 상태는 헬퍼만 알 수 있어 헬퍼가 `daemon.helper.report`로 데몬에 남기고, 맥 앱 설정의 "자동완성" 탭이 `daemon.helper`로 읽는다: 손쉬운 사용 권한(macOS 판에 맞는 이름, 꺼짐·고른 앱만 허용됨·허용됨, 켜기, 초기화), 다른 앱이 독점으로 건(1Password의 ⌘\, ⌥⌘\) 단축키나 시스템 단축키와 겹치는지, 임시 서명 경고, 보안 입력을 켠 앱, 터미널별 자동화 권한. 앱은 분산 알림으로 헬퍼에게 권한을 묻게 하거나 `tccutil reset`으로 항목을 지우고 다시 묻게 한다. macOS 27.3은 물어도 알림이 뜨지 않고 목록에 헬퍼가 생기지 않을 때가 있어, 설정을 함께 열고 직접 추가할 AutofillHelper를 Finder에서 보여 준다. 헬퍼는 늘 같은 팀의 Apple Development 인증서로 서명해 다시 빌드해도 허용이 풀리지 않게 한다.
 
 1Password가 자주 실패하는 이유: 2026년 커뮤니티에 업데이트 후 빠른 검색창은 뜨는데 채워지지 않는다는 보고([스레드](https://www.1password.community/1password-at-home-31/universal-autofill-not-working-on-mac-apps-after-update-to-version-8-12-21-24622))와 Chromium 브라우저에서 못 채우는 버그([스레드](https://www.1password.community/discussions/1password/universal-autofill-and-quick-access-arent-working-in-chromium-browsers-like-chro/154560))가 있다. 근본 원인은 공개되지 않았다. (추측) 한 가지 방법에 의존하고 실패를 감지해 넘어가지 않는 것이 체감 실패의 큰 부분이다. 위 "확인 → 다음 방법 → 기억" 구조가 그 대책이다.
 

@@ -45,9 +45,14 @@ public enum PaletteKey: Equatable, Sendable {
     case up, down, enter, optionEnter, commandEnter, copy, right, left, large
 }
 
+public enum PaletteGate: Equatable, Sendable {
+    case open, locked, unlocking
+}
+
 @MainActor
 @Observable
 public final class PaletteModel {
+    public private(set) var gate = PaletteGate.open
     public var query = "" {
         didSet { if query != oldValue { refresh() } }
     }
@@ -59,14 +64,74 @@ public final class PaletteModel {
     private let choose: @MainActor (PaletteChoice) -> Void
     private var task: Task<Void, Never>?
     private var preset: [PaletteRow]?
+    @ObservationIgnored private var unlocking: Task<Void, Never>?
+    private let openApp: @MainActor () -> Void
+    private let settled: @MainActor () -> Void
+    private let unlockSteps: Int
+    private let unlockStep: Duration
 
-    public init(daemon: DaemonCalling, choose: @escaping @MainActor (PaletteChoice) -> Void) {
+    // openApp은 Touch ID를 띄울 맥 앱을 켜고, settled는 Touch ID 창에 빼앗긴 키 입력을 팔레트로 되돌린다.
+    public init(
+        daemon: DaemonCalling,
+        unlockSteps: Int = 120,
+        unlockStep: Duration = .milliseconds(500),
+        openApp: @escaping @MainActor () -> Void = {},
+        settled: @escaping @MainActor () -> Void = {},
+        choose: @escaping @MainActor (PaletteChoice) -> Void
+    ) {
         self.daemon = daemon
+        self.unlockSteps = unlockSteps
+        self.unlockStep = unlockStep
+        self.openApp = openApp
+        self.settled = settled
         self.choose = choose
+    }
+
+    public func unlock() {
+        guard gate == .locked else { return }
+        gate = .unlocking
+        openApp()
+        unlocking = Task {
+            let opened = await waitForUnlock()
+            guard !Task.isCancelled else { return }
+            gate = opened ? .open : .locked
+            if opened { refresh() }
+            settled()
+        }
+    }
+
+    public func cancelUnlock() {
+        unlocking?.cancel()
+        unlocking = nil
+        if gate == .unlocking { gate = .locked }
+    }
+
+    // 앱을 새로 켠 참이면 데몬이 아직 답하지 않을 수 있어, 답할 때 부탁한다.
+    private func waitForUnlock() async -> Bool {
+        for _ in 0..<unlockSteps {
+            if Task.isCancelled { return false }
+            if let status = try? await daemon.call("daemon.status", input: .object([:])) {
+                if status["locked"]?.bool == false { return true }
+                if status["unlock_requested"]?.bool != true {
+                    _ = try? await daemon.call("daemon.unlock", input: .object([:]))
+                }
+            }
+            try? await Task.sleep(for: unlockStep)
+        }
+        return false
+    }
+
+    private func failed(_ error: any Error) {
+        guard !Task.isCancelled, DaemonError.needsUnlock(error) else { return }
+        rows = []
+        selected = 0
+        if gate == .open { gate = .locked }
     }
 
     // 유니버설 자동완성이 후보를 여럿 찾으면 그 후보로 팔레트를 연다.
     public func present(candidates: [FillCandidate]) {
+        cancelUnlock()
+        gate = .open
         preset = candidates.map { PaletteRow(item: $0.id, type: "login", title: $0.title, subtitle: $0.subtitle, kind: .item) }
         opened = nil
         query = ""
@@ -75,6 +140,7 @@ public final class PaletteModel {
     }
 
     public func reset() {
+        cancelUnlock()
         preset = nil
         opened = nil
         query = ""
@@ -90,6 +156,10 @@ public final class PaletteModel {
 
     @discardableResult
     public func press(_ key: PaletteKey) -> Bool {
+        guard gate == .open else {
+            if key == .enter { unlock() }
+            return key == .enter
+        }
         switch key {
         case .up, .down, .left, .right: move(key)
         case .enter: act(on: current)
@@ -190,7 +260,15 @@ public final class PaletteModel {
     private func search(_ query: String) async {
         var input: [String: JSONValue] = [:]
         if !query.isEmpty { input["query"] = .string(query) }
-        guard let listed = try? await daemon.call("item.list", input: .object(input)), !Task.isCancelled else { return }
+        let listed: JSONValue
+        do {
+            listed = try await daemon.call("item.list", input: .object(input))
+        } catch {
+            failed(error)
+            return
+        }
+        guard !Task.isCancelled else { return }
+        gate = .open
         var found: [PaletteRow] = []
         for item in listed["items"]?.array ?? [] {
             let id = item["id"]?.string ?? ""
@@ -208,7 +286,15 @@ public final class PaletteModel {
     }
 
     private func loadFields(of item: String, title: String, matching query: String) async {
-        guard let detail = try? await daemon.call("item.get", input: .object(["id": .string(item)])), !Task.isCancelled else { return }
+        let detail: JSONValue
+        do {
+            detail = try await daemon.call("item.get", input: .object(["id": .string(item)]))
+        } catch {
+            failed(error)
+            return
+        }
+        guard !Task.isCancelled else { return }
+        gate = .open
         let type = detail["type"]?.string ?? ""
         let color = detail["color"]?.string
         rows = (detail["fields"]?.array ?? []).compactMap { field in

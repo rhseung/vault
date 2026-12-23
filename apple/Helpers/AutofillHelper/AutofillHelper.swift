@@ -51,7 +51,11 @@ final class Runner {
         do {
             plan = try await autofill.plan(context)
         } catch {
-            NSSound.beep()
+            if DaemonError.needsUnlock(error) {
+                palettePanel.show(context: context, plan: nil)
+            } else {
+                NSSound.beep()
+            }
             return
         }
         if plan.direct, let first = plan.candidates.first {
@@ -134,7 +138,13 @@ final class PalettePanel {
             defer: false
         )
         var forward: (@MainActor (PaletteChoice) -> Void)?
-        model = PaletteModel(daemon: DaemonClient()) { forward?($0) }
+        var refocus: (@MainActor () -> Void)?
+        model = PaletteModel(
+            daemon: DaemonClient(),
+            openApp: Self.openVault,
+            settled: { refocus?() },
+            choose: { forward?($0) }
+        )
         panel.level = .floating
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -147,11 +157,29 @@ final class PalettePanel {
             self.hide()
             choose(choice, target)
         }
+        refocus = { [weak self] in
+            guard let self, self.panel.isVisible else { return }
+            self.panel.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        }
         let root = PaletteView(model: model) { [weak self] in self?.hide() }
             .frame(width: PaletteView.width)
             .fixedSize()
         panel.contentView = NSHostingView(rootView: root)
-        panel.onResignKey = { [weak self] in self?.hide() }
+        // Touch ID 창이 키 입력을 가져가는 동안에는 닫지 않는다.
+        panel.onResignKey = { [weak self] in
+            guard let self, self.model.gate != .unlocking else { return }
+            self.hide()
+        }
+    }
+
+    // 헬퍼는 Vault.app/Contents/Library/LoginItems 안에 있다. Touch ID는 맥 앱만 물을 수 있어 꺼져 있으면 켠다.
+    private static func openVault() {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: "me.rhseung.vault").isEmpty else { return }
+        let app = (0..<4).reduce(Bundle.main.bundleURL) { url, _ in url.deletingLastPathComponent() }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        NSWorkspace.shared.openApplication(at: app, configuration: configuration)
     }
 
     func show(context: FocusContext?, plan: FillPlan?) {
@@ -170,6 +198,7 @@ final class PalettePanel {
 
     private func hide() {
         guard panel.isVisible else { return }
+        model.cancelUnlock()
         panel.orderOut(nil)
         previous?.activate()
     }
