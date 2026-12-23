@@ -46,13 +46,6 @@ import Testing
 private struct SamplePanels: View {
     var body: some View {
         HStack(alignment: .top, spacing: 32) {
-            card
-            card.environment(\.cardsOnGlass, false)
-        }
-    }
-
-    private var card: some View {
-        VStack(spacing: 24) {
             PanelCard(
                 "GitHub 토큰을 쓰려고 합니다",
                 subtitle: "claude-code",
@@ -66,7 +59,10 @@ private struct SamplePanels: View {
                     }
                 }
             }
-            Toast("비밀번호를 복사했습니다") { Text("90초") }
+            VStack(spacing: 24) {
+                PanelCard("코드 복사함", subtitle: "GitHub", primary: PanelAction("완료") {})
+                Toast("비밀번호를 복사했습니다") { Text("90초") }
+            }
         }
     }
 }

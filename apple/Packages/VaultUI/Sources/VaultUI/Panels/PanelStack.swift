@@ -32,7 +32,7 @@ final class FloatingPanel: NSPanel {
 public final class PanelStack {
     public static let shared = PanelStack()
 
-    static let shadowRoom: CGFloat = 24
+    static let shadowRoom: CGFloat = 40
     static let gap: CGFloat = 10
     static let margin: CGFloat = 12
 

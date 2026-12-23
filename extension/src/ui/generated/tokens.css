@@ -14,6 +14,7 @@
   --color-danger: #A3341A;
   --color-danger-soft: #FBE4DD;
   --color-fill: #EEECE7;
+  --color-glass: #FAF9F7B3;
   --color-item-blue: #D7EDFD;
   --color-item-blue-glyph: #266186;
   --color-item-green: #DFEFDB;
@@ -138,6 +139,7 @@
     --color-danger: #F28C70;
     --color-danger-soft: #F28C7024;
     --color-fill: #2F2D2A;
+    --color-glass: #242321CC;
     --color-item-blue: #1F3340;
     --color-item-blue-glyph: #98CBF0;
     --color-item-green: #273524;

@@ -14,6 +14,7 @@ public enum Tokens {
         public static let danger = Token.Color(light: "#A3341A", dark: "#F28C70")
         public static let dangerSoft = Token.Color(light: "#FBE4DD", dark: "#F28C7024")
         public static let fill = Token.Color(light: "#EEECE7", dark: "#2F2D2A")
+        public static let glass = Token.Color(light: "#FAF9F7B3", dark: "#242321CC")
         public static let itemBlue = Token.Color(light: "#D7EDFD", dark: "#1F3340")
         public static let itemBlueGlyph = Token.Color(light: "#266186", dark: "#98CBF0")
         public static let itemGreen = Token.Color(light: "#DFEFDB", dark: "#273524")
