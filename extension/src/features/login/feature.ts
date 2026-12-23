@@ -455,6 +455,11 @@ async function scan() {
     seen.add(code);
     const last = (await ask({ action: "last" })) as LastFilled | undefined;
     if (last !== undefined) {
+      // 묻는 사이에 저장 배너가 떴으면 덮지 않고 다음 변화 때 다시 본다.
+      if (show.saving()) {
+        seen.delete(code);
+        return;
+      }
       show.code(last, code);
       return;
     }
@@ -472,6 +477,10 @@ async function scan() {
   const usable = accounts?.accounts.filter((a) => a.password) ?? [];
   const same = usable.filter((a) => remembered !== undefined && a.user === remembered);
   const shown = same.length > 0 ? same : usable;
+  if (show.saving()) {
+    seen.delete(target);
+    return;
+  }
   if (settings.accountPanel && shown.length > 0) {
     show.accounts(accounts?.host ?? window.location.hostname, shown, (item) => fillLogin(item));
   }

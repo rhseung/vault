@@ -1,7 +1,7 @@
 import { AccountPanel, type SiteAccount } from "../../ui/AccountPanel";
 import { CodePanel } from "../../ui/CodePanel";
 import { enterBelongsToPage } from "../../ui/keys";
-import { type Mounted, mountPanel } from "../../ui/mount";
+import { exclusiveOpen, type Mounted, mountPanel, whenFree } from "../../ui/mount";
 import { SavePanel } from "../../ui/SavePanel";
 
 import { setValue } from "./form";
@@ -32,16 +32,32 @@ function accounts(site: string, list: SiteAccount[], fill: (item: string) => Pro
 const RECHECK_MS = 1500;
 const UNLOCK_WAIT_MS = 30_000;
 
-let savePanel: Mounted | undefined;
+let shown: { panel?: Mounted; answered: boolean } | undefined;
 
 function save(first: ShownOffer) {
-  const panel = mountPanel();
-  savePanel = panel;
+  if (shown !== undefined) {
+    shown.answered = true;
+  }
+  const self: NonNullable<typeof shown> = { answered: false };
+  shown = self;
   let offer = first;
   let name = offer.title;
+  // 답하기 전에 패스키 패널이 덮으면 그 패널이 닫힌 뒤 다시 묻는다.
+  const panel = mountPanel(() => {
+    queueMicrotask(() => {
+      if (!self.answered) {
+        whenFree(() => save({ ...offer, title: name }));
+      }
+    });
+  });
+  self.panel = panel;
+  const finish = () => {
+    self.answered = true;
+    panel.close();
+  };
   let busy = false;
   let unlockUntil = 0;
-  const send = (request: LoginRequest) => ask(request).finally(() => panel.close());
+  const send = (request: LoginRequest) => ask(request).finally(() => finish());
   const change = (value: string) => {
     name = value;
     render();
@@ -53,7 +69,7 @@ function save(first: ShownOffer) {
       () => undefined,
     );
     if (reply?.locked === undefined) {
-      panel.close();
+      finish();
       return;
     }
     offer = reply.locked;
@@ -96,7 +112,7 @@ function save(first: ShownOffer) {
         return undefined;
       }
       if (next === undefined) {
-        panel.close();
+        finish();
         return undefined;
       }
       if (next.kind !== "locked") {
@@ -113,7 +129,8 @@ function save(first: ShownOffer) {
   }
 }
 
-const saving = () => savePanel?.isOpen() === true;
+// 저장을 묻고 있거나 패스키 패널이 떠 있어 다른 패널로 덮으면 안 되는지.
+const saving = () => shown?.panel?.isOpen() === true || exclusiveOpen();
 
 function code(last: LastFilled, input: HTMLInputElement) {
   // 다른 패널이 덮어 닫을 때도 타이머와 키 리스너를 거둔다.
@@ -177,4 +194,9 @@ function code(last: LastFilled, input: HTMLInputElement) {
     });
 }
 
-export const show = { accounts, save, saving, code };
+export const show = {
+  accounts,
+  save: (offer: ShownOffer) => whenFree(() => save(offer)),
+  saving,
+  code,
+};
