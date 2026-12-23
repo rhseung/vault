@@ -1,7 +1,7 @@
 // 페이지의 로그인 폼을 찾고 값을 넣는다. 값은 화면에 그리지 않고 입력란에만 쓴다.
 
-const visible = (input: HTMLInputElement) =>
-  !input.disabled && !input.readOnly && input.offsetParent !== null && input.type !== "hidden";
+const drawn = (input: HTMLInputElement) => input.offsetParent !== null && input.type !== "hidden";
+const visible = (input: HTMLInputElement) => !input.disabled && !input.readOnly && drawn(input);
 
 // "비밀번호 보기"를 누르면 type이 text로 바뀐다. 그래도 비밀번호 칸으로 본다.
 const passwords = new WeakSet<HTMLInputElement>();
@@ -17,8 +17,12 @@ export function passwordInputs(root: ParentNode = document): HTMLInputElement[] 
 
 // 비밀번호 칸이 화면에서 모두 없어졌는지. 단일 페이지 앱은 로그인에 성공하면 폼을 치운다.
 // 인증 코드 칸이 남아 있으면 로그인이 아직 끝나지 않은 것이다.
+// 답을 기다리는 동안 칸을 disabled로 두는 폼이 많아, 쓸 수 있는지가 아니라 그려져 있는지만 본다.
 export function formGone(): boolean {
-  return passwordInputs().length === 0 && codeInput() === undefined;
+  return ![...document.querySelectorAll<HTMLInputElement>("input")].some(
+    (input) =>
+      drawn(input) && (input.type === "password" || passwords.has(input) || oneTimeCode(input)),
+  );
 }
 
 export function usernameInput(password: HTMLInputElement): HTMLInputElement | undefined {
@@ -63,18 +67,28 @@ export function identifierInput(root: ParentNode = document): HTMLInputElement |
 
 const ONE_TIME = /one.?time|otp|totp|2fa|mfa|verification|auth.?code|security.?code/i;
 
+function oneTimeCode(input: HTMLInputElement): boolean {
+  if (input.autocomplete === "one-time-code") {
+    return true;
+  }
+  const short = input.maxLength > 0 && input.maxLength <= 8;
+  return short && ONE_TIME.test(`${input.name} ${input.id} ${input.placeholder}`);
+}
+
 export function codeInput(root: ParentNode = document): HTMLInputElement | undefined {
-  return [...root.querySelectorAll<HTMLInputElement>("input")].filter(visible).find((input) => {
-    if (input.autocomplete === "one-time-code") {
-      return true;
-    }
-    const short = input.maxLength > 0 && input.maxLength <= 8;
-    return short && ONE_TIME.test(`${input.name} ${input.id} ${input.placeholder}`);
-  });
+  return [...root.querySelectorAll<HTMLInputElement>("input")]
+    .filter(visible)
+    .find((input) => oneTimeCode(input));
 }
 
 // 누르면 로그인으로 이어질 만한 버튼. 취소나 비밀번호 보기는 제출이 아니다.
 const ASIDE = /cancel|close|dismiss|\bback\b|forgot|취소|닫기|뒤로|이전|찾기|잊|지우기/i;
+
+// ×처럼 글자 없이 기호만 있는 버튼은 이름이 없는 것과 같다.
+function readable(button: HTMLElement): string {
+  const name = label(button);
+  return /[\p{L}\p{N}]/u.test(name) ? name : "";
+}
 
 export function submits(target: EventTarget | null): boolean {
   const button = target instanceof Element ? target.closest<HTMLElement>(BUTTONS) : null;
@@ -84,11 +98,16 @@ export function submits(target: EventTarget | null): boolean {
   if (button.matches('button[type="submit"], input[type="submit"]')) {
     return true;
   }
-  const name = label(button);
+  const name = readable(button);
   if (ASIDE.test(name) || REVEAL.test(name)) {
     return false;
   }
-  return name !== "" || button.matches("button:not([type])");
+  if (name !== "") {
+    return true;
+  }
+  // 이름 없는 버튼은 비밀번호 칸과 같은 폼을 실제로 제출하는 것만 친다.
+  const form = button.matches("button:not([type])") ? (button as HTMLButtonElement).form : null;
+  return form !== null && passwordInputs().some((input) => input.form === form);
 }
 
 // 제출한 뒤 로그인을 그만두는 클릭인지. 폼이 남아 있을 때 누른 이름 없는 버튼은 창을 닫는 ×로 본다.
@@ -97,7 +116,7 @@ export function abandons(target: EventTarget | null): boolean {
   if (button === null || submits(button)) {
     return false;
   }
-  const name = label(button);
+  const name = readable(button);
   return ASIDE.test(name) || (name === "" && passwordInputs().length > 0);
 }
 
