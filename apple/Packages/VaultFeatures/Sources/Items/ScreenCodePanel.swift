@@ -26,7 +26,16 @@ struct ScreenCodePanel: View {
                 secondary: PanelAction("닫기") { model.close() }
             )
         case .saved(let title):
-            PanelCard("코드 복사함", subtitle: title, primary: PanelAction("완료") { model.close() })
+            PanelCard("코드 복사함", subtitle: title, primary: PanelAction("완료") { model.close() }) {
+                if model.offersRecoveryCodes {
+                    FieldGroup {
+                        FieldRow("복구 코드", text: "\(model.recoveryCodes.count)개") {
+                            Button("추가") { model.addRecoveryCodes() }
+                                .buttonStyle(.capsule(.plain))
+                        }
+                    }
+                }
+            }
         case .choosing:
             PanelCard(
                 "2단계 인증 추가",
@@ -66,6 +75,13 @@ struct ScreenCodePanel: View {
                 }
                 FieldRow("넣을 곳") {
                     targetPicker
+                } actions: {
+                    if model.isReadingText {
+                        ProgressView()
+                            .controlSize(.small)
+                            .frame(width: Tokens.Size.button, height: Tokens.Size.button)
+                            .accessibilityLabel("화면 글자 읽는 중")
+                    }
                 }
                 if !model.recoveryCodes.isEmpty {
                     Toggle(isOn: $model.keepsRecoveryCodes) {
@@ -84,11 +100,11 @@ struct ScreenCodePanel: View {
             Menu {
                 ForEach(model.chosenCode?.candidates ?? []) { candidate in
                     Button(candidate.username.isEmpty ? candidate.title : "\(candidate.title)  \(candidate.username)") {
-                        model.target = candidate.id
+                        model.pick(candidate.id)
                     }
                 }
                 Divider()
-                Button("새 로그인") { model.target = nil }
+                Button("새 로그인") { model.pick(nil) }
             } label: {
                 Text(model.targetTitle)
             }

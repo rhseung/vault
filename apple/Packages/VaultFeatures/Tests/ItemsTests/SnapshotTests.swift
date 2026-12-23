@@ -95,11 +95,31 @@ import VaultUI
         "otpauth://totp/Kakao:test?secret=KRSXG5CTMVRXEZLU&issuer=Kakao",
     ]
     findings.recoveryCodes = ["fake1-aaaa", "fake2-bbbb", "fake3-cccc"]
+    findings.recoveryCodesTitled = true
     findings.website = "console.aws.amazon.com"
     screen.load(findings)
     try writeView("mac-screen-code", to: folder) {
         ScreenCodePanel(model: screen, staticRendering: true)
             .padding(24)
+    }
+    let late = ScreenCodeModel(items: try seededModel())
+    var qr = ScreenFindings()
+    qr.otpLinks = [findings.otpLinks[0]]
+    late.load(qr, isReadingText: true)
+    try writeLivePanel("mac-screen-code-reading", late, to: folder)
+    late.save()
+    findings.otpLinks = qr.otpLinks
+    late.load(findings)
+    try writeLivePanel("mac-screen-code-late", late, to: folder)
+}
+
+@MainActor
+private func writeLivePanel(_ scene: String, _ model: ScreenCodeModel, to folder: URL) throws {
+    for scheme in [ColorScheme.light, .dark] {
+        let panel = ScreenCodePanel(model: model).padding(24)
+        let rep = try liveRender(panel, size: CGSize(width: Tokens.Size.panel + 48, height: 240), scheme: scheme)
+        let data = try #require(rep.representation(using: .png, properties: [:]))
+        try data.write(to: folder.appendingPathComponent("\(scene)-\(scheme == .dark ? "dark" : "light").png"))
     }
 }
 

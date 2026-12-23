@@ -11,6 +11,8 @@ public struct ScreenFindings: Sendable, Equatable {
     public var otpLinks: [String] = []
     public var setupKeys: [String] = []
     public var recoveryCodes: [String] = []
+    // 코드 바로 위에 "Recovery codes" 같은 제목이 있다. 없으면 다른 글자일 수 있다.
+    public var recoveryCodesTitled = false
     public var website: String?
 
     public init() {}
@@ -18,52 +20,83 @@ public struct ScreenFindings: Sendable, Equatable {
     public var isEmpty: Bool { otpLinks.isEmpty && setupKeys.isEmpty && recoveryCodes.isEmpty }
 }
 
+public struct ScreenShot: @unchecked Sendable {
+    let image: CGImage
+
+    public init(_ image: CGImage) {
+        self.image = image
+    }
+}
+
 public enum ScreenScanner {
-    public static func scan() async throws -> ScreenFindings {
+    public static func capture() async throws -> [ScreenShot] {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let own = content.windows.filter { $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier }
-        var findings = ScreenFindings()
+        var shots: [ScreenShot] = []
         for display in content.displays {
             let filter = SCContentFilter(display: display, excludingWindows: own)
             let configuration = SCStreamConfiguration()
             configuration.width = display.width * 2
             configuration.height = display.height * 2
             configuration.showsCursor = false
-            let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
-            findings.merge(try read(image))
+            shots.append(ScreenShot(try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)))
+        }
+        return shots
+    }
+
+    // 글자 인식은 처음 쓸 때 모델을 준비하느라 10초 넘게 걸릴 수 있어 QR과 따로 읽는다.
+    public static func readCodes(_ shots: [ScreenShot]) async throws -> ScreenFindings {
+        var findings = ScreenFindings()
+        for shot in shots {
+            let request = VNDetectBarcodesRequest()
+            request.symbologies = [.qr]
+            try VNImageRequestHandler(cgImage: shot.image).perform([request])
+            for payload in (request.results ?? []).compactMap(\.payloadStringValue)
+            where payload.lowercased().hasPrefix("otpauth://totp/") && !findings.otpLinks.contains(payload) {
+                findings.otpLinks.append(payload)
+            }
         }
         return findings
     }
 
-    public static func read(_ image: CGImage) throws -> ScreenFindings {
-        let barcodes = VNDetectBarcodesRequest()
-        barcodes.symbologies = [.qr]
-        let text = VNRecognizeTextRequest()
-        text.recognitionLevel = .accurate
-        text.usesLanguageCorrection = false
-        try VNImageRequestHandler(cgImage: image).perform([barcodes, text])
-
+    public static func readText(_ shots: [ScreenShot]) async throws -> ScreenFindings {
         var findings = ScreenFindings()
-        for payload in (barcodes.results ?? []).compactMap(\.payloadStringValue)
-        where payload.lowercased().hasPrefix("otpauth://totp/") && !findings.otpLinks.contains(payload) {
-            findings.otpLinks.append(payload)
+        for shot in shots {
+            findings.merge(try readText(shot))
         }
-        let observations = text.results ?? []
-        let lines = observations.compactMap { $0.topCandidates(1).first?.string }
-        for observation in observations where observation.boundingBox.minY > addressBarZone {
-            if let line = observation.topCandidates(1).first?.string, let site = host(in: line) {
-                findings.website = site
-                break
-            }
-        }
+        return findings
+    }
+
+    private static func readText(_ shot: ScreenShot) throws -> ScreenFindings {
+        let lines = try recognize(shot)
+        var findings = ScreenFindings()
+        findings.website = lines.lazy.filter { $0.y + $0.height < 1 - addressBarZone }.compactMap { host(in: $0.text) }.first
         for line in lines {
-            if let key = setupKey(in: line), !findings.setupKeys.contains(key) {
+            if let key = setupKey(in: line.text), !findings.setupKeys.contains(key) {
                 findings.setupKeys.append(key)
             }
         }
-        findings.recoveryCodes = parseRecoveryCodes(text: lines.joined(separator: "\n"))
+        var found = findRecoveryCodes(lines: lines, titles: lines)
+        if !found.codes.isEmpty, !found.titled {
+            found = findRecoveryCodes(lines: lines, titles: try recognize(shot, language: "ko-KR"))
+        }
+        findings.recoveryCodes = found.codes
             .filter { code in !findings.setupKeys.contains(code.replacingOccurrences(of: " ", with: "").uppercased()) }
+        findings.recoveryCodesTitled = found.titled
         return findings
+    }
+
+    private static func recognize(_ shot: ScreenShot, language: String = "en-US") throws -> [ScreenLine] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = [language]
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: shot.image).perform([request])
+        return (request.results ?? []).compactMap { observation in
+            guard let text = observation.topCandidates(1).first?.string else { return nil }
+            let box = observation.boundingBox
+            return ScreenLine(text: text, x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+        }
     }
 
     // 브라우저 주소 막대는 화면 맨 위 띠에 있다. 그 띠에서 읽힌 주소만 어느 사이트인지 맞추는 데 쓴다.
@@ -87,15 +120,23 @@ public enum ScreenScanner {
             compact.unicodeScalars.allSatisfy(base32.contains),
             compact.contains(where: \.isLetter)
         else { return nil }
+        // "Keep this screen open" 같은 말도 Base32 글자로만 되어 있다.
+        let groups = Set(line.split(whereSeparator: \.isWhitespace).dropLast().map(\.count))
+        guard compact.contains(where: \.isNumber) || groups == [4] else { return nil }
         return compact.trimmingCharacters(in: CharacterSet(charactersIn: "="))
     }
 }
 
 extension ScreenFindings {
-    mutating func merge(_ other: ScreenFindings) {
+    public mutating func merge(_ other: ScreenFindings) {
         otpLinks += other.otpLinks.filter { !otpLinks.contains($0) }
         setupKeys += other.setupKeys.filter { !setupKeys.contains($0) }
-        recoveryCodes += other.recoveryCodes.filter { !recoveryCodes.contains($0) }
+        if other.recoveryCodesTitled, !recoveryCodesTitled {
+            recoveryCodes = other.recoveryCodes
+            recoveryCodesTitled = true
+        } else if other.recoveryCodesTitled == recoveryCodesTitled {
+            recoveryCodes += other.recoveryCodes.filter { !recoveryCodes.contains($0) }
+        }
         website = website ?? other.website
     }
 }

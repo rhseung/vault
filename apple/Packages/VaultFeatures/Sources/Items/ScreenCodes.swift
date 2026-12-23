@@ -37,6 +37,13 @@ final class ScreenCodeModel {
     var recoveryCodes: [String] = []
     var keepsRecoveryCodes = true
     var website: String?
+    // QR은 찾았고 화면 글자(사이트 주소, 복구 코드)는 아직 읽는 중이다.
+    var isReadingText = false
+    // 저장한 뒤에야 읽힌 복구 코드. 묻지 않고 넣지 않는다.
+    var offersRecoveryCodes = false
+    private var pickedTarget = false
+    private var savedItem: (id: String, uri: String)?
+    private var currentScan = 0
     let items: ItemsModel
     let fixedItem: String?
     var close: @MainActor () -> Void = {}
@@ -54,31 +61,77 @@ final class ScreenCodeModel {
     }
 
     func scan() async {
-        phase = .scanning
+        currentScan += 1
+        let scan = currentScan
+        reset()
         do {
-            load(try await ScreenScanner.scan())
+            let shots = try await ScreenScanner.capture()
+            var findings = try await ScreenScanner.readCodes(shots)
+            guard scan == currentScan else { return }
+            load(findings, isReadingText: true)
+            findings.merge(try await ScreenScanner.readText(shots))
+            guard scan == currentScan else { return }
+            load(findings)
         } catch {
-            phase = CGPreflightScreenCaptureAccess() ? .empty : .denied
+            guard scan == currentScan else { return }
+            isReadingText = false
+            if phase == .scanning {
+                phase = CGPreflightScreenCaptureAccess() ? .empty : .denied
+            }
         }
     }
 
-    func load(_ findings: ScreenFindings) {
+    private func reset() {
+        phase = .scanning
+        codes = []
+        chosen = nil
+        target = nil
+        recoveryCodes = []
+        website = nil
+        isReadingText = false
+        offersRecoveryCodes = false
+        pickedTarget = false
+        savedItem = nil
+    }
+
+    func load(_ findings: ScreenFindings, isReadingText: Bool = false) {
+        self.isReadingText = isReadingText
         website = findings.website
-        let keys = findings.setupKeys.compactMap { try? TwoFactor.link(forSetupKey: $0, issuer: nil, account: nil) }
-        codes = (findings.otpLinks + keys).compactMap { items.matchCode($0, website: findings.website) }
         recoveryCodes = findings.recoveryCodes
-        guard let first = codes.first else {
-            phase = .empty
+        keepsRecoveryCodes = findings.recoveryCodesTitled
+        if let savedItem {
+            if let website { items.addWebsite(website, uri: savedItem.uri, to: savedItem.id) }
+            offersRecoveryCodes = findings.recoveryCodesTitled && !recoveryCodes.isEmpty
             return
         }
-        choose(first.id)
-        phase = .choosing
+        // 설정 키는 QR과 같은 값을 글자로 적은 것이라 QR이 있으면 보지 않는다.
+        let links =
+            findings.otpLinks.isEmpty
+            ? findings.setupKeys.compactMap { try? TwoFactor.link(forSetupKey: $0, issuer: nil, account: nil) }
+            : findings.otpLinks
+        codes = links.compactMap { items.matchCode($0, website: findings.website) }
+        guard let first = codes.first else {
+            if !isReadingText { phase = .empty }
+            return
+        }
+        if let chosenCode {
+            if !pickedTarget { choose(chosenCode.id) }
+        } else {
+            choose(first.id)
+        }
+        if phase == .scanning { phase = .choosing }
     }
 
     // 이미 2단계 인증이 있는 로그인은 덮어쓰지 않도록 맨 앞 후보에서 뺀다.
     func choose(_ id: String) {
         chosen = id
+        pickedTarget = false
         target = fixedItem ?? codes.first { $0.id == id }?.candidates.first { !$0.hasOtp }?.id
+    }
+
+    func pick(_ target: String?) {
+        self.target = target
+        pickedTarget = true
     }
 
     func save() {
@@ -90,7 +143,17 @@ final class ScreenCodeModel {
             website: website,
             recoveryCodes: keepsRecoveryCodes ? recoveryCodes : []
         )
-        phase = saved.map { .saved($0) } ?? .failed
+        guard let saved else {
+            phase = .failed
+            return
+        }
+        savedItem = (saved, code.uri)
+        phase = .saved(items.summaries[saved]?.title ?? "")
+    }
+
+    func addRecoveryCodes() {
+        guard let savedItem, items.addRecoveryCodes(recoveryCodes, to: savedItem.id) else { return }
+        offersRecoveryCodes = false
     }
 
     func openSettings() {
@@ -124,15 +187,32 @@ extension ItemsModel {
             record(result.effects)
             let output = try decoder.decode(AttachOutput.self, from: result.output)
             if !recoveryCodes.isEmpty {
-                let text = recoveryCodes.joined(separator: "\n")
-                record(try engine.run("item.recovery-codes-set", input: RecoveryInput(id: output.id, text: text, append: true)).effects)
+                try appendRecoveryCodes(recoveryCodes, to: output.id)
             }
             copyOneTimeCode(for: output.id)
             saved = output.id
         }
-        guard let saved else { return nil }
-        selection = saved
-        return summaries[saved]?.title ?? ""
+        if let saved { selection = saved }
+        return saved
+    }
+
+    // 같은 코드를 다시 넣는 요청이라 비어 있던 웹사이트만 채워진다.
+    // 저장한 뒤 뒤에서 하는 일이라 그사이 잠겼거나 지워졌으면 오류를 띄우지 않고 그만둔다.
+    func addWebsite(_ website: String, uri: String, to id: String) {
+        let input = AttachInput(id: id, uri: uri, title: nil, website: website)
+        guard let result = try? engine.run("item.otp-set", input: input), !result.effects.isEmpty else { return }
+        record(result.effects)
+        reload()
+    }
+
+    func addRecoveryCodes(_ codes: [String], to id: String) -> Bool {
+        perform { try appendRecoveryCodes(codes, to: id) }
+        return failure == nil
+    }
+
+    private func appendRecoveryCodes(_ codes: [String], to id: String) throws {
+        let input = RecoveryInput(id: id, text: codes.joined(separator: "\n"), append: true)
+        record(try engine.run("item.recovery-codes-set", input: input).effects)
     }
 }
 
