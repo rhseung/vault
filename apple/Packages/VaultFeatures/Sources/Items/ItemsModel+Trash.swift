@@ -13,8 +13,9 @@ extension ItemsModel {
         guard let sync else { return }
         let engine = personal.engine
         Task {
-            guard await TrashSweeper.sweep(engine, after: sync) else { return }
-            reload()
+            await TrashSweeper.sweep(engine, after: sync)
+            // 비운 것이 없어도 동기화로 받은 항목은 여기서 처음 목록에 들어온다.
+            if engine.isUnlocked { reload() }
         }
     }
 

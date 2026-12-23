@@ -39,6 +39,7 @@ public final class VaultSession {
     private let slotCloud: RecoverySlotCloud?
     private let onUnlock: @MainActor (VaultEngine) async -> Void
     private let onRestore: @MainActor ([String]) async -> Void
+    @ObservationIgnored private let unlocking = SingleFlight()
 
     public init(
         engine: VaultEngine,
@@ -80,7 +81,13 @@ public final class VaultSession {
         log.info("prepare root=\(root != nil, privacy: .public) bundle=\(bundle != nil, privacy: .public)")
     }
 
+    // 생체 인증 창이 떠 있는 동안 누른 버튼은 창이 닫힌 뒤에야 온다. 이미 열렸거나 여는 중이면 다시 묻지 않는다.
     public func unlock(reason: String) async throws {
+        guard lock.isLocked || !engine.isUnlocked else { return }
+        try await unlocking.run { try await self.open(reason: reason) }
+    }
+
+    private func open(reason: String) async throws {
         if deviceCopy.exists {
             // 사본이 있는데 생체 인증이 실패하면 여기서 멈춘다. 루트 키로 넘어가면 생체 인증을 건너뛰게 된다.
             let copy: Data

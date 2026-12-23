@@ -72,8 +72,11 @@ final class PhoneServices {
                 await started?.start()
                 await started?.loadCache()
                 items.sweepTrash(syncing: started)
-                await PhoneDevice.register(engine: engine, sync: started)
-                await sharedBox.shared?.discover()
+                // 이 클로저가 끝나야 잠금 화면이 걷힌다. 알림 권한 창과 네트워크를 기다리는 일은 화면을 연 뒤에 한다.
+                Task {
+                    await PhoneDevice.register(engine: engine, sync: started)
+                    await sharedBox.shared?.discover()
+                }
             }
         )
         self.session = session
@@ -94,7 +97,7 @@ final class PhoneServices {
         await sync?.loadCache()
         items.sweepTrash(syncing: sync)
         // 잠금 해제는 여기서 끝나야 잠금 화면이 걷힌다. 공유 금고 동기화는 기다리지 않는다.
-        Task { await shared?.sweepTrash() }
+        Task { await shared?.resume() }
     }
 
     private static func makeItems(engine: VaultEngine, box: PhoneSyncBox) -> ItemsModel {

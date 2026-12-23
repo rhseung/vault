@@ -22,49 +22,12 @@ public enum SharingError: Error, Equatable {
 @MainActor
 @Observable
 public final class SharedVaults {
-    public struct Member: Identifiable, Equatable {
-        public let id: String
-        public let fingerprint: String
-        public let keys: PublicKeys
-        public let hasKey: Bool
-        public let isMe: Bool
-        public let isOwner: Bool
-
-        public init(id: String, fingerprint: String, keys: PublicKeys, hasKey: Bool, isMe: Bool, isOwner: Bool) {
-            self.id = id
-            self.fingerprint = fingerprint
-            self.keys = keys
-            self.hasKey = hasKey
-            self.isMe = isMe
-            self.isOwner = isOwner
-        }
-    }
-
-    public struct Vault: Identifiable, Equatable {
-        public let id: String
-        public let name: String
-        public let scope: VaultScope
-        public let members: [Member]
-        // 구성원 쪽: 금고 키 봉투가 와 있는데 아직 보낸 사람 번호를 확인하지 않았다.
-        public let pendingKey: PublicKeys?
-        public let isOpen: Bool
-
-        public var isOwner: Bool { scope == .sharedByMe }
-
-        public init(id: String, name: String, scope: VaultScope, members: [Member], pendingKey: PublicKeys?, isOpen: Bool) {
-            self.id = id
-            self.name = name
-            self.scope = scope
-            self.members = members
-            self.pendingKey = pendingKey
-            self.isOpen = isOpen
-        }
-    }
-
     public private(set) var vaults: [Vault] = [] {
         didSet { onChange(vaults) }
     }
     public private(set) var failure: String?
+    // 마지막 discover가 금고가 열린 채로 끝까지 갔는지. 도중에 잠기면 오류 없이도 공유 금고가 닫힌 것으로 보인다.
+    private(set) var discovered = false
     // 열린 공유 금고가 바뀌면 목록 화면의 금고 고르기를 다시 채운다.
     public var onChange: @MainActor ([Vault]) -> Void = { _ in }
 
@@ -99,6 +62,7 @@ public final class SharedVaults {
 
     // 잠금을 푼 뒤 부른다. 내 개인 DB의 다른 금고 존(내가 만든 공유)과 공유 DB의 존(받은 공유)을 찾아 엔진을 붙인다.
     public func discover() async {
+        discovered = false
         do {
             let personalZone = CloudKitSchema.zoneName(vault: try personal.vaultName())
             for zone in try await container.privateCloudDatabase.allRecordZones()
@@ -115,9 +79,11 @@ public final class SharedVaults {
             try await announceMyself()
             try await acceptKnownSenders()
             await sweepTrash()
+            guard personal.isUnlocked else { return }
             await refresh()
             await emergency.refresh()
             failure = nil
+            discovered = personal.isUnlocked
         } catch {
             log.error("discover failed: \(String(describing: error), privacy: .public)")
             failure = "공유 금고를 불러오지 못함"
